@@ -23,5 +23,7 @@
     <string>Save the progress photo you take to your Photos library.</string>
     <key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
     <true/>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
 </dict>
 </plist>

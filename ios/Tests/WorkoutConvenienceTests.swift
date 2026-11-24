@@ -70,7 +70,12 @@ final class WorkoutConvenienceTests: XCTestCase {
             XCTAssertNil(status.routineName)
             XCTAssertNil(status.nextExerciseName)
             XCTAssertNil(status.completedSets)
-            XCTAssertFalse(String(decoding: try JSONEncoder().encode(status), as: UTF8.self).contains("private"))
+            let privatePayload = try JSONEncoder().encode(status)
+            let keys = try XCTUnwrap(JSONSerialization.jsonObject(with: privatePayload) as? [String: Any])
+            XCTAssertEqual(Set(keys.keys), ["sessionID", "cursor", "paused", "timer"])
+            XCTAssertLessThan(privatePayload.count, 4096)
+            XCTAssertEqual(WorkoutEntryRoute(status.openURL), .active)
+            XCTAssertFalse(String(decoding: privatePayload, as: UTF8.self).contains("private"))
             XCTAssertEqual(WorkoutLockScreenState(state: live, showsDetails: true)?.nextExerciseName, "Press")
             XCTAssertEqual(status.timer?.deadline, now.addingTimeInterval(90))
             let extend = try XCTUnwrap(status.command(for: .extend))
@@ -99,6 +104,44 @@ final class WorkoutConvenienceTests: XCTestCase {
             try store.finishSession(secondSession.id, at: now.addingTimeInterval(150))
             XCTAssertEqual(try store.receiveCompanionCommand(finishOnWatch, at: now.addingTimeInterval(180)).outcome, .workoutEnded)
             XCTAssertEqual(store.records.sessions.last?.completedAt, now.addingTimeInterval(150))
+        }
+    }
+
+    func testWatchWireLimitsRowsAndKeepsConfirmedTotalsAndOrderedAcknowledgements() async throws {
+        try await MainActor.run {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SetlineWire-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let exercise = Exercise(name: "Press")
+            let store = try TrainingRepository(files: TrainingFiles(directory: folder), catalog: [exercise])
+            let row = PlannedExercise(variant: ExerciseVariant(exercise: exercise, equipment: nil,
+                measurement: .bodyweight(reps: .total)), prescription: SetPrescription(sets: 20, reps: RepRange(minimum: 5, maximum: 8)))
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let version = try store.saveRoutine(name: "Upper", exercises: [row])
+            let session = try store.startSession(versionID: version.id, at: now)
+            let source = try store.companionState(at: now)
+            let packet = try XCTUnwrap(WorkoutWatchWire.statePayload(source, unit: .lb))
+            let initial = try XCTUnwrap(WorkoutWatchWire.decode(WorkoutCompanionState.self, from: packet))
+            XCTAssertEqual(initial.displayUnit, .lb)
+            XCTAssertEqual(initial.workout?.pendingSets, 20)
+            XCTAssertEqual(initial.workout?.rows.count, WorkoutWatchWire.rowWindow)
+            let set = try XCTUnwrap(initial.workout?.nextSet)
+            var watch = WorkoutCompanionOutbox()
+            watch.observe(initial)
+            let command = try XCTUnwrap(watch.enqueue(.completeSet(exerciseID: row.id, setID: set.id,
+                input: WorkoutSetInput(unit: .lb, prescription: set.row.prescription))))
+            let sent = try XCTUnwrap(WorkoutWatchWire.encode(command))
+            let delivered = try XCTUnwrap(WorkoutWatchWire.decode(WorkoutCompanionCommand.self, from: sent))
+            XCTAssertEqual(delivered.id, command.id)
+            let result = try store.receiveCompanionCommand(delivered, at: now.addingTimeInterval(1))
+            let replyBytes = try XCTUnwrap(WorkoutWatchWire.replyPayload(result, unit: .lb))
+            let reply = try XCTUnwrap(WorkoutWatchWire.decode(WorkoutCompanionReply.self, from: replyBytes))
+            XCTAssertEqual(reply.state.workout?.completedSets, 1)
+            XCTAssertEqual(reply.state.workout?.pendingSets, 19)
+            try store.finishSession(session.id, early: true, at: now.addingTimeInterval(2))
+            watch.observe(try store.companionState(at: now.addingTimeInterval(2)))
+            XCTAssertEqual(watch.acknowledge(reply), .applied)
+            XCTAssertNil(watch.state?.workout)
+            XCTAssertNil(watch.pending)
         }
     }
 

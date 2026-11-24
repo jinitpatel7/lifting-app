@@ -51,7 +51,48 @@
 		100000000000000000000143 /* WorkoutCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000245 /* WorkoutCompanion.swift */; };
 		100000000000000000000144 /* WorkoutReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000246 /* WorkoutReminders.swift */; };
 		100000000000000000000145 /* WorkoutConvenienceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000247 /* WorkoutConvenienceScreen.swift */; };
+		100000000000000000000146 /* WorkoutActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000248 /* WorkoutActivityState.swift */; };
+		100000000000000000000147 /* WorkoutWatchWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000249 /* WorkoutWatchWire.swift */; };
+		100000000000000000000148 /* PhoneWorkoutDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000250 /* PhoneWorkoutDevices.swift */; };
+		100000000000000000000149 /* WorkoutActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000251 /* WorkoutActivity.swift */; };
+		100000000000000000000150 /* SetlineWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000252 /* SetlineWatchApp.swift */; };
+		100000000000000000000151 /* WatchWorkoutConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000253 /* WatchWorkoutConnection.swift */; };
+		100000000000000000000152 /* WorkoutWatchWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000249 /* WorkoutWatchWire.swift */; };
+		100000000000000000000170 /* TrainingRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000211 /* TrainingRecords.swift */; };
+		100000000000000000000171 /* TrainingRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000212 /* TrainingRepository.swift */; };
+		100000000000000000000172 /* ExerciseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000214 /* ExerciseLibrary.swift */; };
+		100000000000000000000173 /* RoutinePlanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000219 /* RoutinePlanning.swift */; };
+		100000000000000000000174 /* WorkoutLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000221 /* WorkoutLogging.swift */; };
+		100000000000000000000175 /* SchedulePlanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000223 /* SchedulePlanning.swift */; };
+		100000000000000000000176 /* WorkoutHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000225 /* WorkoutHistory.swift */; };
+		100000000000000000000177 /* WorkoutAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000227 /* WorkoutAnalytics.swift */; };
+		100000000000000000000178 /* BodyweightProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000229 /* BodyweightProgress.swift */; };
+		100000000000000000000179 /* ExerciseProgression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000233 /* ExerciseProgression.swift */; };
+		100000000000000000000180 /* PerformanceForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000235 /* PerformanceForecast.swift */; };
+		100000000000000000000181 /* WeeklyRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000237 /* WeeklyRecap.swift */; };
+		100000000000000000000182 /* WorkoutScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000238 /* WorkoutScore.swift */; };
+		100000000000000000000183 /* WorkoutEnergy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000239 /* WorkoutEnergy.swift */; };
+		100000000000000000000184 /* DataPortability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000242 /* DataPortability.swift */; };
+		100000000000000000000185 /* RoutineExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000243 /* RoutineExchange.swift */; };
+		100000000000000000000186 /* WorkoutCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000245 /* WorkoutCompanion.swift */; };
+		100000000000000000000187 /* WorkoutActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000248 /* WorkoutActivityState.swift */; };
+		100000000000000000000153 /* SetlineWorkoutWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000257 /* SetlineWorkoutWidget.swift */; };
+		100000000000000000000154 /* WorkoutActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000251 /* WorkoutActivity.swift */; };
+		100000000000000000000155 /* WorkoutActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000248 /* WorkoutActivityState.swift */; };
+		100000000000000000000156 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000255 /* Assets.xcassets */; };
+		100000000000000000000157 /* Setline Watch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 100000000000000000000256 /* Setline Watch.app */; };
+		100000000000000000000158 /* SetlineWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 100000000000000000000259 /* SetlineWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1000000000000000000000A1 = {isa = PBXContainerItemProxy; containerPortal = 100000000000000000000001; proxyType = 1; remoteGlobalIDString = 100000000000000000000502; remoteInfo = SetlineWatch; };
+		1000000000000000000000A2 = {isa = PBXContainerItemProxy; containerPortal = 100000000000000000000001; proxyType = 1; remoteGlobalIDString = 100000000000000000000503; remoteInfo = SetlineWidgets; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		100000000000000000000611 /* Embed Watch Content */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (100000000000000000000157, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000612 /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (100000000000000000000158, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		100000000000000000000201 /* SetlineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineApp.swift; sourceTree = "<group>"; };
@@ -101,6 +142,18 @@
 		100000000000000000000245 /* WorkoutCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/WorkoutCompanion.swift; sourceTree = "<group>"; };
 		100000000000000000000246 /* WorkoutReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/WorkoutReminders.swift; sourceTree = "<group>"; };
 		100000000000000000000247 /* WorkoutConvenienceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutConvenienceScreen.swift; sourceTree = "<group>"; };
+		100000000000000000000248 /* WorkoutActivityState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/WorkoutActivityState.swift; sourceTree = "<group>"; };
+		100000000000000000000249 /* WorkoutWatchWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data/WorkoutWatchWire.swift; sourceTree = "<group>"; };
+		100000000000000000000250 /* PhoneWorkoutDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWorkoutDevices.swift; sourceTree = "<group>"; };
+		100000000000000000000251 /* WorkoutActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActivity.swift; sourceTree = "<group>"; };
+		100000000000000000000252 /* SetlineWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineWatchApp.swift; sourceTree = "<group>"; };
+		100000000000000000000253 /* WatchWorkoutConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutConnection.swift; sourceTree = "<group>"; };
+		100000000000000000000257 /* SetlineWorkoutWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineWorkoutWidget.swift; sourceTree = "<group>"; };
+		100000000000000000000254 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		100000000000000000000258 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		100000000000000000000255 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		100000000000000000000256 /* Setline Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Setline Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000259 /* SetlineWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SetlineWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -110,12 +163,14 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000302 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000303 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		100000000000000000000401 = {
 			isa = PBXGroup;
-			children = (100000000000000000000402 /* Setline */, 100000000000000000000404 /* Products */);
+			children = (100000000000000000000402, 100000000000000000000405, 100000000000000000000406, 100000000000000000000404);
 			sourceTree = "<group>";
 		};
 		100000000000000000000402 /* Setline */ = {
@@ -161,6 +216,10 @@
 				100000000000000000000245 /* WorkoutCompanion.swift */,
 				100000000000000000000246 /* WorkoutReminders.swift */,
 				100000000000000000000247 /* WorkoutConvenienceScreen.swift */,
+				100000000000000000000248 /* WorkoutActivityState.swift */,
+				100000000000000000000249 /* WorkoutWatchWire.swift */,
+				100000000000000000000250 /* PhoneWorkoutDevices.swift */,
+				100000000000000000000251 /* WorkoutActivity.swift */,
 				100000000000000000000403 /* Resources */,
 			);
 			path = Setline;
@@ -181,10 +240,12 @@
 		};
 		100000000000000000000404 /* Products */ = {
 			isa = PBXGroup;
-			children = (100000000000000000000210 /* Setline.app */);
+			children = (100000000000000000000210, 100000000000000000000256, 100000000000000000000259);
 			name = Products;
 			sourceTree = "<group>";
 		};
+		100000000000000000000405 /* SetlineWatch */ = {isa = PBXGroup; children = (100000000000000000000252, 100000000000000000000253, 100000000000000000000254, 100000000000000000000255); path = SetlineWatch; sourceTree = "<group>"; };
+		100000000000000000000406 /* SetlineWidgets */ = {isa = PBXGroup; children = (100000000000000000000257, 100000000000000000000258); path = SetlineWidgets; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -194,15 +255,19 @@
 			buildPhases = (
 				100000000000000000000701 /* Sources */,
 				100000000000000000000301 /* Frameworks */,
+				100000000000000000000611 /* Embed Watch Content */,
+				100000000000000000000612 /* Embed App Extensions */,
 				100000000000000000000601 /* Resources */,
 			);
 			buildRules = ();
-			dependencies = ();
+			dependencies = (1000000000000000000000B1, 1000000000000000000000B2, );
 			name = Setline;
 			productName = Setline;
 			productReference = 100000000000000000000210 /* Setline.app */;
 			productType = "com.apple.product-type.application";
 		};
+		100000000000000000000502 /* SetlineWatch */ = {isa = PBXNativeTarget; buildConfigurationList = 100000000000000000000903; buildPhases = (100000000000000000000702, 100000000000000000000302, 100000000000000000000602); buildRules = (); dependencies = (); name = SetlineWatch; productName = SetlineWatch; productReference = 100000000000000000000256; productType = "com.apple.product-type.application"; };
+		100000000000000000000503 /* SetlineWidgets */ = {isa = PBXNativeTarget; buildConfigurationList = 100000000000000000000904; buildPhases = (100000000000000000000703, 100000000000000000000303, 100000000000000000000603); buildRules = (); dependencies = (); name = SetlineWidgets; productName = SetlineWidgets; productReference = 100000000000000000000259; productType = "com.apple.product-type.app-extension"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -211,7 +276,7 @@
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
-				TargetAttributes = { 100000000000000000000501 = {CreatedOnToolsVersion = 16.0; }; };
+				TargetAttributes = { 100000000000000000000501 = {CreatedOnToolsVersion = 16.0; }; 100000000000000000000502 = {CreatedOnToolsVersion = 16.0; }; 100000000000000000000503 = {CreatedOnToolsVersion = 16.0; }; };
 			};
 			buildConfigurationList = 100000000000000000000902 /* Build configuration list for PBXProject "Setline" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -222,7 +287,7 @@
 			productRefGroup = 100000000000000000000404 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (100000000000000000000501 /* Setline */);
+			targets = (100000000000000000000501, 100000000000000000000502, 100000000000000000000503);
 		};
 /* End PBXProject section */
 
@@ -240,6 +305,8 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000602 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000156, ); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000603 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -285,11 +352,48 @@
 				100000000000000000000142 /* PortabilityScreen.swift in Sources */,
 				100000000000000000000143 /* WorkoutCompanion.swift in Sources */,
 				100000000000000000000144 /* WorkoutReminders.swift in Sources */,
+				100000000000000000000146 /* WorkoutActivityState.swift in Sources */,
+				100000000000000000000147 /* WorkoutWatchWire.swift in Sources */,
+				100000000000000000000148 /* PhoneWorkoutDevices.swift in Sources */,
+				100000000000000000000149 /* WorkoutActivity.swift in Sources */,
 				100000000000000000000145 /* WorkoutConvenienceScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000702 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				100000000000000000000150 /* SetlineWatchApp.swift in Sources */,
+				100000000000000000000151 /* WatchWorkoutConnection.swift in Sources */,
+				100000000000000000000152 /* WorkoutWatchWire.swift in Sources */,
+				100000000000000000000170 /* TrainingRecords.swift in Sources */,
+				100000000000000000000171 /* TrainingRepository.swift in Sources */,
+				100000000000000000000172 /* ExerciseLibrary.swift in Sources */,
+				100000000000000000000173 /* RoutinePlanning.swift in Sources */,
+				100000000000000000000174 /* WorkoutLogging.swift in Sources */,
+				100000000000000000000175 /* SchedulePlanning.swift in Sources */,
+				100000000000000000000176 /* WorkoutHistory.swift in Sources */,
+				100000000000000000000177 /* WorkoutAnalytics.swift in Sources */,
+				100000000000000000000178 /* BodyweightProgress.swift in Sources */,
+				100000000000000000000179 /* ExerciseProgression.swift in Sources */,
+				100000000000000000000180 /* PerformanceForecast.swift in Sources */,
+				100000000000000000000181 /* WeeklyRecap.swift in Sources */,
+				100000000000000000000182 /* WorkoutScore.swift in Sources */,
+				100000000000000000000183 /* WorkoutEnergy.swift in Sources */,
+				100000000000000000000184 /* DataPortability.swift in Sources */,
+				100000000000000000000185 /* RoutineExchange.swift in Sources */,
+				100000000000000000000186 /* WorkoutCompanion.swift in Sources */,
+				100000000000000000000187 /* WorkoutActivityState.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000703 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				100000000000000000000153 /* SetlineWorkoutWidget.swift in Sources */,
+				100000000000000000000154 /* WorkoutActivity.swift in Sources */,
+				100000000000000000000155 /* WorkoutActivityState.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1000000000000000000000B1 = {isa = PBXTargetDependency; target = 100000000000000000000502; targetProxy = 1000000000000000000000A1; };
+		1000000000000000000000B2 = {isa = PBXTargetDependency; target = 100000000000000000000503; targetProxy = 1000000000000000000000A2; };
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000801 /* Debug */ = {
@@ -303,7 +407,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.setline.preview;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -322,7 +426,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.setline.preview;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -337,6 +441,7 @@
 				ENABLE_TESTABILITY = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
+				SETLINE_PHONE_BUNDLE_IDENTIFIER = com.setline.preview;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -349,8 +454,97 @@
 				CLANG_ENABLE_MODULES = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
+				SETLINE_PHONE_BUNDLE_IDENTIFIER = com.setline.preview;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		100000000000000000000805 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SetlineWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).watchkitapp";
+				PRODUCT_NAME = "Setline Watch";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		100000000000000000000806 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SetlineWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).watchkitapp";
+				PRODUCT_NAME = "Setline Watch";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		100000000000000000000807 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SetlineWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).workoutwidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SETLINE_WIDGET";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		100000000000000000000808 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SetlineWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).workoutwidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SETLINE_WIDGET";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -369,6 +563,8 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		100000000000000000000903 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000805, 100000000000000000000806); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		100000000000000000000904 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000807, 100000000000000000000808); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 100000000000000000000001 /* Project object */;

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SetlineData",
-    platforms: [.macOS(.v13), .iOS(.v17)],
+    platforms: [.macOS(.v13), .iOS(.v17), .watchOS(.v10)],
     targets: [
         .target(name: "SetlineData", path: "ios/Setline/Data"),
         .testTarget(name: "SetlineDataTests", dependencies: ["SetlineData"], path: "ios/Tests")

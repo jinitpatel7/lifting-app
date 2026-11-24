@@ -124,6 +124,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        PhoneWorkoutDevices.shared.activate()
         return true
     }
 
@@ -142,6 +143,7 @@ final class WorkoutReminderAppDelegate: NSObject, UIApplicationDelegate, UNUserN
 
 struct WorkoutConvenienceSettings: View {
     @ObservedObject var reminders: WorkoutReminderCoordinator
+    @ObservedObject private var devices = PhoneWorkoutDevices.shared
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -181,9 +183,25 @@ struct WorkoutConvenienceSettings: View {
                 IconTile(symbol: "applewatch", size: 32)
                 CardHeading(title: "Watch and Lock Screen")
             }
-            Text("Apple Watch logging and Lock Screen Live Activities require companion targets. They’re unavailable in this build.")
-                .font(.subheadline).foregroundStyle(Palette.muted)
+            Text(devices.watchStatus).font(.subheadline).foregroundStyle(Palette.muted)
+            Toggle("Workout Live Activity", isOn: Binding(get: { devices.showsLiveActivity }, set: devices.setLiveActivity))
+                .frame(minHeight: 44)
+            if devices.showsLiveActivity {
+                Toggle("Show workout details on Lock Screen", isOn: Binding(get: { devices.showsWorkoutDetails }, set: devices.setDetails))
+                    .frame(minHeight: 44)
+                Text("Workout and exercise names and the logged set count are hidden by default.")
+                    .font(.caption).foregroundStyle(Palette.muted)
+                if !devices.liveActivitiesAllowed {
+                    Text("Live Activities are off in iPhone Settings.").font(.caption).foregroundStyle(Palette.muted)
+                    Button("Open iPhone Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }.buttonStyle(SecondaryButton())
+                } else if let issue = devices.activityError {
+                    Text(issue).font(.caption).foregroundStyle(Palette.muted)
+                }
+            }
         }
+        .tint(Palette.action)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14).surface()
     }

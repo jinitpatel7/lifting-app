@@ -84,6 +84,7 @@ enum SampleDate {
 @MainActor
 @Observable
 final class TrainingModel {
+    static let shared = TrainingModel()
     let sample = SampleData.load()
     let catalogEntries = CatalogExercise.load()
     private let files = try? TrainingFiles.applicationSupport()
@@ -93,6 +94,7 @@ final class TrainingModel {
     private var userLoadError: String?
     private var sampleLoadError: String?
     var storageError: String?
+    @ObservationIgnored var workoutDidChange: (() -> Void)?
 
     init() {
         guard let files else {
@@ -235,15 +237,46 @@ final class TrainingModel {
             return false
         }
         do {
+            let previous = records.activeSession
+            let revision = records.companionCursor
             try update(repository)
             records = repository.records
             storageError = nil
+            if previous != records.activeSession || revision != records.companionCursor { workoutDidChange?() }
             return true
         } catch {
             storageError = (error as? TrainingDataError)?.localizedDescription
                 ?? "Setline couldn’t save your change on this device. Try again."
             return false
         }
+    }
+
+    func companionState() throws -> WorkoutCompanionState {
+        let repository = try companionRepository()
+        let state = try repository.companionState()
+        if records != repository.records { records = repository.records }
+        return state
+    }
+
+    func receiveCompanionCommand(_ command: WorkoutCompanionCommand) throws -> WorkoutCompanionReply {
+        let repository = try companionRepository()
+        let reply = try repository.receiveCompanionCommand(command)
+        if records != repository.records {
+            records = repository.records
+            workoutDidChange?()
+        }
+        return reply
+    }
+
+    private func companionRepository() throws -> TrainingRepository {
+        if let repository { return repository }
+        guard let files else { throw TrainingDataError.invalidRecord("Workout data is unavailable on this iPhone.") }
+        let reopened = try TrainingRepository(files: files, catalog: catalog)
+        repository = reopened
+        records = reopened.records
+        userLoadError = nil
+        storageError = nil
+        return reopened
     }
 
     private func savePreview(_ next: SamplePreviewState) -> Bool {

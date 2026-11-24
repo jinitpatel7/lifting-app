@@ -4,7 +4,7 @@ import UIKit
 @main
 @MainActor
 struct SetlineApp: App {
-    @State private var model = TrainingModel()
+    @State private var model = TrainingModel.shared
     @StateObject private var photoAccess = ProgressPhotoAccess()
     @StateObject private var reminders = WorkoutReminderCoordinator()
     @UIApplicationDelegateAdaptor(WorkoutReminderAppDelegate.self) private var appDelegate
@@ -115,8 +115,10 @@ struct SetlineRoot: View {
             }
         }
         .onChange(of: scenePhase, initial: true) {
+            PhoneWorkoutDevices.shared.setForeground(scenePhase == .active)
             if scenePhase == .active { reminders.refresh(records: model.records, force: true) }
         }
+        .onChange(of: unit) { PhoneWorkoutDevices.shared.requestRefresh() }
         .onChange(of: model.records) { reminders.refresh(records: model.records) }
         .onChange(of: reminders.preferences) { reminders.refresh(records: model.records) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
@@ -432,6 +434,14 @@ private struct WorkoutSheet: View {
     @State private var finished: UUID?
 
     var body: some View {
+        content.onChange(of: sampleMode ? nil : model.records.activeSession?.id) { prior, _ in
+            if let prior, model.records.sessions.contains(where: { $0.id == prior && $0.completedAt != nil }) {
+                finished = prior
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         if let finished, let session = model.records.sessions.first(where: { $0.id == finished }) {
             HistoryFinishView(model: model, session: session, sessions: model.records.sessions, unit: unit, viewHistory: viewHistory)
         } else if !sampleMode && model.records.activeSession != nil {

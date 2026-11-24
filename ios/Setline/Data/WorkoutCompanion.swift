@@ -19,35 +19,24 @@ enum WorkoutEntryRoute: Equatable, Sendable {
     }
 
     var url: URL {
-        var parts = URLComponents()
-        parts.scheme = "setline"
-        parts.host = "workout"
         switch self {
-        case .active: parts.path = "/active"
-        case .scheduled(let day): parts.path = "/scheduled/\(day.key)"
+        case .active:
+            return WorkoutLockScreenState.activeWorkoutURL
+        case .scheduled(let day):
+            var parts = URLComponents()
+            parts.scheme = "setline"
+            parts.host = "workout"
+            parts.path = "/scheduled/\(day.key)"
+            return parts.url!
         }
-        return parts.url!
     }
 }
 
-struct WorkoutCompanionCursor: Codable, Hashable, Sendable {
-    var streamID = UUID()
-    var revision: UInt64 = 0
-
-    func advanced() -> Self {
-        guard revision < UInt64.max else { return Self() }
-        return Self(streamID: streamID, revision: revision + 1)
-    }
-}
-
-struct WorkoutCompanionTimer: Codable, Hashable, Sendable {
-    let deadline: Date?
-    let pausedSecondsRemaining: Int?
-
+extension WorkoutCompanionTimer {
     init(rest: WorkoutRest, active: TimeInterval, paused: Bool, now: Date) {
         let remaining = Double(rest.targetSeconds) + rest.extensionSeconds - (active - rest.countdownActive)
-        deadline = paused ? nil : now.addingTimeInterval(remaining)
-        pausedSecondsRemaining = paused ? rest.remaining(active: active) : nil
+        self.init(deadline: paused ? nil : now.addingTimeInterval(remaining),
+            pausedSecondsRemaining: paused ? rest.remaining(active: active) : nil)
     }
 }
 
@@ -63,15 +52,26 @@ struct WorkoutCompanionSet: Codable, Equatable, Identifiable {
 
 struct WorkoutCompanionWorkout: Codable, Equatable {
     let id: UUID
-    let name: String
+    private(set) var name: String
     let startedAt: Date
     let paused: Bool
-    let rows: [WorkoutCompanionSet]
+    private(set) var rows: [WorkoutCompanionSet]
     let timer: WorkoutCompanionTimer?
+    private var completedTotal: Int? = nil
+    private var pendingTotal: Int? = nil
 
     var nextSet: WorkoutCompanionSet? { rows.first { !$0.queued && $0.row.status == .pending } }
-    var completedSets: Int { rows.filter { $0.row.status == .completed }.count }
-    var pendingSets: Int { rows.filter { $0.row.status == .pending }.count }
+    var completedSets: Int { completedTotal ?? rows.filter { $0.row.status == .completed }.count }
+    var pendingSets: Int { pendingTotal ?? rows.filter { $0.row.status == .pending }.count }
+
+    func limitedForWatch(to limit: Int) -> Self {
+        var copy = self
+        copy.completedTotal = completedSets
+        copy.pendingTotal = pendingSets
+        copy.name = String(decoding: name.utf8.prefix(512), as: UTF8.self)
+        copy.rows = Array(rows.lazy.filter { !$0.queued && $0.row.status == .pending }.prefix(limit))
+        return copy
+    }
 
     init(session: WorkoutSession, log: WorkoutLog, now: Date) {
         id = session.id
@@ -104,11 +104,14 @@ struct WorkoutCompanionState: Codable, Equatable {
     var protocolVersion = WorkoutCompanionState.version
     let cursor: WorkoutCompanionCursor
     let workout: WorkoutCompanionWorkout?
+    var displayUnit: WeightUnit? = nil
+
+    func limitedForWatch(to limit: Int) -> Self {
+        Self(protocolVersion: protocolVersion, cursor: cursor, workout: workout?.limitedForWatch(to: limit), displayUnit: displayUnit)
+    }
 }
 
-enum WorkoutRestAction: String, Codable, CaseIterable {
-    case extend, skip, restart
-
+extension WorkoutRestAction {
     var change: WorkoutLogChange {
         switch self {
         case .extend: .extendRest
@@ -176,32 +179,17 @@ struct WorkoutCompanionOutbox: Codable, Equatable {
     }
 }
 
-// The WidgetKit adapter should use this projection and can build commands with these rest actions.
-// Keep the richer watch snapshot out of ActivityKit content and attributes.
-struct WorkoutLockScreenState: Codable, Hashable, Sendable {
-    let sessionID: UUID
-    let cursor: WorkoutCompanionCursor
-    let paused: Bool
-    let timer: WorkoutCompanionTimer?
-    let routineName: String?
-    let nextExerciseName: String?
-    let completedSets: Int?
-
+extension WorkoutLockScreenState {
     init?(state: WorkoutCompanionState, showsDetails: Bool = false) {
         guard let workout = state.workout else { return nil }
-        sessionID = workout.id
-        cursor = state.cursor
-        paused = workout.paused
-        timer = workout.timer
-        routineName = showsDetails ? Self.shortLabel(workout.name) : nil
-        nextExerciseName = showsDetails ? workout.nextSet.map { Self.shortLabel($0.exerciseName) } : nil
-        completedSets = showsDetails ? workout.completedSets : nil
+        self.init(sessionID: workout.id, cursor: state.cursor, paused: workout.paused, timer: workout.timer,
+            routineName: showsDetails ? Self.shortLabel(workout.name) : nil,
+            nextExerciseName: showsDetails ? workout.nextSet.map { Self.shortLabel($0.exerciseName) } : nil,
+            completedSets: showsDetails ? workout.completedSets : nil)
     }
 
-    var openURL: URL { WorkoutEntryRoute.active.url }
-
     func command(for action: WorkoutRestAction) -> WorkoutCompanionCommand? {
-        guard !paused, timer != nil else { return nil }
+        guard canControlRest else { return nil }
         return WorkoutCompanionCommand(sessionID: sessionID, cursor: cursor, action: .rest(action))
     }
 
