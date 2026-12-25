@@ -11,6 +11,8 @@ Setline helps experienced lifters follow their own routines, record performance,
 - The workout bar resumes the persisted active session across all four tabs. The logger shows planned targets and prior results, saves field edits and notes, and supports one-tap completion and undo. Set and exercise controls change order, add and remove rows, or skip pending work. The busy-equipment queue preserves rows for later in the session.
 - The workout toolbar shows the next pending set, provides thumb-reachable completion and timing controls, and supports one-step undo of completion, deletion, skip, and reorder. Possible entry typos appear as advisory feedback alongside the set.
 
+- The browser preview carries a redesign that the SwiftUI app has not received: an instrument panel look in dark graphite and purple, five tabs with **Tools** added, the schedule under Routines, History split into Overview, Milestones, Lifts, Body, and Sessions, plus goals, weekly streaks, and a personal record timeline. Suggestions and usual results appear only in the active logger, Lifts shows one exercise at a time, and Sessions is calendar only. The logger is a full-screen page with one exercise and one set at a time, and it reopens where it was after the page is closed. The sample profile is stored under separate `setline-sample:` keys. Goals travel in browser backups as `plans.goals`; the native app does not read them yet.
+
 ## Architecture and data conventions
 
 - The iOS 17+ app uses SwiftUI and a single main-actor repository. Each successful record write atomically replaces the versioned `TrainingData.json` file in Application Support. Active sessions and their sets save incrementally. Unsupported schemas block user-store writes. `AppStorage` holds display preferences.

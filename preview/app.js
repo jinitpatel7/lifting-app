@@ -1,13 +1,19 @@
 import { createBrowserStore, isDay, kilogramsPerPound, localDayKey } from './storage.js';
 import { createExerciseStore, escapeHTML, exerciseEditor, readExerciseForm, renderExerciseDetail, renderLibrary,
   renderSearchResults, renderSubstitutions, renderSubstitutionResults } from './exercises.js';
-import { muscleInvolvement, renderMuscleMap } from './muscle-map.js';
+import { miniMap, muscleInvolvement, renderMuscleMap, showReplayWeek } from './muscle-map.js';
+import { countUp, wirePlots } from './charts.js';
+import { liftChart, recordList, renderGoalForm, renderMilestones, renderOverview, summarize } from './insights-ui.js';
+import { recordTimeline, strengthSeries } from './stats.js';
+import { renderToday } from './today-ui.js';
+import { barResult, defaultTools, renderTools, repMaxResult } from './tools-ui.js';
+import { createSampleProfile, sampleKeeper } from './sample-profile.js';
 import { blankSet, createRoutineStore, draftExercise, makeDraft, newGroup, newest, reorder, sessionPlan } from './routines.js';
-import { exerciseOptions, renderPersonalRoutines, renderPlan, renderRoutineBuilder, renderVersions } from './routine-ui.js';
+import { exerciseOptions, liftList, renderPersonalRoutines, renderRoutineBuilder, renderVersions } from './routine-ui.js';
 import { renderWorkout, updateWorkoutFields, workoutStep } from './workout-ui.js';
 import { clockText, restRemaining, workoutTimes } from './workout-tools.js';
 import { loadKey, variantKey } from './workout-log.js';
-import { offsetDay, recentMuscles, scheduleEntries, scheduleWindow, statusLabels } from './schedule.js';
+import { offsetDay, recentMuscles, scheduleEntries, scheduleWindow, statusLabels, weekKinds } from './schedule.js';
 import { readinessFields, renderMove, renderProgramWeek, renderReadiness, renderSchedulePlanner, rotationSteps, scheduleSummary } from './schedule-ui.js';
 import { comparisonScopes, dayOf, historyDraft, newHistorySet, priorComparable, sessionsByDate } from './history.js';
 import { calendarMonth, renderComparison, renderFinishSummary, renderHistoryEditor, renderHistoryFilters, renderHistorySessions } from './history-ui.js';
@@ -16,12 +22,12 @@ import { programContext } from './analytics.js';
 import { renderBodyweight, renderWeightTarget } from './bodyweight-ui.js';
 import { createDevicePhotoStore, photoDates, requestDevicePhoto } from './device-photos.js';
 import { cancelPhotoPreviews, paintPhotoPreviews, renderManagePhotos, renderPhotoComparison } from './progress-photos-ui.js';
-import { readProgressionRule, renderProgressionDetail, renderProgressionList, renderWorkoutRecommendations, updateProgressionFields } from './progression-ui.js';
+import { readProgressionRule, renderProgressionDetail, renderProgressionList, renderSuggestion, suggestedInput, suggestedSets, updateProgressionFields } from './progression-ui.js';
 import { progressionRule, progressionWorkingSets, suggestProgression } from './progression.js';
-import { renderForecastEvaluation, renderForecastPreview } from './forecast-ui.js';
-import { renderEnergyEditor, renderScore, renderWeeklyRecap } from './recap-ui.js';
+import { renderForecastEvaluation } from './forecast-ui.js';
+import { renderEnergyEditor, renderWeeklyRecap } from './recap-ui.js';
 import { weeklyRecap } from './weekly-recap.js';
-import { dailyWorkoutScore, defaultScoreWeights } from './workout-score.js';
+import { defaultScoreWeights, workoutScore } from './workout-score.js';
 import { createProfileStorage } from './portability.js';
 import { createPortabilityUI } from './portability-ui.js';
 
@@ -30,6 +36,7 @@ const icons = {
   today: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 9.5h18m-12 5h6m-3-3v6"/>',
   routines: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
   history: '<path d="M4 4v15a1 1 0 0 0 1 1h15M8 15l4-4 3 2 5-6m-4 0h4v4"/>',
+  tools: '<path d="M3 12h18M6 7v10m-3-8v6m15-8v10m3-8v6"/>',
   settings: '<path d="M10 3h4l.7 2.5 2 .9 2.3-1 2 3.4-1.8 1.8v2.8l1.8 1.8-2 3.4-2.3-1-2 .9L14 21h-4l-.7-2.5-2-.9-2.3 1-2-3.4 1.8-1.8v-2.8L3 8.8l2-3.4 2.3 1 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/>',
   moon: '<path d="M20.5 14A8.7 8.7 0 0 1 10 3.5 8.7 8.7 0 1 0 20.5 14Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -59,13 +66,15 @@ const dialog = document.querySelector('#dialog');
 const announcement = document.querySelector('#announcement');
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const storage = createProfileStorage(localStorage);
-const store = createBrowserStore(storage);
-const exerciseStore = createExerciseStore(storage);
-const routineStore = createRoutineStore(storage);
+const personal = { browser: createBrowserStore(storage), library: createExerciseStore(storage), routines: createRoutineStore(storage) };
+// The active profile. Sample mode swaps all three for stores under separate keys, so nothing there can reach personal data.
+let { browser: store, library: exerciseStore, routines: routineStore } = personal;
+let sampleProfile = null;
+const keeper = sampleKeeper(localStorage);
 const photoStore = createDevicePhotoStore(window.indexedDB, storage.photoScope);
 const tabs = [
   ['today', 'Today', 'Today / Log'], ['routines', 'Routines', 'Routines'],
-  ['history', 'History', 'History / Progress'], ['settings', 'Settings', 'Settings'],
+  ['history', 'History', 'History / Progress'], ['tools', 'Tools', 'Tools'], ['settings', 'Settings', 'Settings'],
 ];
 
 function readStorage(load, fallback) {
@@ -77,33 +86,43 @@ const saved = readStorage(store.loadPreferences, {});
 const newExerciseQuery = (muscle = '') => ({ name: '', muscle, equipment: '', pattern: '', collection: 'all' });
 const state = {
   tab: tabs.some(([id]) => `#${id}` === location.hash) ? location.hash.slice(1) : 'today',
-  appearance: saved.appearance ?? 'system',
+  appearance: saved.appearance ?? 'dark',
   opaque: saved.opaque === true,
   unit: saved.unit === 'lb' ? 'lb' : 'kg',
   user: readStorage(store.loadUser, { entries: {} }),
-  preview: readStorage(store.loadSample, { weights: {}, active: null }),
   sampleMode: false,
-  date: localDayKey(), routine: null, history: 'progress', expanded: new Set(),
-  historyView: { layout: 'list', day: localDayKey(), month: localDayKey(), filters: {} },
-  analyticsView: { purpose: 'working', week: null, settingsOpen: false },
+  date: localDayKey(), history: 'overview', routineView: 'schedule', insightWeeks: 12, recordLimit: 8, tools: null,
+  historyView: { day: localDayKey(), month: localDayKey(), filters: {} },
+  analyticsView: { purpose: 'working', settingsOpen: false },
   recapWeek: null,
   libraryOpen: false, exerciseDetail: null, substituteFor: null, availableEquipment: new Set(),
   exerciseQuery: newExerciseQuery(), exercises: readStorage(exerciseStore.load, { custom: [], preferences: {} }),
-  muscleRegion: '', muscleView: 'planned', calendarAnchor: null,
+  muscleRegion: '', muscleView: 'recent', calendarAnchor: null,
   planRecords: readStorage(routineStore.load, { categories: [], routines: [], sessions: [], schedule: [] }),
   builder: null, routineCategory: '',
   photoLinks: [],
 };
 
+const boot = document.querySelector('#boot');
+let loaded = 0;
 async function bundled(name) {
   try {
     const response = await fetch(asset(name));
     return response.ok ? await response.json() : null;
   } catch { return null; }
 }
+const step = async (label, work) => {
+  const result = await work;
+  loaded++;
+  boot?.style.setProperty('--progress', loaded / 3);
+  const status = boot?.querySelector('#boot-status');
+  if (status) status.textContent = label;
+  return result;
+};
 
-const [sample, catalogResource, anatomy, links] = await Promise.all([
-  bundled('SampleData.json'), bundled('ExerciseCatalog.json'), bundled('MuscleRegions.json'), photoStore.list().catch(() => []),
+const [catalogResource, anatomy, links] = await Promise.all([
+  step('Exercises ready', bundled('ExerciseCatalog.json')), step('Muscle map ready', bundled('MuscleRegions.json')),
+  step('Your log is ready', photoStore.list().catch(() => [])),
 ]);
 state.photoLinks = links;
 const catalog = Array.isArray(catalogResource) ? catalogResource : [];
@@ -113,12 +132,12 @@ const personalRoutine = id => state.planRecords.routines.find(routine => routine
 const personalSession = id => state.planRecords.sessions.find(session => session.id === id);
 const personalVersion = id => state.planRecords.routines.flatMap(routine => routine.versions).find(version => version.id === id);
 const scheduledFor = date => scheduleEntries(state.planRecords, [date], today());
-const activePersonal = () => state.sampleMode ? null : state.planRecords.sessions.find(session => !session.completedAt);
+const activePersonal = () => state.planRecords.sessions.find(session => !session.completedAt);
 let lastLocalDay = localDayKey();
 
 function refreshLocalCalendar() {
   const current = localDayKey();
-  if (state.sampleMode || current === lastLocalDay || dialog.open) return;
+  if (current === lastLocalDay || dialog.open) return;
   if (!state.calendarAnchor && state.date === lastLocalDay) state.date = current;
   lastLocalDay = current;
   if (state.tab === 'today') render();
@@ -126,13 +145,24 @@ function refreshLocalCalendar() {
 
 function savePreferences() {
   const { appearance, opaque, unit } = state;
-  try { store.savePreferences({ appearance, opaque, unit }); }
+  try { personal.browser.savePreferences({ appearance, opaque, unit }); }
   catch { announce('Browser storage is unavailable. Changes are available for this visit.'); }
 }
 
-function savePreview(next) {
-  store.saveSample(next);
-  state.preview = next;
+function setSampleMode(on) {
+  if (on && sampleProfile) keeper.enter(sampleProfile.storage, today());
+  else if (on) {
+    const kept = keeper.open(() => createSampleProfile(catalog, new Date(), state.unit).storage, today());
+    sampleProfile = { storage: kept, routines: createRoutineStore(kept), browser: createBrowserStore(kept), library: createExerciseStore(kept) };
+  } else keeper.leave(Boolean(activePersonal()));
+  ({ browser: store, library: exerciseStore, routines: routineStore } = on ? sampleProfile : personal);
+  state.sampleMode = on;
+  state.planRecords = readStorage(routineStore.load, { categories: [], routines: [], sessions: [], schedule: [] });
+  state.user = readStorage(store.loadUser, { entries: {} });
+  state.exercises = readStorage(exerciseStore.load, { custom: [], preferences: {} });
+  Object.assign(state, { date: today(), calendarAnchor: null, builder: null, libraryOpen: false, exerciseDetail: null, substituteFor: null, recapWeek: null,
+    routineCategory: '', muscleRegion: '', recordLimit: 8, tools: null, analyticsView: { purpose: 'working', settingsOpen: false },
+    historyView: { day: today(), month: today(), filters: {} } });
 }
 
 const systemTheme = () => systemDark.matches ? 'dark' : 'light';
@@ -140,21 +170,15 @@ const theme = () => state.appearance === 'system' ? systemTheme() : state.appear
 function applyAppearance() {
   document.documentElement.dataset.theme = theme();
   document.documentElement.dataset.opaque = state.opaque;
-  document.querySelector('meta[name="theme-color"]').content = theme() === 'dark' ? '#131118' : '#f6f5fa';
+  document.querySelector('meta[name="theme-color"]').content = theme() === 'dark' ? '#101512' : '#e6ebe7';
 }
 
 const day = key => new Date(`${key}T12:00:00Z`);
 const dateLabel = (key, options) => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(day(key));
 const shortDate = key => dateLabel(key, { month: 'short', day: 'numeric' });
 const longDate = key => dateLabel(key, { weekday: 'long', month: 'long', day: 'numeric' });
-const routineFor = id => sample?.routines.find(routine => routine.id === id);
-const planned = () => state.sampleMode ? routineFor(sample.week.find(entry => entry.date === state.date)?.routineID) : null;
-const today = () => state.sampleMode ? sample.today : localDayKey();
-const activePreview = () => state.sampleMode ? routineFor(state.preview.active?.routineID) : null;
-const bodyweightValue = () => state.sampleMode ? state.preview.weights[state.date] : state.user.entries[state.date]?.kilograms;
+const today = () => localDayKey();
 const kilogramsPerUnit = () => state.unit === 'lb' ? kilogramsPerPound : 1;
-const displayWeight = (kg, digits = 1) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits === 1 ? 1 : 0 }).format(kg / kilogramsPerUnit());
-const displayLoad = kg => `${displayWeight(kg, Number.isInteger(kg) && state.unit === 'kg' ? 0 : 1)} ${state.unit}`;
 const announce = message => { announcement.textContent = message; };
 
 function renderHeader() {
@@ -166,9 +190,9 @@ function renderHeader() {
         <span>Setline<span class="brand-dot">.</span></span>
       </a>
       <div class="top-actions">
-        ${sample ? `<button type="button" class="sample" data-action="sample-mode"
-          aria-label="${state.sampleMode ? 'Sample data. Return to your data' : 'View sample data'}">
-          <span></span>${state.sampleMode ? 'Sample data' : 'View sample data'}
+        ${catalog.length ? `<button type="button" class="sample${state.sampleMode ? ' is-on' : ''}" data-action="sample-mode"
+          aria-label="${state.sampleMode ? 'Leave sample data' : 'View sample data'}">
+          <span></span>${state.sampleMode ? 'Leave sample data' : 'View sample data'}
         </button>` : ''}
         <button type="button" class="icon-button theme-button" data-action="theme"
           aria-label="Switch to ${destination} appearance" title="Switch to ${destination} appearance">
@@ -184,167 +208,85 @@ function sectionTitle(title, subtitle) {
 
 function weekView() {
   const settings = state.planRecords.scheduleSettings;
-  const week = state.sampleMode ? sample.week : scheduleWindow(state.calendarAnchor ?? today(), settings).map(date => ({ date }));
-  const weekEntries = state.sampleMode ? [] : scheduleEntries(state.planRecords, week.map(entry => entry.date), today());
-  const title = state.sampleMode ? 'This week' : settings?.mode === 'rolling' ? 'Rolling seven days' : 'Training week';
-  const controls = state.sampleMode ? '' : `<div class="schedule-nav"><button type="button" class="secondary" data-action="schedule-calendar" data-value="-7">Previous</button>
+  const week = scheduleWindow(state.calendarAnchor ?? today(), settings);
+  const weekEntries = scheduleEntries(state.planRecords, week, today());
+  return `<section class="surface week" aria-labelledby="week-title"><div class="section-top"><h2 id="week-title">${shortDate(week[0])} – ${shortDate(week.at(-1))}</h2>
+    <div class="schedule-nav"><button type="button" class="secondary" data-action="schedule-calendar" data-value="-7">Previous</button>
     <button type="button" class="secondary" data-action="schedule-calendar" data-value="0">Today</button>
-    <button type="button" class="secondary" data-action="schedule-calendar" data-value="7">Next</button>
-    <button type="button" class="secondary" data-action="schedule-open">Training schedule</button></div>`;
-  return `<section class="surface week" aria-labelledby="week-title"><div class="section-top"><h2 id="week-title">${title}</h2><span class="meta">${icon('calendar', 15)} ${shortDate(week[0].date)} – ${shortDate(week.at(-1).date)}</span></div><div class="days">${week.map(({ date, routineID }) => {
+    <button type="button" class="secondary" data-action="schedule-calendar" data-value="7">Next</button></div></div>
+    <div class="days">${week.map(date => {
     const entries = weekEntries.filter(item => item.date === date);
-    const routine = state.sampleMode ? routineFor(routineID) : personalVersion(entries[0]?.versionID);
     const selected = date === state.date;
-    const isToday = date === today();
-    const weekday = dateLabel(date, { weekday: 'short' });
-    const number = day(date).getUTCDate();
-    const description = entries.length ? entries.map(entry => statusLabels[entry.status] + ' ' + personalVersion(entry.versionID)?.name).join(', ') :
-      routine?.name ?? (state.sampleMode ? 'rest day' : 'no workout scheduled');
-    const dots = entries.length ? entries.slice(0, 3).map(entry => `<span class="day-dot schedule-${entry.status}"></span>`).join('') :
-      `<span class="day-dot${routine ? ' scheduled' : ''}"></span>`;
-    const label = (state.sampleMode ? '' : weekday + ' ' + number + ' · ') + longDate(date) + ', ' + description;
-    return `<button class="day${selected ? ' selected' : ''}" type="button" data-action="date" data-value="${date}" aria-pressed="${selected}" ${isToday ? 'aria-current="date"' : ''} aria-label="${escapeHTML(label)}"><span class="day-name">${weekday}</span> <span class="day-number">${number}</span><span class="day-markers">${dots}</span></button>`;
-  }).join('')}</div>${controls}</section>`;
+    const name = entry => personalVersion(entry.versionID)?.name ?? 'Workout';
+    const description = entries.map(entry => statusLabels[entry.status] + ' ' + name(entry)).join(', ') || 'no workout scheduled';
+    return `<button class="day${selected ? ' selected' : ''}" type="button" data-action="date" data-value="${date}" aria-pressed="${selected}" ${date === today() ? 'aria-current="date"' : ''}
+      aria-label="${escapeHTML(longDate(date) + ', ' + description)}"><span class="day-name">${dateLabel(date, { weekday: 'short' })}</span><span class="day-number">${day(date).getUTCDate()}</span>
+      <span class="day-plans">${entries.slice(0, 2).map(entry => `<span class="schedule-${entry.status}"><i></i><b>${escapeHTML(name(entry))}</b></span>`).join('')}</span></button>`;
+  }).join('')}</div></section>`;
 }
 
-function workoutHero(routine, label = 'Planned workout') {
-  if (!routine) return `<section class="surface rest-card"><span class="tile-icon">${icon('calendar', 22)}</span><p class="eyebrow">SCHEDULE</p><h2>${state.sampleMode ? 'Rest day' : 'No workout scheduled'}</h2><p>${shortDate(state.date)}</p><a class="secondary" href="#routines">View routines ${icon('arrow', 17)}</a></section>`;
-  const isActive = Boolean(activePreview());
-  const artwork = routine.id === 'upper-a'
-    ? `<img class="hero-image" src="${asset('workout-hero.png')}" alt="">`
-    : `<div class="hero-symbol">${icon('dumbbell', 180)}</div>`;
-  return `
-    <section class="hero" aria-labelledby="workout-title">
-      ${artwork}<div class="hero-shade"></div>
-      <div class="hero-content">
-        <span class="hero-label"><span></span>${label}</span>
-        <div>
-          <h2 id="workout-title">${routine.name}</h2>
-          <p class="hero-focus">${routine.focus}</p>
-        </div>
-        <div class="hero-meta">
-          <span>${icon('clock', 17)} ${routine.minutes} min</span>
-          <span>${icon('dumbbell', 18)} ${routine.exercises.length} exercises</span>
-        </div>
-        <button type="button" class="primary log-button" data-action="log" data-value="${routine.id}">
-          ${icon(isActive ? 'chevron' : 'play', 18)} ${isActive ? 'Resume Workout' : 'Log Workout'}
-        </button>
-      </div>
-    </section>`;
+function blockTimeline() {
+  return (state.planRecords.programBlocks ?? []).filter(block => block.last >= today()).map(block => {
+    const count = Math.round((Date.parse(block.last) - Date.parse(block.first)) / 604_800_000);
+    const now = Math.floor((Date.parse(today()) - Date.parse(block.first)) / 604_800_000);
+    return `<section class="surface settings-card block-timeline"><div class="section-top"><h2>${escapeHTML(block.name)}</h2><button type="button" class="secondary" data-action="schedule-open-block" data-value="${block.id}">Open program</button></div>
+      <ol>${Array.from({ length: count }, (_, index) => {
+        const kind = block.weeks?.[index]?.kind ?? 'training';
+        return `<li class="${kind}${index === now ? ' now' : index < now ? ' past' : ''}"${index === now ? ' aria-current="step"' : ''}><b>${index + 1}</b><span>${weekKinds[kind]}</span></li>`;
+      }).join('')}</ol></section>`;
+  }).join('');
 }
 
-function muscleMap(routine) {
-  const ids = new Set(routine?.exercises.map(exercise => exercise.id) ?? []);
-  const targets = muscleInvolvement(catalog.filter(exercise => ids.has(exercise.sampleID)));
-  return renderMuscleMap(anatomy, targets, state.muscleRegion);
+const involvementOf = version => muscleInvolvement((version?.exercises ?? []).map(entry => entry.exercise.primary ? entry.exercise : libraryExercise(entry.exercise.id)).filter(Boolean));
+
+function scheduleCard(entry) {
+  const version = personalVersion(entry.versionID);
+  if (!version) return '';
+  const summary = scheduleSummary(state.planRecords, entry, shortDate);
+  const actionable = ['planned', 'rescheduled', 'missed'].includes(entry.status) && !(entry.rotationID && entry.status === 'missed');
+  const label = entry.status === 'active' || activePersonal() ? 'Resume workout' : 'Start workout';
+  return `<article class="surface settings-card saved-routine schedule-card schedule-${entry.status}" data-schedule-date="${entry.date}"><div class="routine-face">${miniMap(anatomy, involvementOf(version))}<div>
+      <p class="panel-state">${summary.name}${summary.detail ? ', ' + escapeHTML(summary.detail) : ''}</p><h2>${escapeHTML(version.name)}</h2>
+      ${summary.block ? `<p class="builder-hint">${escapeHTML(summary.block.name)}, week ${summary.index + 1}, ${summary.kind}${summary.notes ? '. ' + escapeHTML(summary.notes) : ''}</p>` : ''}${actionable || entry.status === 'active' ? liftList(version) : ''}</div></div>
+      <div class="builder-actions">${(actionable && (!entry.rotationID || entry.date === today())) || entry.status === 'active' ? `<button type="button" class="primary" data-action="log-start-scheduled" data-value="${entry.key}">${label}</button>` : ''}
+      ${actionable ? `<button type="button" class="secondary" data-action="schedule-move" data-value="${entry.key}">Move session</button>
+      <button type="button" class="secondary" data-action="schedule-skip" data-value="${entry.key}">Skip session</button>` : ''}</div></article>`;
 }
 
-function bodyweight() {
-  const kg = bodyweightValue();
-  return `
-    <section class="surface weight-card" aria-labelledby="weight-title">
-      <div class="section-top">
-        <div class="section-label"><span class="tile-icon small">${icon('scale', 18)}</span><h2 id="weight-title">Bodyweight</h2></div>
-        <span class="meta">${state.date === today() ? 'Today' : shortDate(state.date)}</span>
-      </div>
-      <div class="weight-content">
-        <div>
-          <div class="weight-number">${kg ? displayWeight(kg) : '—'} <span>${state.unit}</span></div>
-          <p>${kg ? 'Saved on this device' : 'No entry for this day'}</p>
-        </div>
-        <button type="button" class="secondary" data-action="weight">${icon(kg ? 'pencil' : 'plus', 17)} ${kg ? 'Edit' : 'Add entry'}</button>
-      </div>
-    </section>`;
-}
-
-function exerciseCard(exercise, index) {
-  const previous = exercise.previous;
-  const open = state.expanded.has(exercise.id);
-  const thumbnail = exercise.image ? `<img src="${asset(exercise.image)}" alt="">` : icon('dumbbell', 26);
-  const bestSet = previous ? `${displayLoad(previous.weightKg)} × ${previous.reps}` : '—';
-  const minutes = Math.floor(exercise.restSeconds / 60);
-  const seconds = exercise.restSeconds % 60;
-  const rest = [minutes && `${minutes} min`, seconds && `${seconds} sec`].filter(Boolean).join(' ');
-  return `
-    <details class="surface exercise" data-exercise="${exercise.id}" ${open ? 'open' : ''}>
-      <summary>
-        <span class="exercise-title">
-          <span class="exercise-image">${thumbnail}</span>
-          <span>
-            <span class="exercise-name" role="heading" aria-level="3">${exercise.name}</span>
-            <span class="exercise-prescription">${exercise.muscles} <span aria-hidden="true">/</span> ${exercise.sets} × ${exercise.reps} reps</span>
-          </span>
-          <span class="exercise-chevron" title="Advanced details">${icon('down', 18)}<span class="sr-only">Advanced details</span></span>
-        </span>
-        <span class="exercise-stats">
-          <span><span class="stat-label">Previous best set</span><strong>${bestSet}</strong></span>
-          <span class="prediction"><span class="stat-label">${icon('spark', 15)} Performance forecast</span><strong>Personal workouts only</strong></span>
-        </span>
-      </summary>
-      <div class="advanced">
-        <p><strong>Set order</strong><span>${index + 1}</span></p>
-        <p><strong>Target RIR</strong><span>${exercise.rir} reps in reserve</span></p>
-        <p><strong>Rest</strong><span>${rest}</span></p>
-      </div>
-    </details>`;
-}
-
-function exercises(routine) {
-  return `<section class="exercise-section" aria-labelledby="exercise-title"><div class="section-top exercise-heading"><h2 id="exercise-title">Exercises</h2><span class="count">${routine.exercises.length} planned</span></div><div class="stack">${routine.exercises.map(exerciseCard).join('')}</div></section>`;
+function schedulePage() {
+  const entries = scheduledFor(state.date);
+  return `<div class="stack">${weekView()}<div class="section-top"><h2>${longDate(state.date)}</h2><button type="button" class="secondary" data-action="schedule-open">Edit schedule</button></div>
+    ${entries.map(scheduleCard).join('') || `<section class="surface settings-card"><h3>Nothing scheduled</h3><p class="builder-hint">Assign routines to weekdays, set a rotation, or build a program block in Edit schedule.</p></section>`}${blockTimeline()}</div>`;
 }
 
 function todayPage() {
-  const routine = planned();
-  const scheduled = state.sampleMode ? [] : scheduledFor(state.date);
-  const scheduledExercises = scheduled.filter(entry => ['planned', 'rescheduled', 'active'].includes(entry.status))
-    .flatMap(entry => personalVersion(entry.versionID)?.exercises ?? []).map(entry => entry.exercise.primary ? entry.exercise : libraryExercise(entry.exercise.id)).filter(Boolean);
-  const context = state.sampleMode ? {} : {
-    controls: `<div class="schedule-nav" role="group" aria-label="Muscle map view">${[['planned', 'Planned targets'], ['recent', 'Recent training']].map(([key, label]) =>
-      `<button type="button" class="secondary" aria-pressed="${state.muscleView === key}" data-action="muscle-context" data-value="${key}">${label}</button>`).join('')}</div>`,
-    ...(state.muscleView === 'recent' ? { recent: recentMuscles(state.planRecords.sessions, state.date > today() ? today() : state.date, libraryExercise),
-      asOf: shortDate(state.date > today() ? today() : state.date) } : {}),
-  };
-  const side = state.sampleMode ? (routine ? muscleMap(routine) + bodyweight() : bodyweight() + muscleMap(null)) :
-    bodyweight() + readinessCard() + renderMuscleMap(anatomy, muscleInvolvement(scheduledExercises), state.muscleRegion, context) +
-    renderScore(dailyWorkoutScore(state.date, state.planRecords.sessions.filter(session => dayOf(session) === state.date), scheduled, undefined, state.planRecords.scoreWeights));
-  const cards = scheduled.map(entry => {
-    const version = personalVersion(entry.versionID);
-    if (!version) return '';
-    const summary = scheduleSummary(state.planRecords, entry, shortDate);
-    const actionable = ['planned', 'rescheduled', 'missed'].includes(entry.status) && !(entry.rotationID && entry.status === 'missed');
-    const label = entry.status === 'active' || activePersonal() ? 'Resume workout' : 'Start scheduled workout';
-    return `<article class="surface settings-card saved-routine schedule-card schedule-${entry.status}" data-schedule-date="${entry.date}">
-      <p class="eyebrow schedule-label">${summary.name}${summary.detail ? ' · ' + escapeHTML(summary.detail) : ''}</p><h2>${escapeHTML(version.name)}</h2>
-      ${summary.block ? `<p class="chart-subtitle">${escapeHTML(summary.block.name)} · Week ${summary.index + 1} · ${summary.kind}${summary.notes ? ' · ' + escapeHTML(summary.notes) : ''}</p>` : ''}
-      ${actionable || entry.status === 'active' ? renderPlan(version, state.unit) : ''}
-      ${['planned', 'rescheduled'].includes(entry.status) ? renderForecastPreview(state.planRecords, version, entry, state.unit, dateLabel) : ''}
-      ${actionable && programContext(state.planRecords, { localDate: entry.date, scheduleID: entry.id }).kind !== 'deload' ?
-        renderWorkoutRecommendations(state.planRecords, version, state.unit) : ''}
-      ${(actionable && (!entry.rotationID || entry.date === today())) || entry.status === 'active' ? `<button type="button" class="primary" data-action="log-start-scheduled" data-value="${entry.key}">${label}</button>` : ''}
-      ${actionable ? `<div class="schedule-nav"><button type="button" class="secondary" data-action="schedule-move" data-value="${entry.key}">Move session</button>
-      <button type="button" class="secondary" data-action="schedule-skip" data-value="${entry.key}">Skip session</button></div>` : ''}</article>`;
-  }).join('');
-  const empty = state.sampleMode ? '' : `<button type="button" class="secondary" data-action="log-start-empty">${activePersonal() ? 'Resume active workout' : 'Start empty workout'}</button>`;
-  return `${sectionTitle('Today', longDate(today()))}${weekView()}<div class="dashboard"><div class="dashboard-hero stack">${cards || workoutHero(routine)}${empty}</div><div class="dashboard-side">${side}</div>${routine ? `<div class="dashboard-exercises">${exercises(routine)}</div>` : ''}</div>`;
-}
-
-function readinessCard() {
-  const entry = state.planRecords.readiness?.find(item => item.date === state.date);
-  return `<section class="surface settings-card"><h2>Readiness</h2>
-    ${entry ? `<p class="chart-subtitle">${Object.entries(readinessFields).map(([key, name]) => name + ' ' + entry[key] + '/5').join(' · ')}</p>` :
-      '<p class="chart-subtitle">Optional training context</p>'}
-    ${state.date <= today() ? `<button type="button" class="secondary" data-action="schedule-readiness">${entry ? 'Edit check-in' : 'Log readiness'}</button>` : ''}</section>`;
+  const now = today();
+  const session = activePersonal();
+  const scheduled = scheduledFor(now).filter(entry => entry.status !== 'moved' && personalVersion(entry.versionID));
+  const entry = scheduled.find(item => ['planned', 'rescheduled'].includes(item.status)) ?? scheduled[0];
+  const version = entry && personalVersion(entry.versionID);
+  const targets = session ? sessionPlan(session) : { exercises: scheduled.flatMap(item => personalVersion(item.versionID).exercises) };
+  const map = renderMuscleMap(anatomy, involvementOf(targets), state.muscleRegion,
+    { view: state.muscleView, recent: recentMuscles(state.planRecords.sessions, now, libraryExercise) });
+  const summary = summarize(state.planRecords, state.user, now, libraryExercise);
+  const finished = sessionsByDate(state.planRecords.sessions.filter(item => item.completedAt));
+  const last = finished[0];
+  const score = workoutScore(last, state.planRecords.scoreWeights);
+  const sets = session?.log?.exercises.flatMap(exercise => exercise.sets) ?? [];
+  return renderToday({ title: longDate(now), map, summary, unit: state.unit, today: now, settings: state.planRecords.scheduleSettings, short: shortDate,
+    score: { ...score, label: last ? sessionPlan(last).name + ', ' + shortDate(dayOf(last)) : '' },
+    weight: state.user.entries[now]?.kilograms, readiness: state.planRecords.readiness?.find(item => item.date === now),
+    workout: { entry, version, more: Math.max(0, scheduled.filter(item => ['planned', 'rescheduled'].includes(item.status)).length - 1),
+      active: session && { name: sessionPlan(session).name, done: sets.filter(set => set.status === 'completed').length, total: sets.length } } });
 }
 
 function routinesPage() {
   if (state.libraryOpen) return exerciseLibraryPage();
   if (state.builder) return renderRoutineBuilder(state.builder, state.planRecords, catalog, state.exercises, state.unit);
-  const entry = `<button type="button" class="surface routine-card library-entry" data-action="exercise-library">
-    <span class="tile-icon">${icon('dumbbell', 22)}</span><strong>Exercise Library</strong><span class="round-arrow">${icon('chevron', 17)}</span></button>`;
-  if (!state.sampleMode) return renderPersonalRoutines(state.planRecords, state.routineCategory, state.unit, activePersonal(), entry, dateLabel);
-  const routine = routineFor(state.routine);
-  if (routine) return `<button type="button" class="back-button" data-action="routine" data-value="">${icon('arrow', 17)} All routines</button>${sectionTitle('Routines')}<div class="dashboard"><div class="dashboard-hero">${workoutHero(routine, 'Sample routine')}</div><div class="dashboard-side">${muscleMap(routine)}</div><div class="dashboard-exercises">${exercises(routine)}</div></div>`;
-  return `${sectionTitle('Routines', 'Training library')}${entry}<p class="screen-description">Sample routines show how your own workouts will appear.</p><div class="routine-grid">${sample.routines.map((item, index) => `<button class="surface routine-card" type="button" data-action="routine" data-value="${item.id}"><span class="tile-icon ${index ? 'coral' : ''}">${icon('dumbbell', 24)}</span><span class="routine-description"><strong>${item.name}</strong><span>${item.exercises.length} exercises · ${item.minutes} min</span><span>${item.primaryMuscles}</span></span><span class="round-arrow">${icon('chevron', 17)}</span></button>`).join('')}</div>`;
+  const schedule = state.routineView === 'schedule';
+  return sectionTitle('Routines') + `<div class="view-switch">${segment('routine-view', [['schedule', 'Schedule'], ['plans', 'Routines']], state.routineView)}
+    <button type="button" class="secondary" data-action="exercise-library" data-value="">Exercise library</button></div>` +
+    (schedule ? schedulePage() : renderPersonalRoutines(state.planRecords, state.routineCategory, activePersonal(), plan => miniMap(anatomy, involvementOf(plan))));
 }
 
 function exerciseLibraryPage() {
@@ -353,36 +295,62 @@ function exerciseLibraryPage() {
   const back = (label, action) => `<button type="button" class="back-button" data-action="${action}">${icon('arrow', 17)} ${label}</button>`;
   if (source && state.exerciseDetail === source.id) return back('Exercise details', 'substitution-back')
     + renderSubstitutions(source, libraryItems(), state.availableEquipment, state.exercises.preferences);
-  if (exercise) return back(source ? 'Substitutions' : 'All exercises', 'exercise-back') + renderExerciseDetail(exercise, state.exercises);
+  if (exercise) return back(source ? 'Substitutions' : 'All exercises', 'exercise-back') + renderExerciseDetail(exercise, state.exercises,
+    miniMap(anatomy, muscleInvolvement([exercise])), exerciseTrend(exercise.id));
   return back('All routines', 'library-back') + renderLibrary(catalog, state.exercises, state.exerciseQuery);
 }
 
-function chart() {
-  const trend = sample.benchTrend;
-  const points = trend.map(({ weightKg }, index) => [10 + index * 94, 117 - ((weightKg - 72.5) * 12)]);
-  const line = points.map(point => point.join(',')).join(' ');
-  const latest = trend.at(-1);
-  return `<section class="surface chart-card"><div class="section-top"><h2>Barbell Bench Press</h2><span class="tile-icon small">${icon('history', 18)}</span></div><p class="chart-subtitle">Heaviest logged set by date</p><p class="chart-value">${displayLoad(latest.weightKg)}</p><div class="chart"><svg viewBox="0 0 302 136" role="img" aria-label="${trend.map(point => `${shortDate(point.date)}: ${displayLoad(point.weightKg)}`).join(', ')}"><defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".2"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path class="chart-grid" d="M0 25h302M0 60h302M0 95h302M0 130h302"/><polygon points="10,130 ${line} 292,130" fill="url(#chart-fill)"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="currentColor"/>`).join('')}</svg><div class="chart-dates">${trend.map(point => `<span>${shortDate(point.date)}</span>`).join('')}</div></div></section>`;
+function exerciseTrend(id) {
+  const lift = summarize(state.planRecords, state.user, today(), libraryExercise).lifts.find(item => item.id === id);
+  return lift ? liftChart({ ...lift, name: 'Your estimated 1RM' }, state.unit, shortDate, { level: 2 }) : '<h2>Your progress</h2><p class="builder-hint">Log this lift with free weights for 1–10 reps to see a trend.</p>';
 }
 
+const historyViews = [['overview', 'Overview'], ['milestones', 'Milestones'], ['lifts', 'Lifts'], ['body', 'Body'], ['sessions', 'Sessions']];
 function historyPage() {
-  const heading = sectionTitle('History', 'Training progress');
-  const picker = `<div class="history-switch">${segment('history', [['progress', 'Progress'], ['sessions', 'Sessions']], state.history)}</div>`;
-  const progress = state.history === 'progress';
-  if (!state.sampleMode) {
-    const compare = '<div class="history-photo-action"><button type="button" class="secondary" data-action="photos-compare">Compare progress photos</button></div>';
-    if (!progress) return heading + picker + compare + renderHistorySessions(state.planRecords, state.historyView, state.unit, activePersonal(), dateLabel, state.photoLinks, state.user);
-    const names = Object.fromEntries(Object.entries(anatomy?.regions ?? {}).map(([key, region]) => [key, region.name]));
-    const recap = weeklyRecap(state.planRecords, state.user.entries, state.recapWeek ?? today(), libraryExercise, today());
-    return heading + picker + compare + `<div class="stack session-list">${renderWeeklyRecap(recap, state.planRecords, state.unit, today(), names, shortDate)}
-      ${renderHistoryFilters(state.planRecords.sessions, state.historyView.filters)}
-      ${renderBodyweight(state.user, state.unit, shortDate)}
-      <section class="surface settings-card progression-entry"><h2>Exercise progression</h2><button type="button" class="secondary" data-action="progression-open">Review progression</button></section>
-      ${renderForecastEvaluation(state.planRecords, state.unit)}
-      ${renderAnalytics(state.planRecords, state.historyView.filters, state.unit, state.analyticsView, libraryExercise, names, dateLabel)}</div>`;
+  const view = historyViews.some(([id]) => id === state.history) ? state.history : 'overview';
+  const heading = sectionTitle('History') + `<div class="view-switch">${segment('history', historyViews, view)}</div>`;
+  const names = Object.fromEntries(Object.entries(anatomy?.regions ?? {}).map(([key, region]) => [key, region.name]));
+  const filters = () => renderHistoryFilters(state.planRecords.sessions, state.historyView.filters);
+  const pages = {
+    overview: () => {
+      const recap = weeklyRecap(state.planRecords, state.user.entries, state.recapWeek ?? today(), libraryExercise, today());
+      return (state.planRecords.sessions.length ? filters() : '') + renderOverview(state.planRecords, state.historyView.filters, state.insightWeeks, state.unit, today(), libraryExercise, shortDate, state.sampleMode, anatomy) +
+        (state.planRecords.sessions.length ? renderWeeklyRecap(recap, state.planRecords, state.unit, today(), names, shortDate) : '');
+    },
+    milestones: () => renderMilestones(state.planRecords, summarize(state.planRecords, state.user, today(), libraryExercise), state.unit, today(), dateLabel, state.recordLimit),
+    lifts: () => renderAnalytics(state.planRecords, state.unit, state.analyticsView, today(), shortDate,
+      id => miniMap(anatomy, muscleInvolvement([libraryExercise(id)].filter(Boolean))), name => renderForecastEvaluation(state.planRecords, name)),
+    body: () => `${renderBodyweight(state.user, state.unit, shortDate)}<section class="surface settings-card"><h2>Progress photos</h2><p class="builder-hint">Put two dates side by side. Photos stay on this device.</p>
+      <div class="builder-actions"><button type="button" class="secondary" data-action="photos-compare">Compare progress photos</button></div></section>`,
+    sessions: () => renderHistorySessions(state.planRecords, state.historyView, state.unit, activePersonal(), dateLabel, state.photoLinks, state.user, missedWorkouts(state.historyView.month)),
+  };
+  return heading + `<div class="stack history-view view-${view}">${pages[view]()}</div>`;
+}
+
+// Scheduled days in a month that passed with nothing logged for that routine.
+function missedWorkouts(month) {
+  const first = calendarMonth(month), days = [];
+  for (let date = first; date < calendarMonth(first, 1) && date < today(); date = offsetDay(date, 1)) days.push(date);
+  const done = new Set(state.planRecords.sessions.map(session => dayOf(session) + session.snapshot.routineID));
+  return scheduleEntries(state.planRecords, days, today()).flatMap(entry => {
+    const version = entry.status === 'missed' && personalVersion(entry.versionID);
+    return version && !done.has(entry.date + version.routineID) ? [{ date: entry.date, versionID: version.id, name: version.name }] : [];
+  });
+}
+
+function recentLifts() {
+  const lifts = new Map();
+  for (const session of sessionsByDate(state.planRecords.sessions.filter(item => item.completedAt))) for (const row of sessionPlan(session).exercises) {
+    if (row.exercise.equipment !== 'barbell' || row.measurement !== 'weight' || lifts.has(row.exercise.id)) continue;
+    const loads = session.results.filter(set => set.exerciseID === row.id && set.purpose !== 'warm-up' && set.amount?.kind === 'weight').map(set => set.amount.value);
+    if (loads.length) lifts.set(row.exercise.id, { name: row.exercise.name, load: String(Number((Math.max(...loads) / kilogramsPerUnit()).toFixed(1))) });
   }
-  const content = progress ? chart() : `<section class="stack session-list" aria-label="Sample sessions">${sample.history.map(entry => `<article class="surface session"><span class="tile-icon">${icon('dumbbell', 21)}</span><div><h2>${routineFor(entry.routineID).name}</h2><p>${entry.sets} sets · ${entry.minutes} min</p></div><span class="meta">${shortDate(entry.date)}</span></article>`).join('')}</section>`;
-  return heading + picker + content;
+  return [...lifts.values()].slice(0, 12);
+}
+
+function toolsPage() {
+  state.tools ??= defaultTools(state.planRecords.sessions, state.unit);
+  return renderTools(state.tools, state.unit, recentLifts());
 }
 
 function segment(group, values, selected) {
@@ -415,26 +383,40 @@ function settingsPage() {
       </section>
       <section class="surface settings-card settings-note">
         <div class="section-label"><span class="tile-icon small">${icon('info', 19)}</span><h2>Local data</h2></div>
-        <p>Routines, workouts, bodyweight entries, and preferences are saved in this browser. Sample data has its own preview and storage.</p>
+        <p>Routines, workouts, bodyweight entries, and preferences are saved in this browser. Sample data is made up, kept in memory, and cleared when you reload.</p>
         <div class="builder-actions"><button class="secondary" data-action="data-open">Data portability</button><button class="secondary" data-action="data-account">Account storage</button></div>
       </section>
     </div>`;
 }
 
 function renderDock() {
-  const routine = activePreview();
-  const personal = activePersonal();
-  const activeName = routine?.name ?? (personal ? sessionPlan(personal).name : 'Workout log');
-  const status = routine ? 'Active preview' : personal ? 'Active workout' : 'No active workout';
-  dock.innerHTML = `<div class="dock-inner"><button type="button" class="active-bar" data-action="active"><span class="active-icon">${icon('dumbbell', 20)}</span><span class="active-text"><strong>${escapeHTML(activeName)}</strong><span>${routine || personal ? '<span class="live-dot"></span>' : ''}<span${personal && !routine ? ' data-workout-status' : ''}>${status}</span></span></span><span class="active-arrow">${icon('chevron', 18)}</span></button><nav class="tab-bar" aria-label="Main navigation">${tabs.map(([id, title, label]) => `<a href="#${id}" ${state.tab === id ? 'aria-current="page"' : ''} aria-label="${label}">${icon(id, 21)}<span>${title}</span></a>`).join('')}</nav></div>`;
+  const session = activePersonal();
+  dock.innerHTML = `<div class="dock-inner">${session ? `<button type="button" class="active-bar" data-action="active"><span class="active-icon">${icon('dumbbell', 20)}</span><span class="active-text"><strong>${escapeHTML(sessionPlan(session).name)}</strong><span><span class="live-dot"></span><span data-workout-status>Active workout</span></span></span><span class="active-arrow">${icon('chevron', 18)}</span></button>` : ''}<nav class="tab-bar" aria-label="Main navigation">${tabs.map(([id, title, label]) => `<a href="#${id}" ${state.tab === id ? 'aria-current="page"' : ''} aria-label="${label}">${icon(id, 21)}<span>${title}</span></a>`).join('')}</nav></div>`;
   paintWorkoutClocks();
 }
 
-function render({ scroll = false, focus = null } = {}) {
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let entrance = 0;
+// Charts draw themselves when a screen opens, not on every edit within it.
+function playEntrance() {
+  if (calmMotion.matches) return;
+  clearTimeout(entrance);
+  main.classList.remove('enter');
+  void main.offsetWidth;
+  main.classList.add('enter');
+  countUp(main);
+  entrance = setTimeout(() => main.classList.remove('enter'), 1800);
+}
+
+function render({ scroll = false, focus = null, animate = scroll } = {}) {
   applyAppearance();
   renderHeader();
-  const pages = { today: todayPage, routines: routinesPage, history: historyPage, settings: settingsPage };
+  const pages = { today: todayPage, routines: routinesPage, history: historyPage, tools: toolsPage, settings: settingsPage };
+  if (!animate) main.classList.remove('enter');
   main.innerHTML = pages[state.tab]();
+  for (const strip of main.querySelectorAll('.heat-scroll')) strip.scrollLeft = strip.scrollWidth;
+  main.querySelector('.view-switch [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (animate) playEntrance();
   paintPhotoPreviews(main, state.photoLinks);
   renderDock();
   if (scroll) window.scrollTo(0, 0);
@@ -443,23 +425,42 @@ function render({ scroll = false, focus = null } = {}) {
 
 let dialogAction = null;
 let dialogTrigger = null;
+let returnToWorkout = false;
+// Remembers whether the workout screen was open and which exercise it showed.
+const screenKey = 'setline-workout-screen';
+const workoutView = { exerciseID: null, setID: null };
+function rememberScreen(open) {
+  try { localStorage.setItem(screenKey, JSON.stringify({ open, session: activePersonal()?.id ?? null, ...workoutView })); } catch { /* The workout itself is saved separately. */ }
+}
+function restoreScreen() {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(screenKey)); } catch { return; }
+  if (!kept?.open || !activePersonal() || kept.session !== activePersonal().id) return;
+  Object.assign(workoutView, { exerciseID: kept.exerciseID, setID: kept.setID });
+  showSession('.active-bar');
+}
 let energyContext = null;
 let exerciseDraft = null;
 let progressionReview = null;
 let progressionRoutineID = '';
 
 function showDialog(type, title, body, trigger) {
+  const fresh = type !== dialogAction, logging = type === 'personal-workout';
+  if (logging) returnToWorkout = false;
+  else if (dialogAction === 'personal-workout' && type.startsWith('progression')) returnToWorkout = true;
   dialogAction = type;
   dialogTrigger = trigger;
-  dialog.classList.toggle('workout-dialog', type === 'personal-workout');
-  dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button type="button" class="icon-button" data-action="close" aria-label="Close">${icon('close', 20)}</button></div>${body}`;
+  dialog.classList.toggle('workout-dialog', logging);
+  dialog.classList.toggle('full-dialog', logging || type === 'history-finish');
+  dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2>${logging ? `<button type="button" class="secondary" data-action="plan-finish" data-value="${activePersonal().id}">Finish</button>` : ''}<button type="button" class="icon-button" data-action="close" aria-label="${logging ? 'Minimize workout' : 'Close'}">${icon(logging ? 'chevron' : 'close', 20)}</button></div>${body}`;
   paintPhotoPreviews(dialog, state.photoLinks);
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('[autofocus]')?.focus();
+  if (fresh) dialog.scrollTop = 0;
 }
 
 const portability = createPortabilityUI({ dialog, show: showDialog, storage, photos: photoStore, catalog, lookup: libraryExercise, announce,
-  read: () => ({ plans: routineStore.load(), weights: store.loadUser(), library: exerciseStore.load(), photos: state.photoLinks,
+  read: () => ({ plans: personal.routines.load(), weights: personal.browser.loadUser(), library: personal.library.load(), photos: state.photoLinks,
     preferences: { appearance: state.appearance, opaque: state.opaque, unit: state.unit } }),
   refresh: async () => {
     state.planRecords = routineStore.load();
@@ -467,7 +468,7 @@ const portability = createPortabilityUI({ dialog, show: showDialog, storage, pho
     state.exercises = exerciseStore.load();
     state.photoLinks = await photoStore.list().catch(() => []);
     Object.assign(state, store.loadPreferences());
-    state.unit ??= 'kg'; state.appearance ??= 'system'; state.opaque ??= false;
+    state.unit ??= 'kg'; state.appearance ??= 'dark'; state.tools = null; state.opaque ??= false;
     state.builder = null;
     state.historyView.filters = {};
     render();
@@ -476,9 +477,35 @@ const portability = createPortabilityUI({ dialog, show: showDialog, storage, pho
 
 function showWeight(trigger, date = state.date) {
   if (!isDay(date)) return;
-  const value = state.sampleMode ? state.preview.weights[date] : state.user.entries[date]?.kilograms;
+  const value = state.user.entries[date]?.kilograms;
   const entered = value ? Math.round(value / kilogramsPerUnit() * 10) / 10 : '';
-  showDialog('weight', 'Log bodyweight', `<p class="dialog-description">${state.sampleMode ? 'Sample entry · ' : ''}${longDate(date)}</p><form id="weight-form" data-day="${date}"><label for="weight-input">Bodyweight (${state.unit})</label><input id="weight-input" type="number" inputmode="decimal" name="weight" required min="0.1" step="0.1" value="${entered}" autofocus><div id="weight-error" role="alert"></div><button class="primary" type="submit">${icon('check', 19)} Save entry</button></form>`, trigger);
+  showDialog('weight', 'Log bodyweight', `<p class="dialog-description">${longDate(date)}</p><form id="weight-form" data-day="${date}"><label for="weight-input">Bodyweight (${state.unit})</label><input id="weight-input" type="number" inputmode="decimal" name="weight" required min="0.1" step="0.1" value="${entered}" autofocus><div id="weight-error" role="alert"></div><button class="primary" type="submit">${icon('check', 19)} Save entry</button></form>`, trigger);
+}
+
+function showGoal(goal, trigger) {
+  const trained = new Set(state.planRecords.sessions.flatMap(session => sessionPlan(session).exercises.map(row => row.exercise.id)));
+  const lifts = libraryItems().filter(item => ['barbell', 'dumbbell', 'kettlebell'].includes(item.equipment))
+    .sort((a, b) => trained.has(b.id) - trained.has(a.id) || a.name.localeCompare(b.name));
+  showDialog('goal', goal ? 'Edit goal' : 'New goal', renderGoalForm(goal, lifts, state.unit), trigger);
+}
+
+function saveGoal(form) {
+  const values = new FormData(form), edited = state.planRecords.goals?.find(goal => goal.id === form.dataset.goal);
+  const kind = edited?.kind ?? values.get('kind'), exerciseID = edited?.exerciseID ?? values.get('exercise');
+  const text = String(values.get('target')), prior = edited ?? state.planRecords.goals?.find(goal => goal.kind === kind && (kind !== 'strength' || goal.exerciseID === exerciseID));
+  const target = edited && text === form.dataset.original ? edited.target : Number(text) * (kind === 'weekly' ? 1 : kilogramsPerUnit());
+  const goal = { id: crypto.randomUUID(), kind, target };
+  if (kind === 'strength') Object.assign(goal, { exerciseID, name: prior?.name ?? libraryExercise(exerciseID)?.name });
+  if (kind !== 'weekly') {
+    const summary = summarize(state.planRecords, state.user, today(), libraryExercise);
+    const points = kind === 'strength' ? summary.lifts.find(lift => lift.id === goal.exerciseID)?.points ?? [] : summary.weights.slice(-1);
+    const start = prior?.start ?? (points.length ? Math.max(...points.map(point => point.value)) : null);
+    if (start) goal.start = start;
+  }
+  state.planRecords = routineStore.saveGoal(goal);
+  closeDialog();
+  render();
+  announce('Goal saved.');
 }
 
 function showProgressionList(trigger, routineID = progressionRoutineID) {
@@ -520,7 +547,8 @@ function handleProgressionAction(action, value, focus) {
   const { routineID, version, row, suggestion } = progressionReview;
   if (action === 'progression-override') {
     dialogTrigger = null;
-    dialog.close();
+    returnToWorkout = false;
+    closeDialog();
     selectTab('routines');
     const edited = { ...version, exercises: version.exercises.map(entry =>
       entry.id === row.id ? { ...entry, work: progressionWorkingSets(row, suggestion) } : entry) };
@@ -644,9 +672,6 @@ function handleHistoryAction(action, value, target, focus) {
   const exercise = historyEdit?.exercises.find(item => item.row.id === (editRow?.dataset.historyExercise ?? value));
   try {
     switch (action) {
-      case 'history-layout':
-        view.layout = value;
-        return render({ focus });
       case 'history-day':
         view.day = value;
         return render({ focus });
@@ -658,8 +683,8 @@ function handleHistoryAction(action, value, target, focus) {
         view.filters = {};
         return render();
       case 'history-add': {
-        const day = view.layout === 'calendar' && view.day < localDayKey() ? view.day : localDayKey();
-        historyEdit = historyDraft(null, null, day, state.unit);
+        const day = view.day < localDayKey() ? view.day : localDayKey();
+        historyEdit = historyDraft(null, value ? personalVersion(value) : null, day, state.unit);
         const now = new Date();
         if (day === localDayKey() && now.getHours() < 9) historyEdit.start = [now.getHours(), now.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
         return openHistoryEditor(focus);
@@ -689,8 +714,9 @@ function handleHistoryAction(action, value, target, focus) {
         const editing = Boolean(historyEdit.sessionID);
         state.planRecords = routineStore.saveHistory(historyEdit);
         const session = editing ? personalSession(historyEdit.sessionID) : state.planRecords.sessions.at(-1);
-        if (view.layout === 'calendar') { view.day = dayOf(session); view.month = view.day; }
-        dialog.close();
+        view.day = dayOf(session);
+        view.month = view.day;
+        closeDialog();
         render();
         return announce(editing ? 'Workout corrections saved.' : 'Missed workout added.');
       }
@@ -702,13 +728,12 @@ function handleHistoryAction(action, value, target, focus) {
       }
       case 'history-view-finished': {
         const selected = personalSession(value);
-        view.layout = 'calendar';
         view.day = dayOf(selected);
         view.month = view.day;
         view.filters = {};
         state.history = 'sessions';
         dialogTrigger = null;
-        dialog.close();
+        closeDialog();
         return selectTab('history', true);
       }
     }
@@ -750,7 +775,7 @@ function handleScheduleAction(action, value, target, focus) {
   const program = dialog.querySelector('.schedule-program');
   const trigger = dialogTrigger ?? focus;
   const saved = message => {
-    dialog.close();
+    closeDialog();
     render();
     announce(message);
   };
@@ -839,8 +864,8 @@ function handleScheduleAction(action, value, target, focus) {
         change({ action: 'skip', key: value, date: sourceDate });
         return saved('Session skipped.');
       case 'schedule-readiness':
-        return showDialog('schedule-readiness', 'Readiness · ' + shortDate(state.date),
-          renderReadiness(state.date, state.planRecords.readiness?.find(item => item.date === state.date)), focus);
+        return showDialog('schedule-readiness', 'Readiness, ' + shortDate(value),
+          renderReadiness(value, state.planRecords.readiness?.find(item => item.date === value)), focus);
       case 'schedule-save-readiness':
         change({ action: 'readiness', date: value, ...Object.fromEntries(Object.keys(readinessFields).map(key => [key, Number(get('readiness-' + key))])) });
         return saved('Readiness check-in saved.');
@@ -863,7 +888,6 @@ function showExerciseEditor(source, editing, trigger) {
 }
 
 function showSession(trigger) {
-  const routine = activePreview();
   let session = activePersonal();
   if (session) {
     try {
@@ -873,23 +897,43 @@ function showSession(trigger) {
       }
       showDialog('personal-workout', escapeHTML(sessionPlan(session).name), workoutMarkup(session), trigger);
       paintWorkout(session);
+      rememberScreen(true);
     } catch (error) { planError(error, trigger); }
     return;
   }
-  if (!routine) {
-    const hint = state.sampleMode ? 'Choose a sample routine to start a workout preview.' : 'Open or create a saved routine to start a workout.';
-    showDialog('idle', 'Workout log', `<p class="dialog-description">${hint}</p><div class="builder-actions"><button class="primary" type="button" data-action="choose-routine">Browse routines</button>
-      ${state.sampleMode ? '' : '<button class="secondary" type="button" data-action="log-start-empty">Start empty workout</button>'}</div>`, trigger);
-    return;
-  }
-  showDialog('active', routine.name, `<p class="dialog-description">Active workout preview · Sample routine</p><ul class="active-exercises">${routine.exercises.map(exercise => `<li><strong>${exercise.name}</strong><span>${exercise.sets} × ${exercise.reps} reps</span></li>`).join('')}</ul><p class="dialog-description">Switch to personal mode to record a workout.</p><button class="secondary end-button" type="button" data-action="end">End workout preview</button>`, trigger);
+  showDialog('idle', 'Workout log', '<p class="dialog-description">Open or create a saved routine to start a workout.</p><div class="builder-actions"><button class="primary" type="button" data-action="choose-routine">Browse routines</button><button class="secondary" type="button" data-action="log-start-empty">Start empty workout</button></div>', trigger);
 }
 
 function workoutMarkup(session) {
   const version = personalRoutine(session.snapshot.routineID)?.versions.find(item => item.id === session.snapshot.id);
-  return renderWorkout(session, state.planRecords, catalog, state.exercises, state.unit, dateLabel) +
-    (programContext(state.planRecords, session).kind !== 'deload' ? renderWorkoutRecommendations(state.planRecords, version, state.unit,
-      row => sessionPlan(session).exercises.some(entry => entry.id === row.id && variantKey(entry) === variantKey(row))) : '');
+  const trends = new Map(strengthSeries(state.planRecords).map(lift => [lift.id, lift.points.slice(-8).map(point => point.value)]));
+  const steady = programContext(state.planRecords, session).kind !== 'deload';
+  return renderWorkout(session, state.planRecords, catalog, state.exercises, state.unit, (row, exercise) =>
+    steady && matchingRow(version, row) ? renderSuggestion({ data: state.planRecords, version, session, row, exercise, trend: trends.get(row.exercise.id), unit: state.unit }) : '', workoutView);
+}
+
+const matchingRow = (version, row) => version?.exercises.find(entry => entry.id === row.id && variantKey(entry) === variantKey(row));
+
+// Fills the suggested targets into the sets still to do. The routine keeps its own targets.
+function applySuggestion(exerciseID) {
+  const session = activePersonal();
+  const version = personalRoutine(session.snapshot.routineID)?.versions.find(item => item.id === session.snapshot.id);
+  const row = matchingRow(version, sessionPlan(session).exercises.find(item => item.id === exerciseID));
+  if (!row) return;
+  const targets = suggestedSets(row, suggestProgression(state.planRecords, version, row));
+  const change = details => applyLoggerChange({ exerciseID, ...details }, { refresh: false });
+  const working = () => activePersonal().log.exercises.find(item => item.id === exerciseID).sets.filter(set => set.purpose === 'working');
+  const planned = row.work.reduce((sum, block) => sum + block.sets, 0);
+  if (targets.length > planned && working().length === planned) change({ action: 'addSet', purpose: 'working' });
+  if (targets.length < planned && working().length === planned && working().at(-1).status === 'pending') change({ action: 'removeSet', setID: working().at(-1).id });
+  working().forEach((set, index) => {
+    if (set.status !== 'pending' || !targets[index]) return;
+    const input = suggestedInput(targets[index], state.unit);
+    change({ action: 'editSet', setID: set.id, field: 'unit', value: state.unit });
+    for (const field of ['amount', 'reps']) if (input[field]) change({ action: 'editSet', setID: set.id, field, value: input[field] });
+  });
+  refreshWorkout();
+  announce('Suggested targets filled in.');
 }
 
 function paintWorkoutClocks() {
@@ -903,6 +947,8 @@ function paintWorkoutClocks() {
     timing.rest === 0 ? 'Rest ready' : 'Rest ' + clockText(timing.rest);
   if (status && status.textContent !== text) status.textContent = text;
   if (dialogAction !== 'personal-workout') return;
+  const dial = dialog.querySelector('[data-rest-dial]');
+  if (dial) dial.style.strokeDashoffset = 1 - Math.min(1, (timing.rest ?? 0) / Math.max(1, Number(dial.dataset.total)));
   for (const node of dialog.querySelectorAll('[data-clock]')) {
     const value = timing[node.dataset.clock];
     const label = value === 0 && node.dataset.clock === 'rest' ? 'Ready' : clockText(value);
@@ -930,21 +976,23 @@ document.addEventListener('visibilitychange', refreshLocalCalendar);
 
 function refreshWorkout() {
   const previous = dialog.querySelector('.workout-editor');
-  const actionKey = document.activeElement?.closest('.log-dock') && document.activeElement.dataset.action;
-  const focusedSet = document.activeElement?.closest('[data-log-set]')?.dataset.logSet;
+  const focused = previous.contains(document.activeElement) ? document.activeElement : null;
+  const { action: pressed, value } = focused?.dataset ?? {};
+  const shown = previous.querySelector('[data-log-exercise]')?.dataset.logExercise;
   const expanded = new Set([...previous.querySelectorAll('details[open]')].map(item => item.dataset.logDisclosure));
   const scroll = dialog.scrollTop;
   const session = activePersonal();
   previous.outerHTML = workoutMarkup(session);
   for (const item of dialog.querySelectorAll('details[data-log-disclosure]')) item.open = expanded.has(item.dataset.logDisclosure);
-  dialog.scrollTop = scroll;
-  if (actionKey) (dialog.querySelector(`.log-dock [data-action="${actionKey}"]`) ?? dialog.querySelector('.log-dock button'))?.focus({ preventScroll: true });
-  else if (focusedSet) dialog.querySelector(`[data-log-set="${focusedSet}"] > button`)?.focus({ preventScroll: true });
+  dialog.scrollTop = dialog.querySelector('[data-log-exercise]')?.dataset.logExercise === shown ? scroll : 0;
+  if (focused) ([...dialog.querySelectorAll(`[data-action="${pressed}"]`)].find(node => node.dataset.value === value) ?? dialog.querySelector('.log-controls .primary') ?? dialog.querySelector('.log-controls button'))?.focus({ preventScroll: true });
   paintWorkout(session);
 }
 
 function finishLogger(id, early) {
   state.planRecords = routineStore.finish(id, early);
+  Object.assign(workoutView, { exerciseID: null, setID: null });
+  rememberScreen(false);
   render();
   showFinishedWorkout(personalSession(id));
   announce(early ? 'Workout saved as ended early.' : 'Workout finished.');
@@ -952,12 +1000,13 @@ function finishLogger(id, early) {
 
 function showFinishedWorkout(session) {
   if (!session) return;
-  const version = personalRoutine(session.snapshot.routineID)?.versions.find(item => item.id === session.snapshot.id);
-  showDialog('history-finish', 'Workout summary', renderFinishSummary(session, state.planRecords.sessions, state.unit, dateLabel, state.user.entries, state.planRecords.scoreWeights) +
-    (programContext(state.planRecords, session).kind !== 'deload' ? renderWorkoutRecommendations(state.planRecords, version, state.unit,
-      row => session.results.some(set => set.exerciseID === row.id)) : '') +
-    `<div class="builder-actions"><button type="button" class="secondary" data-action="data-summary" data-value="${session.id}">Share workout summary</button><button type="button" class="secondary" data-action="photos-manage" data-value="${session.id}">Add progress photos</button>
-      ${state.planRecords.routines.length ? `<button type="button" class="secondary" data-action="progression-open" data-value="${personalRoutine(session.snapshot.routineID)?.id ?? ''}">Review progression</button>` : ''}</div>`, '.active-bar');
+  const trained = sessionPlan(session).exercises.filter(row => session.results.some(set => set.exerciseID === row.id));
+  const records = recordTimeline(state.planRecords).filter(record => record.date === dayOf(session) && trained.some(row => row.exercise.id === record.exerciseID));
+  const party = records.length ? `<section class="record-party"><span class="burst" aria-hidden="true">${Array.from({ length: 14 }, (_, index) => `<i style="--i:${index}"></i>`).join('')}</span>
+    <h3>${records.length === 1 ? 'New record' : records.length + ' new records'}</h3>${recordList(records, state.unit, shortDate, 5)}</section>` : '';
+  showDialog('history-finish', 'Workout summary', renderFinishSummary(session, state.planRecords.sessions, state.unit, state.user.entries, state.planRecords.scoreWeights,
+    party, miniMap(anatomy, involvementOf({ exercises: trained }))) +
+    `<div class="builder-actions"><button type="button" class="secondary" data-action="data-summary" data-value="${session.id}">Share workout summary</button><button type="button" class="secondary" data-action="photos-manage" data-value="${session.id}">Add progress photos</button></div>`, '.active-bar');
 }
 
 function openEnergyEditor(id, focus) {
@@ -973,7 +1022,7 @@ function saveEnergyInput(input) {
   try {
     state.planRecords = routineStore.saveWorkoutEnergy(id, input);
     if (finish) showFinishedWorkout(personalSession(id));
-    else dialog.close();
+    else closeDialog();
     render();
     announce(input ? 'Calorie inputs saved.' : 'Calorie inputs cleared.');
   } catch (error) { dialog.querySelector('#energy-error').textContent = error.message; }
@@ -995,10 +1044,19 @@ function confirmEndEarly() {
 function completeWorkoutSet(exerciseID, setID) {
   const row = dialog.querySelector(`[data-log-set="${setID}"]`);
   const hint = row.querySelector('.log-typo')?.textContent;
-  applyLoggerChange({ action: 'complete', exerciseID, setID });
-  (dialog.querySelector('.log-dock [data-action="log-complete-next"]') ??
-    dialog.querySelector('.log-dock [data-action="log-undo-last"]'))?.focus({ preventScroll: true });
+  applyLoggerChange({ action: 'complete', exerciseID, setID }, { refresh: false });
+  // Stay on this exercise while it has sets left. Supersets and finished exercises follow the plan.
+  const { log } = activePersonal(), plan = sessionPlan(activePersonal());
+  const stay = log.exercises.find(item => item.id === exerciseID).sets.some(set => set.status === 'pending') && !plan.groups.some(group => group.members.includes(exerciseID));
+  showInLogger(stay ? exerciseID : null);
+  dialog.querySelector('.log-controls .primary')?.focus({ preventScroll: true });
   if (hint) announce(hint.replace('You can still log this set.', 'Set logged.'));
+}
+
+function showInLogger(exerciseID, setID = null) {
+  Object.assign(workoutView, { exerciseID, setID });
+  rememberScreen(true);
+  refreshWorkout();
 }
 
 function applyLoggerChange(change, { refresh = true } = {}) {
@@ -1019,13 +1077,15 @@ function handleLogAction(action, value, target, focus) {
       case 'log-timer-extend': return applyLoggerChange({ action: 'extendRest' });
       case 'log-timer-restart': return applyLoggerChange({ action: 'restartRest' });
       case 'log-timer-skip': return applyLoggerChange({ action: 'skipRest' });
-      case 'log-undo-last': return applyLoggerChange({ action: 'undoLast' });
-      case 'log-focus-next': {
-        const row = dialog.querySelector(`[data-log-set="${value}"]`);
-        row.tabIndex = -1;
-        row.focus({ preventScroll: true });
-        return row.scrollIntoView({ block: 'center' });
+      case 'log-undo-last': {
+        const before = new Set(session.results.map(result => result.id));
+        applyLoggerChange({ action: 'undoLast' }, { refresh: false });
+        const now = activePersonal(), reopened = now.log.exercises.find(item => item.sets.some(entry => before.has(entry.id) && !now.results.some(result => result.id === entry.id)));
+        return showInLogger(reopened?.id ?? workoutView.exerciseID);
       }
+      case 'log-view-exercise': return showInLogger(value);
+      case 'log-view-set': return showInLogger(exerciseID, value);
+      case 'log-view-next': return showInLogger(null);
       case 'log-complete-next': {
         const [exerciseID, setID] = value.split('/');
         return completeWorkoutSet(exerciseID, setID);
@@ -1055,7 +1115,7 @@ function handleLogAction(action, value, target, focus) {
         return showSession('.active-bar');
       case 'log-save-schedule':
         state.planRecords = routineStore.schedule(value, dialog.querySelector('#schedule-date').value);
-        dialog.close();
+        closeDialog();
         render();
         return announce('Workout scheduled.');
       case 'log-add-exercise': {
@@ -1069,8 +1129,10 @@ function handleLogAction(action, value, target, focus) {
         if (entry.basis === 'perDumbbell' && chosen.equipment !== 'dumbbell') throw new Error('Select a dumbbell exercise for per-dumbbell load.');
         if (entry.measurement === 'setting' && !entry.equipmentLabel) throw new Error('Enter a machine name for a machine setting.');
         entry.work = [];
-        return applyLoggerChange({ action: 'addExercise', entry });
+        applyLoggerChange({ action: 'addExercise', entry }, { refresh: false });
+        return showInLogger(activePersonal().log.exercises.at(-1).id);
       }
+      case 'log-suggest': return applySuggestion(value);
       case 'log-complete': return completeWorkoutSet(exerciseID, value);
       case 'log-undo': return applyLoggerChange({ ...change, action: 'undo' });
       case 'log-skip-set': return applyLoggerChange({ ...change, action: 'skipSet' });
@@ -1112,7 +1174,7 @@ function handleLogAction(action, value, target, focus) {
 function selectTab(tab, focus = false) {
   if (!tabs.some(([id]) => id === tab)) return;
   state.tab = tab;
-  state.routine = null;
+  if (tab === 'today') state.date = today();
   state.builder = null;
   state.libraryOpen = false;
   state.exerciseDetail = null;
@@ -1184,7 +1246,7 @@ function handlePlanAction(action, value, focus) {
       case 'plan-session-edit': {
         const session = personalSession(value);
         dialogTrigger = null;
-        dialog.close();
+        closeDialog();
         selectTab('routines');
         return openBuilder(sessionPlan(session), session.id);
       }
@@ -1251,10 +1313,32 @@ function handlePlanAction(action, value, focus) {
   } catch (error) { planError(error, focus); }
 }
 
-render();
+if (keeper.wasOn() && catalog.length) setSampleMode(true);
+render({ animate: !boot });
+if (!boot) restoreScreen();
+wirePlots(main);
+if (boot) {
+  // The intro plays once per browser tab. A tap or key press skips it.
+  let seen = calmMotion.matches;
+  try { seen ||= sessionStorage.getItem('setline-intro') === '1'; sessionStorage.setItem('setline-intro', '1'); } catch { /* Play it. */ }
+  const leave = () => {
+    if (boot.classList.contains('done')) return;
+    boot.classList.add('done');
+    main.removeAttribute('inert');
+    playEntrance();
+    restoreScreen();
+    setTimeout(() => boot.remove(), calmMotion.matches ? 0 : 450);
+  };
+  boot.addEventListener('pointerdown', leave);
+  document.addEventListener('keydown', leave, { once: true });
+  setTimeout(leave, seen ? 0 : Math.max(0, 1500 - performance.now()));
+}
 
 systemDark.addEventListener('change', () => { applyAppearance(); renderHeader(); });
-window.addEventListener('hashchange', () => selectTab(location.hash.slice(1) || 'today'));
+window.addEventListener('hashchange', () => {
+  if (dialog.open && dialogAction === 'personal-workout') closeDialog();
+  selectTab(location.hash.slice(1) || 'today');
+});
 main.addEventListener('toggle', event => {
   const expanded = event.target.dataset.builderExpand;
   if (expanded && state.builder && event.target.isConnected) {
@@ -1262,14 +1346,37 @@ main.addEventListener('toggle', event => {
     else state.builder.expanded.delete(expanded);
     return;
   }
-  if (!event.target.matches('details[data-exercise]')) return;
-  const { open, dataset: { exercise } } = event.target;
-  if (open) state.expanded.add(exercise);
-  else state.expanded.delete(exercise);
 }, true);
+
+// Steps the body map through the weeks until it reaches the latest one or the screen changes.
+let replayTimer = 0;
+function playReplay(button) {
+  const section = button.closest('[data-replay]'), slider = section.querySelector('[data-replay-week]'), last = Number(slider.max);
+  const stop = () => { clearInterval(replayTimer); replayTimer = 0; button.textContent = 'Play'; };
+  if (replayTimer) { const own = button.textContent === 'Pause'; stop(); if (own) return; }
+  let week = Number(slider.value) >= last ? 0 : Number(slider.value);
+  showReplayWeek(section, week);
+  button.textContent = 'Pause';
+  replayTimer = setInterval(() => {
+    if (!section.isConnected) return stop();
+    showReplayWeek(section, ++week);
+    if (week >= last) stop();
+  }, 450);
+}
 
 main.addEventListener('input', event => {
   const target = event.target;
+  if (target.hasAttribute('data-replay-week')) {
+    const button = target.closest('[data-replay]').querySelector('[data-action="replay"]');
+    if (button.textContent === 'Pause') playReplay(button);
+    return showReplayWeek(target.closest('[data-replay]'), Number(target.value));
+  }
+  if (target.dataset.tool) {
+    state.tools[target.dataset.tool] = target.value;
+    if (['load', 'reps'].includes(target.dataset.tool)) main.querySelector('#tool-max').innerHTML = repMaxResult(state.tools, state.unit);
+    else main.querySelector('#tool-bar').innerHTML = barResult(state.tools, state.unit);
+    return;
+  }
   if (state.builder && target.id === 'routine-exercise-search') {
     state.builder.search = target.value;
     document.querySelector('#routine-exercise-choice').innerHTML = exerciseOptions(catalog, state.exercises, target.value);
@@ -1286,6 +1393,18 @@ main.addEventListener('input', event => {
 
 main.addEventListener('change', event => {
   const target = event.target;
+  if (target.hasAttribute('data-tool-lift')) {
+    if (!target.value) return;
+    state.tools.working = target.value;
+    main.querySelector('[data-tool="working"]').value = target.value;
+    main.querySelector('#tool-bar').innerHTML = barResult(state.tools, state.unit);
+    return;
+  }
+  if (target.hasAttribute('data-lift-choice') || target.hasAttribute('data-lift-setup')) {
+    const chooser = target.hasAttribute('data-lift-choice') ? 'choice' : 'setup';
+    Object.assign(state.analyticsView, chooser === 'choice' ? { exercise: target.value, setup: null } : { setup: target.value });
+    return render({ focus: `[data-lift-${chooser}]`, animate: true });
+  }
   if (target.hasAttribute('data-history-filter')) {
     state.historyView.filters[target.dataset.historyFilter] = target.value;
     return render({ focus: `[data-history-filter="${target.dataset.historyFilter}"]` });
@@ -1313,9 +1432,6 @@ main.addEventListener('change', event => {
       record.effortValue = '';
       render({ focus: `[data-plan-set="${record.id}"] [data-plan-field="effort"]` });
     }
-  } else if (target.id === 'muscle-region-picker') {
-    state.muscleRegion = target.value;
-    render({ focus: '#muscle-region-picker' });
   } else if (target.hasAttribute('data-exercise-filter')) {
     state.exerciseQuery[target.dataset.exerciseFilter] = target.value;
     document.querySelector('#exercise-results').innerHTML = renderSearchResults(catalog, state.exercises, state.exerciseQuery);
@@ -1371,13 +1487,13 @@ main.addEventListener('pointercancel', () => {
 
 function selectMuscle(target) {
   const { muscleRegion, muscleSide } = target.dataset;
-  state.muscleRegion = muscleRegion;
-  render({ focus: `[data-muscle-region="${muscleRegion}"][data-muscle-side="${muscleSide}"]` });
+  state.muscleRegion = state.muscleRegion === muscleRegion ? '' : muscleRegion;
+  render({ focus: `[data-muscle-region="${muscleRegion}"][data-muscle-side="${muscleSide === 'list' && state.muscleRegion ? 'front' : muscleSide}"]` });
 }
 
 main.addEventListener('keydown', event => {
   const target = event.target.closest('[data-muscle-region]');
-  if (target && (event.key === 'Enter' || event.key === ' ')) {
+  if (target && target.tagName !== 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     selectMuscle(target);
   }
@@ -1409,6 +1525,10 @@ document.addEventListener('click', event => {
   if (!target) return;
   const { action, value } = target.dataset;
   const focus = `[data-action="${action}"]${value === undefined ? '' : `[data-value="${value}"]`}`;
+  if (state.sampleMode && (action.startsWith('data-') || action.startsWith('photos-'))) {
+    showDialog('error', 'Sample data', '<p class="dialog-description">Exports, accounts and photos work with your own log. Leave sample data to use them.</p>', dialog.open ? dialogTrigger : focus);
+    return;
+  }
   if (action.startsWith('data-')) { void portability.action(action.slice(5), value, dialog.open ? dialogTrigger ?? focus : focus); return; }
   if (action.startsWith('plan-')) {
     handlePlanAction(action, value, focus);
@@ -1438,7 +1558,7 @@ document.addEventListener('click', event => {
     const view = state.analyticsView;
     if (action === 'analytics-save') {
       try {
-        state.planRecords = routineStore.saveAnalytics(readAnalyticsSettings(main.querySelector('#analytics-options')));
+        state.planRecords = routineStore.saveAnalytics(readAnalyticsSettings(main.querySelector('#analytics-options'), state.planRecords.analyticsSettings));
         view.settingsOpen = true;
         render({ focus });
         announce('Analytics settings saved.');
@@ -1447,15 +1567,15 @@ document.addEventListener('click', event => {
       }
     } else {
       if (action === 'analytics-purpose') view.purpose = value;
-      if (action === 'analytics-week') {
-        view.week = value === '0' ? localDayKey() : offsetDay(view.week ?? state.historyView.filters.to ?? localDayKey(), Number(value));
-      }
+      if (action === 'analytics-range') view.range = Number(value);
+      if (action === 'analytics-lift') { view.exercise = value; view.setup = null; }
       view.settingsOpen = main.querySelector('.analytics-options')?.open ?? false;
-      render({ focus });
+      render({ focus, animate: true });
     }
     return;
   }
   switch (action) {
+    case 'replay': playReplay(target); break;
     case 'energy-edit': openEnergyEditor(value, focus); break;
     case 'energy-clear': saveEnergyInput(null); break;
     case 'recap-week': {
@@ -1468,9 +1588,21 @@ document.addEventListener('click', event => {
     case 'theme': state.appearance = theme() === 'dark' ? 'light' : 'dark'; savePreferences(); render({ focus }); break;
     case 'appearance': state.appearance = value; savePreferences(); render({ focus }); break;
     case 'transparency': state.opaque = !state.opaque; savePreferences(); render({ focus }); break;
-    case 'unit': state.unit = value; savePreferences(); render({ focus }); break;
+    case 'unit': state.unit = value; state.tools = null; savePreferences(); render({ focus }); break;
     case 'date': state.date = value; render({ focus }); break;
     case 'muscle-context': state.muscleView = value; render({ focus }); break;
+    case 'muscle-clear': state.muscleRegion = ''; render({ focus: '[data-action="muscle-context"][aria-pressed="true"]' }); break;
+    case 'routine-view': state.routineView = value; state.date = today(); state.calendarAnchor = null; render({ focus, animate: true }); break;
+    case 'insight-range': state.insightWeeks = Number(value); render({ focus, animate: true }); break;
+    case 'records-more': state.recordLimit += 20; render({ focus: '.record-list' }); break;
+    case 'goal-add': showGoal(null, focus); break;
+    case 'goal-edit': showGoal(state.planRecords.goals.find(goal => goal.id === value), focus); break;
+    case 'goal-remove': {
+      const goal = state.planRecords.goals.find(item => item.id === value);
+      showDialog('goal-remove', 'Remove this goal?', `<p class="dialog-description">${escapeHTML(goal.name ?? (goal.kind === 'weekly' ? 'Workouts per week' : 'Bodyweight'))}. Your logged training stays.</p><div class="builder-actions"><button type="button" class="primary" data-action="goal-confirm-remove" data-value="${goal.id}">Remove goal</button><button type="button" class="secondary" data-action="close">Keep it</button></div>`, focus);
+      break;
+    }
+    case 'goal-confirm-remove': state.planRecords = routineStore.removeGoal(value); dialogTrigger = '[data-action="goal-add"]'; closeDialog(); render(); announce('Goal removed.'); break;
     case 'exercise-library':
       selectTab('routines');
       state.libraryOpen = true;
@@ -1499,16 +1631,19 @@ document.addEventListener('click', event => {
     case 'exercise-edit': showExerciseEditor(libraryExercise(value), true, focus); break;
     case 'exercise-variation': showExerciseEditor(libraryExercise(value), false, focus); break;
     case 'sample-mode':
-      state.sampleMode = !state.sampleMode;
-      state.date = today();
-      state.calendarAnchor = null;
-      state.routine = null;
-      state.builder = null;
-      state.history = 'progress';
+      setSampleMode(!state.sampleMode);
       render({ scroll: true, focus });
       break;
-    case 'routine': state.routine = value || null; render({ scroll: true, focus: '#main' }); break;
-    case 'history': state.history = value; render({ focus }); break;
+    case 'history':
+      if (value === 'sessions' && state.history !== 'sessions') {
+        // Open on the latest workout instead of an empty day.
+        const view = state.historyView, latest = sessionsByDate(state.planRecords.sessions.filter(item => item.completedAt))[0];
+        if (latest && view.day === today() && !state.planRecords.sessions.some(item => dayOf(item) === view.day)) { view.day = dayOf(latest); view.month = view.day; }
+      }
+      state.history = value;
+      if (state.tab !== 'history') { selectTab('history', true); break; }
+      render({ focus, animate: true });
+      break;
     case 'weight': showWeight(focus, value || state.date); break;
     case 'weight-history': {
       const date = main.querySelector('#history-weight-date');
@@ -1516,37 +1651,14 @@ document.addEventListener('click', event => {
       break;
     }
     case 'weight-target': showDialog('weight-target', 'Bodyweight target', renderWeightTarget(state.user.targetKgPerWeek, state.unit), focus); break;
-    case 'log':
-      try {
-        if (!activePreview()) {
-          savePreview({ ...state.preview, active: { routineID: value } });
-          render();
-        }
-        showSession(focus);
-      } catch {
-        showDialog('error', 'Sample preview', '<p class="dialog-description">The sample workout could not be saved in this browser.</p>', focus);
-      }
-      break;
     case 'active': showSession(focus); break;
-    case 'close': dialog.close(); break;
-    case 'choose-routine': dialogTrigger = null; dialog.close(); selectTab('routines', true); break;
-    case 'end':
-      try {
-        savePreview({ ...state.preview, active: null });
-        dialog.close();
-        render();
-        announce('Workout preview ended.');
-      } catch {
-        showDialog('error', 'Sample preview', '<p class="dialog-description">The sample workout could not be ended in this browser.</p>', dialogTrigger);
-      }
-      break;
+    case 'close': closeDialog(); break;
+    case 'choose-routine': dialogTrigger = null; if (dialog.open) closeDialog(); state.routineView = 'plans'; selectTab('routines', true); break;
   }
 });
 
-dialog.addEventListener('close', () => {
+function clearDialog() {
   portability.closed();
-  const trigger = dialogTrigger;
-  const wasWorkout = dialogAction === 'personal-workout';
   dialogAction = null;
   dialogTrigger = null;
   exerciseDraft = null;
@@ -1556,11 +1668,40 @@ dialog.addEventListener('close', () => {
   photoComparison = null;
   progressionReview = null;
   energyContext = null;
+  returnToWorkout = false;
   cancelPhotoPreviews(dialog);
+}
+// A review opened from the logger goes straight back to it, so the dialog never closes in between.
+function closeDialog() {
+  if (!returnToWorkout || !activePersonal()) {
+    // Saved here because browsers may deliver the close event late.
+    if (dialogAction === 'personal-workout') rememberScreen(false);
+    return dialog.close();
+  }
+  clearDialog();
+  showSession('.active-bar');
+}
+dialog.addEventListener('cancel', event => {
+  if (event.target !== dialog) return;
+  event.preventDefault();
+  closeDialog();
+});
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  const trigger = dialogTrigger;
+  const wasWorkout = dialogAction === 'personal-workout';
+  clearDialog();
+  if (wasWorkout) rememberScreen(false);
   if (wasWorkout && activePersonal() && state.tab === 'today') render();
   if (trigger) document.querySelector(trigger)?.focus({ preventScroll: true });
 });
 dialog.addEventListener('change', event => {
+  if (dialogAction === 'goal' && event.target.name === 'kind') {
+    const kind = event.target.value;
+    dialog.querySelector('[data-goal-lift]').hidden = kind !== 'strength';
+    dialog.querySelector('[data-goal-unit]').textContent = kind === 'weekly' ? 'Workouts per week' : `Target (${state.unit})`;
+    return;
+  }
   if (dialogAction === 'portability') { void portability.change(event); return; }
   const field = event.target;
   if (dialogAction === 'progression-detail' && field.form?.id === 'progression-form') {
@@ -1662,15 +1803,19 @@ main.addEventListener('submit', event => {
   } catch (error) { output.textContent = error.message; }
 });
 dialog.addEventListener('submit', event => {
+  event.preventDefault();
   if (dialogAction === 'portability') { void portability.submit(event); return; }
+  if (dialogAction === 'goal') {
+    try { saveGoal(event.target); }
+    catch (error) { dialog.querySelector('#goal-error').textContent = error.message; }
+    return;
+  }
   if (dialogAction === 'energy' && event.target.id === 'energy-form') {
-    event.preventDefault();
     const values = new FormData(event.target);
     saveEnergyInput({ activity: values.get('activity'), minutes: Number(values.get('minutes').trim().replace(',', '.')) });
     return;
   }
   if (dialogAction === 'progression-detail' && event.target.id === 'progression-form' && progressionReview) {
-    event.preventDefault();
     const { routineID, version, row } = progressionReview;
     try {
       const rule = readProgressionRule(event.target, state.unit, progressionRule(state.planRecords, row));
@@ -1682,21 +1827,19 @@ dialog.addEventListener('submit', event => {
     return;
   }
   if (dialogAction === 'weight-target') {
-    event.preventDefault();
     const input = dialog.querySelector('#weight-target-input');
     if (!input.reportValidity()) return;
     try {
       const unchanged = input.value === event.target.dataset.original;
       const value = unchanged ? state.user.targetKgPerWeek : input.value ? input.valueAsNumber * kilogramsPerUnit() : null;
       state.user = store.saveWeightTarget(value);
-      dialog.close();
+      closeDialog();
       render();
       announce('Target rate saved.');
     } catch (error) { dialog.querySelector('#weight-target-error').textContent = error.message; }
     return;
   }
   if (dialogAction === 'exercise' && exerciseDraft) {
-    event.preventDefault();
     const { draft, editing } = exerciseDraft;
     try {
       const exercise = readExerciseForm(event.target, draft, editing);
@@ -1704,7 +1847,7 @@ dialog.addEventListener('submit', event => {
       state.exerciseDetail = exercise.id;
       state.substituteFor = null;
       dialogTrigger = null;
-      dialog.close();
+      closeDialog();
       render({ scroll: true, focus: '#main' });
       announce('Exercise saved.');
     } catch (error) {
@@ -1713,22 +1856,17 @@ dialog.addEventListener('submit', event => {
     return;
   }
   if (dialogAction !== 'weight') return;
-  event.preventDefault();
   const input = dialog.querySelector('#weight-input');
   if (!input.reportValidity()) return;
   const value = input.valueAsNumber;
   if (!Number.isFinite(value) || value <= 0) return;
   const date = event.target.dataset.day;
-  const existing = state.sampleMode ? state.preview.weights[date] : state.user.entries[date]?.kilograms;
+  const existing = state.user.entries[date]?.kilograms;
   const kilograms = existing && Math.round(existing / kilogramsPerUnit() * 10) / 10 === value
     ? existing : value * kilogramsPerUnit();
   try {
-    if (state.sampleMode) {
-      savePreview({ ...state.preview, weights: { ...state.preview.weights, [date]: kilograms } });
-    } else {
-      state.user = store.saveWeight(date, kilograms);
-    }
-    dialog.close();
+    state.user = store.saveWeight(date, kilograms);
+    closeDialog();
     render();
     announce('Bodyweight saved.');
   } catch {

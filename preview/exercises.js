@@ -127,7 +127,7 @@ export function renderLibrary(catalog, stored, query) {
     <section class="stack library-results" id="exercise-results" aria-label="Exercise results">${renderSearchResults(catalog, stored, query)}</section>`;
 }
 
-export function renderExerciseDetail(exercise, stored) {
+export function renderExerciseDetail(exercise, stored, picture = '', trend = '') {
   const preference = stored.preferences[exercise.id] ?? {};
   const custom = stored.custom.some(record => record.id === exercise.id);
   const muscles = groups => groups?.map(group => muscleNames[group]).filter(Boolean).join(', ') || 'None listed';
@@ -145,6 +145,7 @@ export function renderExerciseDetail(exercise, stored) {
     : '<p class="media-placeholder">No demonstration media available</p>';
   return `<div class="page-heading"><p class="eyebrow">${escapeHTML([labelEquipment(exercise), patternNames[exercise.pattern], exercise.variation].filter(Boolean).join(' · '))}</p>
     <h1>${escapeHTML(exercise.name)}</h1></div>
+    <div class="exercise-face surface">${picture}<div>${trend}</div></div>
     <div class="library-actions">
       <button type="button" class="secondary" data-action="exercise-favorite" data-value="${id}" aria-pressed="${preference.favorite === true}">★ Favorite</button>
       <button type="button" class="secondary" data-action="exercise-exclude" data-value="${id}" aria-pressed="${preference.excluded === true}">Exclude from browsing</button>

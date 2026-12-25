@@ -3,6 +3,7 @@ import { equipmentName, dayOf, historyRows } from './history.js';
 import { sessionPlan, variantKey } from './workout-log.js';
 import { validateAnalytics } from './analytics.js';
 import { validateScoreWeights } from './workout-score.js';
+import { validateGoals } from './goals.js';
 
 export const dataFileLimit = 20 * 1024 * 1024;
 const profileKey = 'setline-restored-profile-v1';
@@ -15,7 +16,8 @@ const gears = ['barbell', 'dumbbell', 'cable', 'machine', 'kettlebell', 'band', 
 const sides = ['total', 'perSide', 'separateSides'];
 const object = value => value != null && typeof value === 'object' && !Array.isArray(value);
 const dateTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
-const uid = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value) && !['__proto__', 'constructor', 'prototype'].includes(value);
+// Sets logged from a routine template use `slot:order` identifiers.
+const uid = value => typeof value === 'string' && /^[a-zA-Z0-9_:-]{1,128}$/.test(value) && !['__proto__', 'constructor', 'prototype'].includes(value);
 const nonnegative = n => Number.isFinite(n) && n >= 0;
 const text = (value, maximum = 4000) => typeof value === 'string' && value.length <= maximum;
 const whole = (n, min = 1, max = 10000) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -110,6 +112,7 @@ function validatePlans(plans) {
     validateAnalytics(plans.analyticsSettings);
   }
   if (plans.scoreWeights != null) validateScoreWeights(plans.scoreWeights);
+  if (plans.goals != null) validateGoals(plans.goals);
   if (plans.disabledProgression != null) require(Array.isArray(plans.disabledProgression) &&
     plans.disabledProgression.every(key => typeof key === 'string'), 'Disabled progression entries are invalid.');
   if (plans.progressionDecisions != null) {
@@ -222,7 +225,10 @@ export function makeBackup(profile, options = backupDefaults, now = new Date()) 
   const data = structuredClone({ plans: profile.plans, weights: { ...profile.weights, schemaVersion: 2 }, library: profile.library,
     preferences: profile.preferences, photos: options.photos ? profile.photos.map(photoMetadata) : [] });
   if (!options.notes) scrubPersonalNotes(data);
-  if (!options.bodyweight) data.weights = { schemaVersion: 2, entries: {} };
+  if (!options.bodyweight) {
+    data.weights = { schemaVersion: 2, entries: {} };
+    if (data.plans.goals) data.plans.goals = data.plans.goals.filter(goal => goal.kind !== 'bodyweight');
+  }
   if (!options.readiness) data.plans.readiness = [];
   if (!options.forecasts) {
     delete data.plans.predictions;

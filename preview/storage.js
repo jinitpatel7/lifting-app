@@ -94,3 +94,10 @@ export function isDay(key) {
   const date = new Date(`${key}T12:00:00Z`);
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === key;
 }
+
+// Rounds only what is shown. Loads stored in the other unit land on the nearest quarter when they are within rounding distance.
+export function shownMass(kilograms, unit) {
+  const value = unit === 'lb' ? kilograms / kilogramsPerPound : kilograms;
+  const quarter = Math.round(value * 4) / 4;
+  return Math.abs(value - quarter) < 0.03 ? quarter : Number(value.toFixed(1));
+}

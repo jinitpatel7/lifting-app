@@ -72,6 +72,18 @@ Run `swift test` on a Mac. Build and run the **Setline** scheme on a physical iP
 
 Run `npm run dev` from this folder. The Node.js preview stores routines, workout plans, weights, and preferences in the browser and includes the separate sample mode. Photo linking uses a supported local file picker, such as Chrome’s on desktop. Camera capture uses the iPhone app. [Open the local preview](http://127.0.0.1:4173/)
 
+The browser preview has a newer layout than the iPhone app, which still follows the steps above:
+
+- **Today** centers on the muscle map. **Recovery** shades muscles by days since they were trained, and **Today** shows what the scheduled workout covers. The workout, weekly volume, streak, last score, strength trend, and latest records sit around it.
+- **Routines** opens on **Schedule**, with the week calendar and **Edit schedule**. Workout cards list lifts, sets, and rep ranges only.
+- The active logger fills the screen and shows one exercise and one set at a time. The progress track, set tabs, and arrows move between them. Every change is saved as you make it, so closing the page and coming back reopens the workout where you left it. The arrow at the top minimizes it.
+- It shows one suggested load and rep line per lift. **Use** fills it into the sets still to do for this workout. **Why** holds the reason, your usual result, and the progression rule. The routine keeps its targets unless you save the change.
+- **History** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows one exercise at a time: strength trend, load, volume, reps, best load per rep count, every set, and records. **Body** tracks bodyweight. **Sessions** is a calendar shaded by sets, with missed scheduled workouts outlined and ready to log.
+- The browser no longer has the chronological list, forecast previews, or finish-screen recommendations described above. Those remain in the SwiftUI app.
+- **Tools** has a bar loader with warm-up sets and a rep max table.
+
+A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week. Sample data in the browser is saved apart from your own records. It is rebuilt on a new day unless a sample workout is unfinished.
+
 On a Mac with Xcode 16 or later, open `ios/Setline.xcodeproj`, select the **Setline** scheme and an iPhone simulator, then run. The deployment target is iOS 17.
 
 Run `npm test` for browser model and storage tests and `swift test` for the native data repository tests.

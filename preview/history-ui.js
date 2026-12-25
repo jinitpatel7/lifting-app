@@ -1,20 +1,21 @@
 import { escapeHTML as html } from './exercises.js';
 import { comparisonScopes, compareSessions, dayOf, equipmentKey, equipmentName, historyFilter, historyRows,
   priorComparable, sessionMetrics, sessionStatus } from './history.js';
-import { completedCounts, plannedCounts } from './analytics.js';
+import { completedCounts } from './analytics.js';
 import { bodyweightOn } from './bodyweight-ui.js';
 import { photoDates } from './device-photos.js';
 import { renderPhotoArea } from './progress-photos-ui.js';
 import { offsetDay, weekdayOf } from './schedule.js';
-import { renderPlan, setSummary } from './routine-ui.js';
+import { renderPlan, setBrief } from './routine-ui.js';
 import { hasReps, measurements } from './routines.js';
-import { kilogramsPerPound, localDayKey } from './storage.js';
+import { localDayKey, shownMass } from './storage.js';
 import { sessionPlan } from './workout-log.js';
-import { resultSummary } from './workout-ui.js';
+import { resultBrief, resultSummary } from './workout-ui.js';
+import { gauge } from './charts.js';
+import { liftChanges } from './stats.js';
 import { renderScore } from './recap-ui.js';
 import { workoutScore } from './workout-score.js';
 import { clockText, workoutTimes } from './workout-tools.js';
-import { renderForecastArchive } from './forecast-ui.js';
 import { renderSessionEnergy } from './recap-ui.js';
 
 const button = (name, action, value = '', extra = '') => `<button type="button" class="secondary" data-action="${action}" data-value="${html(value)}" ${extra}>${html(name)}</button>`;
@@ -25,9 +26,7 @@ const field = (label, attrs, value, type = 'text') =>
   `<label>${html(label)}<input type="${type}" aria-label="${html(label)}" ${attrs} value="${html(value)}"></label>`;
 const text = (label, attrs, value) => `<label>${html(label)}<textarea rows="2" aria-label="${html(label)}" ${attrs}>${html(value)}</textarea></label>`;
 const errors = '<p id="history-error" class="entry-error" role="alert"></p>';
-const changeText = value => (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value);
-const mass = (kg, unit) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(unit === 'lb' ? kg / kilogramsPerPound : kg);
-const versionText = session => session.snapshot.revision > 0 ? 'Version ' + session.snapshot.revision : 'Standalone workout';
+const volume = (kg, unit) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(shownMass(kg, unit)) + ' ' + unit;
 
 export function renderHistoryFilters(sessions, filter) {
   const rows = sessions.flatMap(session => sessionPlan(session).exercises);
@@ -48,129 +47,126 @@ export function calendarMonth(day, shift = 0) {
   return base.toISOString().slice(0, 10);
 }
 
-export function renderHistoryCalendar(sessions, month, day, format, photos, readings) {
+const dayLevel = sets => sets < 8 ? 1 : sets < 14 ? 2 : sets < 20 ? 3 : 4;
+export function renderHistoryCalendar(sessions, month, day, format, photos, readings, missed = []) {
   const first = calendarMonth(month);
   const last = offsetDay(calendarMonth(first, 1), -1);
   const items = [];
-  const status = new Map();
-  const linked = new Set(photoDates(photos));
-  for (const session of sessions) {
-    const date = dayOf(session);
-    const prior = status.get(date) ?? [];
-    status.set(date, [...prior, sessionStatus(session)]);
-  }
+  const workouts = new Map();
+  const linked = new Set(photoDates(photos)), skipped = new Set(missed.map(entry => entry.date));
+  for (const session of sessions) workouts.set(dayOf(session), [...(workouts.get(dayOf(session)) ?? []), session]);
   for (let offset = 0; offset < (weekdayOf(first) + 6) % 7; offset++) items.push('<span aria-hidden="true"></span>');
   for (let date = first; date <= last; date = offsetDay(date, 1)) {
-    const workouts = status.get(date) ?? [];
-    const count = workouts.filter(item => item === 'Completed').length;
-    const rest = workouts.length - count;
+    const logged = workouts.get(date) ?? [];
+    const count = logged.filter(item => sessionStatus(item) === 'Completed').length;
+    const rest = logged.length - count;
     const visible = String(Number(date.slice(8)));
     const label = visible + ' · ' + format(date, { weekday: 'long', month: 'long', day: 'numeric' }) +
-      (workouts.length ? ', ' + [count ? count + ' completed' : '', rest ? rest + ' incomplete' : ''].filter(Boolean).join(', ') : ', no workouts') +
+      (logged.length ? ', ' + [count ? count + ' completed' : '', rest ? rest + ' incomplete' : ''].filter(Boolean).join(', ') : skipped.has(date) ? ', missed workout' : ', no workouts') +
       (linked.has(date) ? ', progress photos' : '') + (readings[date] ? ', bodyweight reading' : '');
-    items.push(`<button type="button" class="history-day" data-action="history-day" data-value="${date}" aria-label="${html(label)}" aria-pressed="${date === day}" ${date === localDayKey() ? 'aria-current="date"' : ''}>
-      <span>${visible}</span><span class="history-day-dots" aria-hidden="true">${count ? '<i class="has-completed"></i>' : ''}${rest ? '<i class="has-incomplete"></i>' : ''}
+    const level = logged.length ? dayLevel(logged.reduce((sum, item) => sum + item.results.length, 0)) : 0;
+    items.push(`<button type="button" class="history-day${level ? ' trained level-' + level : skipped.has(date) ? ' missed' : ''}" data-action="history-day" data-value="${date}" aria-label="${html(label)}" aria-pressed="${date === day}" ${date === localDayKey() ? 'aria-current="date"' : ''}>
+      <span>${visible}</span>${logged.length ? `<b aria-hidden="true">${html(sessionPlan(logged[0]).name)}</b>` : ''}<span class="history-day-dots" aria-hidden="true">${rest ? '<i class="has-incomplete"></i>' : ''}
       ${linked.has(date) ? '<i class="has-photo"></i>' : ''}${readings[date] ? '<i class="has-weight"></i>' : ''}</span></button>`);
   }
   return `<section class="surface settings-card history-month"><div class="section-top"><h2>${format(first, { month: 'long', year: 'numeric' })}</h2>
     <div class="builder-actions">${button('Previous month', 'history-month', '-1')}${button('Next month', 'history-month', '1')}</div></div>
-    <div class="history-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => `<span class="history-weekday">${name}</span>`).join('')}${items.join('')}</div></section>`;
+    <div class="history-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => `<span class="history-weekday">${name}</span>`).join('')}${items.join('')}</div>
+    <p class="heat-key calendar-key" aria-hidden="true">Fewer sets <i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i> More <i class="missed"></i> Missed <i class="has-weight"></i> Weigh-in</p></section>`;
 }
 
-export function renderHistoryMetrics(metrics, unit, showDuration = true) {
-  return `<dl class="history-metrics"><div><dt>Completed sets</dt><dd>${metrics.count}</dd></div>
-    ${showDuration ? `<div><dt>Duration</dt><dd>${metrics.duration == null ? 'Unrecorded' : clockText(metrics.duration)}</dd></div>` : ''}
-    ${metrics.volume != null ? `<div><dt>Logged volume</dt><dd>${mass(metrics.volume, unit)} ${unit}·reps</dd></div>` : ''}</dl>`;
+const tile = (label, value, note = '') => `<div class="reading"><span>${label}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
+const plannedSets = session => session.snapshot.exercises.reduce((sum, row) => sum + row.work.reduce((count, block) => count + block.sets, 0), 0);
+function sessionTiles(session, unit, weights) {
+  const metrics = sessionMetrics(session), planned = plannedSets(session), working = completedCounts(session).working;
+  const score = weights === undefined || !session.completedAt ? null : workoutScore(session, weights);
+  return `<div class="readings session-tiles">${tile('Working sets', planned ? `${working}<em>/${planned}</em>` : working)}${tile('Time', metrics.duration == null ? '––' : clockText(metrics.duration))}
+    ${tile('Volume', metrics.volume == null ? '––' : volume(metrics.volume, unit))}${score?.status === 'available' ? tile('Score', `${score.score}<em>/100</em>`) : ''}</div>`;
 }
 
-function historyExercise(session, row, unit, compact) {
-  const record = session.log?.exercises.find(exercise => exercise.id === row.id);
+// Each set is one chip. A dashed outline means the set was skipped or fell short of the planned reps.
+export function setChips(session, row, unit) {
   const rows = historyRows(session, row);
-  return `<div class="history-exercise"><h4>${html(row.exercise.name)}</h4><p class="builder-hint">${html(equipmentName(row))}</p>
-    ${record?.notes ? `<p>${html(record.notes)}</p>` : ''}
-    ${rows.length ? `<ol class="history-results">${rows.map(set =>
-      `<li><strong>${set.purpose === 'warm-up' ? 'Warm-up' : 'Set'} ${set.order}</strong>
-      ${!compact && set.plan ? `<span>Prescription · ${html(setSummary({ ...set.plan, sets: 1 }, row, unit))}</span>` : ''}
-      <span>${set.result ? 'Performed · ' + html(resultSummary(set.result, row, unit)) : set.status === 'skipped' ? 'Skipped' : 'Unfinished'}</span>
-      ${set.result?.actualRest?.measuredSeconds != null || set.result?.actualRest?.editedSeconds != null ? `<span>${[
-        set.result.actualRest.measuredSeconds == null ? '' : `Measured rest ${set.result.actualRest.measuredSeconds}s`,
-        set.result.actualRest.editedSeconds == null ? '' : `Edited rest ${set.result.actualRest.editedSeconds}s`].filter(Boolean).join(' · ')}</span>` : ''}</li>`).join('')}</ol>` :
-      '<p class="builder-hint">No performed sets.</p>'}</div>`;
+  if (!rows.some(set => set.result)) return '<p class="builder-hint">No sets logged</p>';
+  return `<ul class="set-chips">${rows.map(set => {
+    const short = set.result?.reps != null && set.plan?.reps && Math.min(set.result.reps, set.result.rightReps ?? Infinity) < set.plan.reps.minimum;
+    const name = set.purpose === 'warm-up' ? 'Warm-up' : 'Set ' + set.order;
+    const detail = [name, set.result ? resultSummary(set.result, row, unit) : set.status === 'skipped' ? 'skipped' : 'not done', set.plan && 'planned ' + setBrief(set.plan, row, unit)].filter(Boolean).join(', ');
+    return `<li class="${set.purpose === 'warm-up' ? 'warm' : ''}${!set.result ? ' off' : short ? ' short' : ''}" title="${html(detail)}"><span aria-hidden="true">${set.result ? html(resultBrief({ ...set.result, rir: null, rpe: null, failure: false }, row, unit)) : set.status === 'skipped' ? 'Skipped' : 'Not done'}</span><span class="sr-only">${html(detail)}</span></li>`;
+  }).join('')}</ul>`;
 }
 
-export function historyCard(session, unit, active, photos, dateLabel, entries, weights) {
-  const plan = sessionPlan(session);
-  return `<article class="surface settings-card saved-routine history-card"><h3>${html(plan.name)}</h3>
-    <p class="history-status ${sessionStatus(session) === 'Completed' ? 'is-complete' : ''}">${sessionStatus(session)} · ${versionText(session)}</p>
-    <p class="builder-hint">${html(dateLabel(dayOf(session)))} · ${session.results.length} recorded sets${session.endedEarly ? ' · Ended early' : ''}</p>
-    ${session.completedAt && session.durationKnown !== false && session.log ? `<p class="builder-hint history-time">${historyTime(session)}</p>` : ''}
-    ${planTally(session)}
-    ${session.completedAt ? renderScore(workoutScore(session, weights)) : ''}
-    ${session.log?.notes ? `<p>${html(session.log.notes)}</p>` : ''}
-    ${plan.exercises.map(row => historyExercise(session, row, unit, false)).join('')}
-    ${renderForecastArchive(session, unit, dateLabel)}
-    ${session.completedAt ? renderSessionEnergy(session, entries) : ''}
-    ${session.snapshot.revision > 0 ? `<details><summary>Original routine prescription</summary>${renderPlan(session.snapshot, unit)}</details>` : ''}
-    <section class="history-photos"><h4>Progress photos</h4>${renderPhotoArea(photos, dayOf(session), session.id, Boolean(session.completedAt))}</section>
-    <div class="builder-actions">${session.completedAt ? button('Edit workout', 'history-edit', session.id) +
-      button('Compare sessions', 'history-compare', session.id) + button('Share workout summary', 'data-summary', session.id) + (active ? '' : button('Repeat workout', 'plan-repeat', session.id)) :
-      button('Resume workout', 'active')}</div></article>`;
+function historyExercise(session, row, unit) {
+  const notes = session.log?.exercises.find(exercise => exercise.id === row.id)?.notes;
+  return `<div class="history-exercise"><h4>${html(row.exercise.name)}</h4>${setChips(session, row, unit)}${notes ? `<p class="session-note">${html(notes)}</p>` : ''}</div>`;
 }
 
-function planTally(session, exercise = '') {
-  const planned = plannedCounts(session.snapshot, { exercise });
-  const performed = completedCounts(session, { exercise });
-  return `<p class="builder-hint">Working sets · ${performed.working} completed · ${planned.working} originally planned<br>
-    Warm-ups · ${performed['warm-up']} completed · ${planned['warm-up']} originally planned</p>`;
+export function historyCard(session, unit, active, photos, entries, weights) {
+  const plan = sessionPlan(session), status = sessionStatus(session);
+  return `<article class="surface settings-card saved-routine history-card"><div class="section-top"><h2>${html(plan.name)}</h2><p class="history-status ${status === 'Completed' ? 'is-complete' : ''}">${status}</p></div>
+    ${sessionTiles(session, unit, weights)}
+    ${session.log?.notes ? `<p class="session-note">${html(session.log.notes)}</p>` : ''}
+    <div class="history-lifts">${plan.exercises.map(row => historyExercise(session, row, unit)).join('')}</div>
+    <div class="builder-actions">${session.completedAt ? button('Edit workout', 'history-edit', session.id) + button('Compare sessions', 'history-compare', session.id) +
+      (active ? '' : button('Repeat workout', 'plan-repeat', session.id)) : button('Resume workout', 'active')}</div>
+    ${session.completedAt ? `<details><summary>More</summary><div class="stack">${renderScore(workoutScore(session, weights))}
+      ${session.durationKnown !== false && session.log ? `<p class="builder-hint">${historyTime(session)}</p>` : ''}${renderSessionEnergy(session, entries)}
+      <section class="history-photos"><h4>Progress photos</h4>${renderPhotoArea(photos, dayOf(session), session.id, true)}</section>
+      ${session.snapshot.revision > 0 ? `<details><summary>Original plan, version ${session.snapshot.revision}</summary>${renderPlan(session.snapshot, unit)}</details>` : ''}
+      <div class="builder-actions">${button('Share workout summary', 'data-summary', session.id)}</div></div></details>` : ''}</article>`;
 }
 
 function historyTime(session) {
   const times = workoutTimes(session, session.completedAt);
-  return `Elapsed ${clockText(times.elapsed)} · Active ${clockText(times.active)} · Paused ${clockText(times.paused)}`;
+  return `Active ${clockText(times.active)}${times.paused ? `, paused ${clockText(times.paused)}` : ''}`;
 }
 
-export function renderHistorySessions(data, state, unit, active, format, photos, user) {
+export function renderHistorySessions(data, state, unit, active, format, photos, user, missed = []) {
   const filtered = historyFilter(data.sessions, state.filters);
-  const calendar = state.layout === 'calendar';
-  const recent = filtered.filter(session => !calendar || dayOf(session) === state.day);
-  const dateLabel = date => format(date, { year: 'numeric', month: 'short', day: 'numeric' });
+  const onDay = filtered.filter(session => dayOf(session) === state.day);
+  const past = state.day <= localDayKey();
+  const lost = missed.filter(entry => entry.date === state.day);
   return `<div class="stack session-list history-content">${renderHistoryFilters(data.sessions, state.filters)}
-    <div class="builder-actions" role="group" aria-label="Workout history layout">
-      ${button('Chronological list', 'history-layout', 'list', `aria-pressed="${!calendar}"`)}
-      ${button('Calendar', 'history-layout', 'calendar', `aria-pressed="${calendar}"`)}
-      ${button('Add missed workout', 'history-add')}</div>
-    ${calendar ? renderHistoryCalendar(filtered, state.month, state.day, format, photos, user.entries) : ''}
-    ${calendar ? `<h2>${html(dateLabel(state.day))}</h2><section class="surface settings-card history-date-details"><h3>Date details</h3>
-      ${bodyweightOn(user.entries[state.day], state.day, unit)}
-      <h4>Date progress photos</h4>${renderPhotoArea(photos, state.day, null, state.day <= localDayKey())}</section>` : ''}
-    ${recent.length ? recent.map(session => historyCard(session, unit, active, photos, dateLabel, user.entries, data.scoreWeights)).join('') :
-      `<section class="surface settings-card"><h3>${calendar ? 'No workouts on this date' : 'No matching workouts'}</h3><p class="builder-hint">${Object.values(state.filters).some(Boolean) ? 'Try adjusting your filters.' : 'Recorded workouts appear here.'}</p></section>`}
-  </div>`;
+    <div class="calendar-layout">${renderHistoryCalendar(filtered, state.month, state.day, format, photos, user.entries, missed)}
+    <div class="stack"><section class="surface settings-card history-date-details"><div class="section-top"><h2>${html(format(state.day, { weekday: 'long', month: 'short', day: 'numeric' }))}</h2>
+      ${past ? `<button type="button" class="${onDay.length ? 'secondary' : 'primary'}" data-action="history-add" data-value="">Add missed workout</button>` : ''}</div>
+      ${lost.map(entry => `<div class="missed-row"><span><i class="missed" aria-hidden="true"></i>Missed <strong>${html(entry.name)}</strong></span>${button('Log it', 'history-add', entry.versionID, `aria-label="Log ${html(entry.name)}"`)}</div>`).join('')}
+      ${!onDay.length && !lost.length ? `<p class="builder-hint">${Object.values(state.filters).some(Boolean) ? 'No matching workouts on this date.' : 'No workout on this date.'}</p>` : ''}
+      <details><summary>Bodyweight and photos</summary><div class="stack">${bodyweightOn(user.entries[state.day], state.day, unit)}${renderPhotoArea(photos, state.day, null, past)}</div></details></section>
+    ${onDay.map(session => historyCard(session, unit, active, photos, user.entries, data.scoreWeights)).join('')}</div></div></div>`;
 }
 
+const signed = (value, text) => value === 0 ? 'Same' : (value > 0 ? '+' : '−') + text(Math.abs(value));
 function changeSummary(comparison, unit, duration) {
-  const setChange = comparison.left.count - comparison.right.count;
-  const seconds = comparison.left.duration == null || comparison.right.duration == null ? null : comparison.left.duration - comparison.right.duration;
-  const vol = comparison.volumeChange;
-  const sign = value => value > 0 ? '+' : value < 0 ? '−' : '';
-  return `<div class="history-changes"><p>Set count change · ${changeText(setChange)}</p>
-    ${duration && seconds != null ? `<p>Duration change · ${sign(seconds)}${clockText(Math.abs(seconds))}</p>` : ''}
-    ${comparison.repsChange != null ? `<p>Comparable reps change · ${changeText(comparison.repsChange)}</p>` : ''}
-    ${vol != null ? `<p>Comparable volume change · ${sign(vol)}${mass(Math.abs(vol), unit)} ${unit}·reps</p>` : '<p>Comparable logged volume unavailable</p>'}
-    ${comparison.orderChanged ? '<p class="history-flag">Exercise order differed</p>' : ''}
-    ${comparison.equipmentChanged ? '<p class="history-flag">Equipment differed</p>' : ''}
-    ${comparison.exercisesChanged ? '<p class="history-flag">Exercise selection differed</p>' : ''}</div>`;
+  const { left, right, volumeChange, repsChange } = comparison;
+  const flags = [comparison.orderChanged && 'Exercise order differed', comparison.equipmentChanged && 'Equipment differed', comparison.exercisesChanged && 'Exercise selection differed'].filter(Boolean);
+  return `<div class="readings session-tiles">${tile('Sets', signed(left.count - right.count, String))}
+    ${repsChange == null ? '' : tile('Reps', signed(repsChange, String))}${volumeChange == null ? '' : tile('Volume', signed(volumeChange, value => volume(value, unit)))}
+    ${duration && left.duration != null && right.duration != null ? tile('Time', signed(left.duration - right.duration, clockText)) : ''}</div>
+    ${flags.length ? `<p class="history-flag">${flags.join('. ')}.</p>` : ''}`;
 }
 
-export function renderFinishSummary(session, sessions, unit, dateLabel, entries, weights) {
-  const prior = priorComparable(session, sessions);
-  return `<div class="stack history-summary"><p class="history-status">${sessionStatus(session)}</p>${renderHistoryMetrics(sessionMetrics(session), unit)}
-    ${renderScore(workoutScore(session, weights))}
-    ${prior ? `<section class="log-panel"><h3>Since the previous ${prior.exerciseID ? 'comparable exercise' : 'workout with this routine'}</h3>
-      <p>${html(sessionPlan(prior.other).name)} · ${dayOf(prior.other)}</p>
-      ${changeSummary(compareSessions(session, prior.other, prior.exerciseID), unit, !prior.exerciseID)}</section>` :
-      '<p class="builder-hint">No prior comparable session.</p>'}
-    ${renderForecastArchive(session, unit, dateLabel)}${renderSessionEnergy(session, entries)}${button('View in history', 'history-view-finished', session.id)}</div>`;
+// How a lift moved since last time: load first, then reps at the same load.
+function liftMove({ row, best, previous }, unit) {
+  if (!previous) return ['new', 'First time'];
+  const load = (best.amount?.value ?? 0) - (previous.amount?.value ?? 0), reps = (best.reps ?? 0) - (previous.reps ?? 0);
+  if (Math.abs(load) > 1e-6) {
+    const sign = load > 0 ? '+' : '−', size = Math.abs(load);
+    const text = ['weight', 'added', 'assistance'].includes(best.amount?.kind) ? `${shownMass(size, unit)} ${unit}` : `${Math.round(size)}${{ duration: ' s', distance: ' m' }[best.amount?.kind] ?? ''}`;
+    return [(row.measurement === 'assistance' ? load < 0 : load > 0) ? 'up' : 'down', sign + text];
+  }
+  return reps ? [reps > 0 ? 'up' : 'down', `${reps > 0 ? '+' : '−'}${Math.abs(reps)} ${Math.abs(reps) === 1 ? 'rep' : 'reps'}`] : ['same', 'Same'];
+}
+
+export function renderFinishSummary(session, sessions, unit, entries, weights, records = '', picture = '') {
+  const score = workoutScore(session, weights), changes = liftChanges(session, sessions), prior = priorComparable(session, sessions);
+  const arrows = { up: '↑', down: '↓', same: '=', new: '○' };
+  return `<div class="stack history-summary enter">${records}
+    <div class="finish-top">${score.status === 'available' ? `<div>${gauge(score.score, score.summary)}<p class="builder-hint">Workout score</p></div>` : ''}${picture}</div>
+    ${sessionTiles(session, unit)}
+    ${changes.length ? `<section><h3>Top sets against last time</h3><ul class="lift-moves">${changes.map((change, index) => { const [kind, text] = liftMove(change, unit);
+      return `<li style="--i:${index}"><span>${html(change.row.exercise.name)}</span><strong>${html(resultBrief({ ...change.best, rir: null, rpe: null, failure: false }, change.row, unit))}</strong><em class="${kind}"><i aria-hidden="true">${arrows[kind]}</i> ${text}</em></li>`; }).join('')}</ul></section>` : ''}
+    ${renderSessionEnergy(session, entries)}<div class="builder-actions">${prior ? button('Compare sessions', 'history-compare', session.id) : ''}${button('View in history', 'history-view-finished', session.id)}</div></div>`;
 }
 
 export function renderComparison(session, candidates, selectedID, scopeID, unit) {
@@ -179,14 +175,12 @@ export function renderComparison(session, candidates, selectedID, scopeID, unit)
   const scopes = comparisonScopes(session, other);
   const scope = scopes.find(item => item.id === scopeID) ?? scopes[0];
   const stats = compareSessions(session, other, scope.id);
-  const side = (item, metrics, label) => `<section class="log-panel history-compare-side"><h3>${label} · ${html(sessionPlan(item).name)}</h3>
-    <p>${dayOf(item)} · ${versionText(item)} · ${sessionStatus(item)}</p>${renderHistoryMetrics(metrics, unit, !scope.id)}
-    ${planTally(item, scope.id)}
-    ${sessionPlan(item).exercises.filter(row => !scope.id || row.exercise.id === scope.id).map(row => historyExercise(item, row, unit, true)).join('')}</section>`;
+  const side = (item, label) => `<section class="log-panel history-compare-side"><h3>${label}</h3><p class="builder-hint">${dayOf(item)}, ${html(sessionPlan(item).name)}</p>
+    ${sessionPlan(item).exercises.filter(row => !scope.id || row.exercise.id === scope.id).map(row => historyExercise(item, row, unit)).join('')}</section>`;
   return `<div class="stack history-comparison">
-    <div class="builder-fields">${select('Compare with', 'id="history-other"', options(candidates.map(item => [item.id, dayOf(item) + ' · ' + sessionPlan(item).name + ' · ' + versionText(item)]), other.id))}
+    <div class="builder-fields">${select('Compare with', 'id="history-other"', options(candidates.map(item => [item.id, dayOf(item) + ' · ' + sessionPlan(item).name]), other.id))}
     ${select('Compare by', 'id="history-scope"', options(scopes.map(item => [item.id, item.name]), scope.id))}</div>
-    ${changeSummary(stats, unit, !scope.id)}<div class="history-compare-grid">${side(session, stats.left, 'Selected')}${side(other, stats.right, 'Comparison')}</div></div>`;
+    ${changeSummary(stats, unit, !scope.id)}<div class="history-compare-grid">${side(session, 'Selected')}${side(other, 'Comparison')}</div></div>`;
 }
 
 const amountLabel = { weight: 'Weight', added: 'Added load', assistance: 'Assistance', duration: 'Duration (seconds)', distance: 'Distance (meters)', setting: 'Machine setting' };
@@ -198,7 +192,7 @@ function historyEditableSet(row, set, index) {
   const label = (amountLabel[measurement] ?? '') + (['weight', 'added', 'assistance'].includes(measurement) ? ' (' + input.unit + ')' : '');
   const typed = (title, key, mode = 'decimal') => field(title, `data-history-input="${key}" inputmode="${mode}"`, input[key]);
   return `<div class="history-set-editor log-panel" data-history-set="${html(set.id)}"><strong>${set.purpose === 'warm-up' ? 'Warm-up set' : 'Set'} ${index + 1}</strong>
-    ${set.plan ? `<p class="builder-hint">Prescription · ${html(setSummary({ ...set.plan, sets: 1 }, row, input.unit))}</p>` : ''}
+    ${set.plan ? `<p class="builder-hint">Plan ${html(setBrief(set.plan, row, input.unit))}</p>` : ''}
     ${select('Set status', 'data-history-set-field="status"', options(Object.entries({ pending: 'Unfinished', completed: 'Performed', skipped: 'Skipped' }), set.status))}
     ${set.status === 'completed' ? `<div class="builder-fields">${measurement !== 'bodyweight' ? typed(sided ? 'Left ' + label : label, 'amount', measurement === 'setting' ? 'text' : 'decimal') : ''}
       ${reps ? typed(sided ? 'Left reps' : row.counting === 'perSide' ? 'Reps per side' : 'Reps', 'reps', 'numeric') : ''}

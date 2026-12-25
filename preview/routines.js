@@ -7,6 +7,7 @@ import { progressionWorkingSets, suggestProgression, validateProgressionRule } f
 import { captureForecasts } from './forecast.js';
 import { validEnergyInput } from './workout-energy.js';
 import { validateScoreWeights } from './workout-score.js';
+import { withGoal } from './goals.js';
 export { sessionPlan } from './workout-log.js';
 
 const storageKey = 'setline-personal-routines-v1';
@@ -299,6 +300,12 @@ export function createRoutineStore(storage) {
     },
     saveScoreWeights(weights) {
       return save(data => { data.scoreWeights = validateScoreWeights(weights); });
+    },
+    saveGoal(goal) {
+      return save(data => { data.goals = withGoal(data.goals ?? [], goal); });
+    },
+    removeGoal(id) {
+      return save(data => { data.goals = (data.goals ?? []).filter(goal => goal.id !== id); });
     },
     startScheduled(id, date, now = new Date()) {
       return save(data => {

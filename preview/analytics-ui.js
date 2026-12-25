@@ -1,30 +1,31 @@
-import { analyticsDefaults, dashboardStats, estimateHelp, estimateSource, exerciseAnalytics, metrics, normalizedAnalytics, weeklyAnalytics } from './analytics.js';
-import { equipmentName, unlinkedStation } from './history.js';
+import { analyticsDefaults, estimateHelp, estimateSource, exerciseAnalytics, metrics, normalizedAnalytics } from './analytics.js';
+import { bubbleChart, columnChart, lineChart } from './charts.js';
+import { equipmentName } from './history.js';
 import { escapeHTML as html } from './exercises.js';
-import { dayDistance } from './schedule.js';
-import { kilogramsPerPound, localDayKey } from './storage.js';
+import { recordList } from './insights-ui.js';
+import { dayDistance, offsetDay } from './schedule.js';
+import { recordTimeline, setPairs } from './stats.js';
+import { kilogramsPerPound, shownMass } from './storage.js';
 
-const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const mass = (value, unit) => unit === 'lb' ? value / kilogramsPerPound : value;
-const button = (label, action, value = '', pressed) => `<button type="button" class="secondary" data-action="analytics-${action}" data-value="${value}"
+const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const button = (label, action, value = '', pressed) => `<button type="button" class="secondary" data-action="analytics-${action}" data-value="${html(value)}"
   ${pressed == null ? '' : `aria-pressed="${pressed}"`}>${label}</button>`;
-const unavailable = 'Unrecorded';
+const isMass = metric => ['load', 'estimate', 'volume'].includes(metric);
 
 function display(metric, value, unit) {
-  if (value == null) return unavailable;
-  if (metric === 'load' || metric === 'estimate') return number.format(mass(value, unit)) + ' ' + unit;
-  if (metric === 'volume') return number.format(mass(value, unit)) + ' ' + unit + '·reps';
-  return number.format(value) + ({ duration: ' s', distance: ' m', reps: ' reps' }[metric] ?? '');
+  if (metric === 'load' || metric === 'estimate') return shownMass(value, unit) + ' ' + unit;
+  if (metric === 'volume') return whole.format(mass(value, unit)) + ' ' + unit;
+  return whole.format(value) + ({ duration: ' s', distance: ' m', reps: ' reps' }[metric] ?? '');
 }
 
 function settingsCard(settings, open) {
   const checks = (items, name, selected) => Object.entries(items).map(([key, label]) =>
     `<label class="builder-check"><input type="checkbox" name="${name}" value="${key}" ${selected.includes(key) ? 'checked' : ''}>${label}</label>`).join('');
   const check = settings.plateauEnabled ? 'checked' : '';
-  return `<details class="surface settings-card analytics-options" ${open ? 'open' : ''}><summary>Analytics settings</summary>
+  return `<details class="surface settings-card analytics-options" ${open ? 'open' : ''}><summary>Chart settings</summary>
     <div id="analytics-options" class="stack">
-      <fieldset><legend>Show exercise metrics and records</legend>${checks(metrics, 'metric', settings.visible)}</fieldset>
-      <fieldset><legend>Weekly dashboard statistics</legend>${checks(dashboardStats, 'stat', settings.dashboard)}</fieldset>
+      <fieldset><legend>Charts to show</legend>${checks(metrics, 'metric', settings.visible)}</fieldset>
       <fieldset><legend>Plateau flags</legend>
         <label class="builder-check"><input type="checkbox" name="plateauEnabled" ${check}>Show possible plateau flags</label>
         <div class="builder-fields">
@@ -34,100 +35,91 @@ function settingsCard(settings, open) {
           <label>Minimum improvement (%)<input type="number" aria-label="Minimum improvement (%)" name="plateauPercent" min="0.1" max="25" step="0.1" value="${settings.plateauPercent}"></label>
           <label>Training break (days)<input type="number" aria-label="Training break (days)" name="breakDays" min="7" max="90" value="${settings.breakDays}"></label>
         </div>
-        <p class="builder-hint">Setline compares the first eligible session with the best later session in the window and flags improvement below your threshold. It uses matching working sets, excludes deloads, and starts a new window after a training break or a routine version, program, or equipment change.</p>
+        <p class="builder-hint">Flags a lift that improves less than this across the window. Deloads and breaks start a new window.</p>
       </fieldset>
-      ${button('Save analytics settings', 'save')}<p id="analytics-error" role="alert" class="entry-error"></p>
+      <details><summary>How estimated 1RM works</summary><p>${estimateHelp}</p><a href="${estimateSource}" target="_blank" rel="noreferrer">Validation study</a></details>
+      ${button('Save chart settings', 'save')}<p id="analytics-error" role="alert" class="entry-error"></p>
     </div></details>`;
 }
 
-function weeklyReport(report, settings, unit, names, format) {
-  const first = report.days[0], last = report.days.at(-1);
-  const tally = (purpose, label) => `<div><dt>${label}</dt><dd>${report.performed[purpose]} completed · ${report.planned[purpose]} planned</dd></div>`;
-  const stats = {
-    workouts: report.totals.workouts, sets: report.performed.working,
-    volume: display('volume', report.totals.volume, unit), duration: display('duration', report.totals.duration, unit), distance: display('distance', report.totals.distance, unit),
-  };
-  const rows = [...report.muscles].sort(([a], [b]) => (names[a] ?? a).localeCompare(names[b] ?? b));
-  return `<section class="surface settings-card analytics-week"><h2>Weekly dashboard</h2>
-    <div class="builder-actions">${button('Previous week', 'week', '-7')}${button('This week', 'week', '0')}${button('Next week', 'week', '7')}</div>
-    <p class="builder-hint">${format(first)} – ${format(last)}</p>
-    ${settings.dashboard.length ? `<dl class="history-metrics analytics-tallies">${settings.dashboard.map(key => key === 'plan' ?
-      tally('working', 'Working sets') + tally('warm-up', 'Warm-ups') :
-      `<div><dt>${dashboardStats[key]}</dt><dd>${stats[key]}</dd></div>`).join('')}</dl>` : ''}
-    <div class="analytics-muscle"><h3>Weekly sets by muscle</h3><p class="builder-hint">Primary muscles count as direct sets. Secondary muscles count as indirect sets. Each performed set counts once per muscle.</p>
-    ${rows.length ? `<div class="analytics-table-wrap"><table><caption class="sr-only">Weekly working and warm-up sets by muscle</caption>
-      <colgroup></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
-      <thead><tr><th rowspan="2" scope="col">Muscle</th><th colspan="2" scope="colgroup">Working</th><th colspan="2" scope="colgroup">Warm-ups</th></tr>
-      <tr><th scope="col">Direct</th><th scope="col">Indirect</th><th scope="col">Direct</th><th scope="col">Indirect</th></tr></thead>
-      <tbody>${rows.map(([key, row]) => `<tr><th scope="row">${html(names[key] ?? key)}</th><td>${row.working.direct}</td><td>${row.working.indirect}</td>
-        <td>${row['warm-up'].direct}</td><td>${row['warm-up'].indirect}</td></tr>`).join('')}</tbody></table></div>` : '<p>No logged sets for this week and filter selection.</p>'}</div></section>`;
-}
+export const liftRanges = [[90, '3 months'], [180, '6 months'], [365, '1 year'], [0, 'All']];
+const chartNote = { estimate: 'From sets of 1–10 reps.' };
 
-function chart(metric, series, unit, format, loadLabel) {
-  const points = series.points.filter(point => point.values[metric] != null);
-  if (!points.length) return '';
-  const title = metric === 'load' ? loadLabel : metrics[metric];
-  const low = Math.min(...points.map(point => point.values[metric]));
-  const spread = Math.max(...points.map(point => point.values[metric])) - low;
-  const earliest = series.points[0].date;
-  const span = dayDistance(earliest, series.points.at(-1).date);
-  const x = date => span === 0 ? 150 : 12 + dayDistance(earliest, date) * 276 / span;
-  const y = point => spread === 0 ? 38 : 65 - (point.values[metric] - low) * 52 / spread;
-  const line = points.map(point => x(point.date) + ',' + y(point)).join(' ');
-  const label = `${title}, ${points.length} ${points.length === 1 ? 'date' : 'dates'}`;
-  return `<section class="analytics-chart"><h3>${title}</h3><p class="builder-hint">Latest · ${display(metric, points.at(-1).values[metric], unit)} · ${format(points.at(-1).date)}</p>
-    <svg viewBox="0 0 300 76" role="img" aria-label="${label}">
-      ${series.points.filter(point => point.events.length).map(point => `<line x1="${x(point.date)}" x2="${x(point.date)}" y1="4" y2="72" class="analytics-annotation"/>`).join('')}
-      <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2"/>
-      ${points.map(point => `<circle fill="currentColor" cx="${x(point.date)}" cy="${y(point)}" r="3"><title>${format(point.date)} · ${display(metric, point.values[metric], unit)}</title></circle>`).join('')}
-    </svg><div class="analytics-axis"><span>${format(series.points[0].date)}</span>${span ? `<span>${format(series.points.at(-1).date)}</span>` : ''}</div>
-    <details><summary>Values by date</summary><ul class="analytics-values">${points.map(point => `<li>${point.date} · ${display(metric, point.values[metric], unit)}</li>`).join('')}</ul></details></section>`;
-}
-
-function recordsBlock(records, unit) {
-  const text = entry => `${display('load', entry.load, unit)} × ${entry.reps}${entry.side ? ' · ' + entry.side : ''} · ${entry.date}`;
-  return records.heaviest ? `<div class="analytics-records"><p><strong>Heaviest logged load ${display('load', records.heaviest.load, unit)}</strong></p>
-    <p class="builder-hint">${text(records.heaviest)}</p>
-    <details><summary>Best reps at each load</summary><ul class="analytics-values">${records.byLoad.map(entry => `<li>${text(entry)}</li>`).join('')}</ul></details>
-    <details><summary>Heaviest load by rep count</summary><ul class="analytics-values">${records.byReps.map(entry => `<li>${text(entry)}</li>`).join('')}</ul></details></div>` : '';
-}
-
-export function renderAnalytics(data, filters, unit, view, lookup, names, dateFormat) {
-  const settings = normalizedAnalytics(data.analyticsSettings);
-  const format = date => dateFormat(date, { month: 'short', day: 'numeric', year: 'numeric' });
-  const purpose = view.purpose ?? 'working';
-  const report = weeklyAnalytics(data, view.week ?? filters.to ?? localDayKey(), filters, lookup);
-  const profiles = exerciseAnalytics(data, filters, purpose, settings);
-  let cards = '';
+// One entry per exercise, most logged first. Setups of the same exercise stay separate inside it.
+function liftIndex(profiles) {
+  const lifts = new Map();
   for (const series of profiles) {
-    const { row, plateau } = series;
-    const available = settings.visible.filter(metric => series.points.some(point => point.values[metric] != null));
-    if (!available.length && !plateau) continue;
-    const annotations = series.points.filter(point => point.events.length);
-    const basis = row.basis === 'perDumbbell' ? ' · Per dumbbell' : '';
-    const loadLabel = row.measurement === 'assistance' ? 'Assistance load' : row.measurement === 'added' ? 'Added load' : 'Load';
-    cards += `<section class="surface settings-card history-trend analytics-exercise"><h2>${html(row.exercise.name)}</h2>
-      <p class="builder-hint">${html(equipmentName(row))}${basis}${unlinkedStation(row) ? ' · Unidentified station, single session' : ''}</p>
-      ${plateau?.state === 'deload' ? '<p class="analytics-notice">Planned deload · Plateau check paused</p>' : plateau?.state === 'flag' ?
-        `<p class="analytics-notice">Possible plateau · ${metrics[settings.plateauMetric]} · ${number.format(plateau.change)}% best change over ${plateau.count} sessions</p>` : ''}
-      ${settings.visible.includes('load') ? recordsBlock(series.records, unit) : ''}
-      <div class="analytics-charts">${available.map(metric => chart(metric, series, unit, format, loadLabel)).join('')}</div>
-      ${annotations.length ? `<details><summary>Chart annotations</summary><ul class="analytics-values">${annotations.map(point =>
-        `<li>${point.date} · ${html(point.events.join(' · '))}</li>`).join('')}</ul></details>` : ''}</section>`;
+    const { id, name } = series.row.exercise, lift = lifts.get(id) ?? { id, name, series: [], count: 0 };
+    lift.series.push(series);
+    lift.count += series.points.length;
+    lifts.set(id, lift);
   }
-  return `${settingsCard(settings, view.settingsOpen)}${weeklyReport(report, settings, unit, names, format)}
-    <section class="surface settings-card"><h2>Exercise trends and records</h2><div class="builder-actions" role="group" aria-label="Trend set type">
-      ${button('Working sets', 'purpose', 'working', purpose === 'working')}${button('Warm-ups', 'purpose', 'warm-up', purpose === 'warm-up')}</div>
-      <p class="builder-hint">Trends come from finished workouts. Dates show peak load and estimated 1RM, and totals for reps, volume, duration, and distance.</p>
-      <details><summary>Estimated 1RM formula and limitations</summary><p>${estimateHelp}</p><a href="${estimateSource}" target="_blank" rel="noreferrer">Validation study</a></details>
-      <p class="builder-hint">Equipment series stay separate. Machine settings have no weight or volume metric. Workout totals exclude machine and cable loads.</p>
-    </section>${cards || '<section class="surface settings-card"><h2>No matching exercise trends</h2><p>Check the filters, the selected set type, and visible metrics.</p></section>'}`;
+  for (const lift of lifts.values()) lift.series.sort((a, b) => b.points.length - a.points.length);
+  return [...lifts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-export function readAnalyticsSettings(section) {
+function trendChart(metric, points, unit, short, label, options = {}) {
+  const known = points.filter(point => point.values[metric] != null);
+  if (!known.length) return '';
+  const value = point => isMass(metric) ? mass(point.values[metric], unit) : point.values[metric];
+  const items = known.map(point => ({ date: point.date, label: short(point.date), value: value(point),
+    tip: `${short(point.date)}: ${display(metric, point.values[metric], unit)}${point.events.length ? ` (${point.events.join(', ')})` : ''}` }));
+  const best = Math.max(...known.map(point => point.values[metric]));
+  const base = { title: label, level: 2, readout: `Best: ${display(metric, best, unit)}`, ...options };
+  return ['volume', 'reps'].includes(metric) ? columnChart({ ...base, items, highlight: items.length - 1 }) : lineChart({ ...base, points: items });
+}
+
+export function renderAnalytics(data, unit, view, today, short, picture = () => '', extra = () => '') {
+  const settings = normalizedAnalytics(data.analyticsSettings);
+  const purpose = view.purpose ?? 'working';
+  const lifts = liftIndex(exerciseAnalytics(data, {}, purpose, settings));
+  const options = `${settingsCard(settings, view.settingsOpen)}`;
+  const kinds = `<div class="segmented" role="group" aria-label="Set type">${[['working', 'Working sets'], ['warm-up', 'Warm-ups']].map(([value, label]) =>
+    `<button type="button" data-action="analytics-purpose" data-value="${value}" aria-pressed="${purpose === value}">${label}</button>`).join('')}</div>`;
+  if (!lifts.length) return `<section class="surface settings-card"><h2>No ${purpose === 'warm-up' ? 'warm-ups' : 'lifts'} logged yet</h2>${purpose === 'warm-up' ? '' : '<p class="builder-hint">Finish a workout and each lift gets its own page here.</p>'}${purpose === 'warm-up' ? kinds : ''}</section>`;
+  const lift = lifts.find(item => item.id === view.exercise) ?? lifts[0];
+  const series = lift.series.find(item => item.key === view.setup) ?? lift.series[0];
+  const { row, plateau, records } = series;
+  const range = view.range ?? 180, from = range ? offsetDay(today, -range) : '';
+  const points = series.points.filter(point => point.date >= from);
+  const shown = settings.visible.filter(metric => points.some(point => point.values[metric] != null));
+  const lead = ['estimate', 'load', 'duration', 'distance', 'reps'].find(metric => shown.includes(metric));
+  const latest = series.points.at(-1), leadPoints = points.filter(point => point.values[lead] != null);
+  const change = leadPoints.length > 1 ? leadPoints.at(-1).values[lead] - leadPoints[0].values[lead] : null;
+  const percent = change == null || !leadPoints[0].values[lead] ? null : Math.round(1000 * change / leadPoints[0].values[lead]) / 10;
+  const loadLabel = row.measurement === 'assistance' ? 'Assistance' : row.measurement === 'added' ? 'Added load' : row.basis === 'perDumbbell' ? 'Load per dumbbell' : 'Top load';
+  const names = { ...metrics, load: loadLabel, volume: 'Volume per workout', reps: 'Reps per workout' };
+  const pairs = purpose === 'working' ? setPairs(data, series.key, from) : [];
+  const best = pairs.reduce((top, pair) => !top || pair.load > top.load + 1e-6 || (Math.abs(pair.load - top.load) < 1e-6 && pair.reps > top.reps) ? pair : top, null);
+  const bests = [...new Map([...pairs].sort((a, b) => a.load - b.load).map(pair => [pair.reps, pair])).values()].sort((a, b) => a.reps - b.reps);
+  const goal = data.goals?.find(item => item.kind === 'strength' && item.exerciseID === lift.id);
+  const milestones = purpose === 'working' ? recordTimeline(data, { exercise: lift.id }).filter(record => record.equipment === equipmentName(row)) : [];
+  const gap = dayDistance(latest.date, today);
+  const tile = (label, value, note) => `<div class="reading"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`;
+  const change90 = change == null ? 'First result in this range' : `${change < 0 ? 'Down' : 'Up'} ${display(lead, Math.abs(change), unit)}${percent == null ? '' : ` (${Math.abs(percent)}%)`}`;
+  return `<section class="surface lift-picker"><label>Exercise<select data-lift-choice aria-label="Exercise">${lifts.map(item => `<option value="${html(item.id)}" ${item === lift ? 'selected' : ''}>${html(item.name)}</option>`).join('')}</select></label>
+      ${lift.series.length > 1 ? `<label>Setup<select data-lift-setup aria-label="Setup">${lift.series.map(item => `<option value="${html(item.key)}" ${item === series ? 'selected' : ''}>${html(equipmentName(item.row))}</option>`).join('')}</select></label>` : ''}
+      <div class="segmented range-picker" role="group" aria-label="Time range">${liftRanges.map(([value, label]) => `<button type="button" data-action="analytics-range" data-value="${value}" aria-pressed="${range === value}">${label}</button>`).join('')}</div>
+      <div class="lift-tabs" role="group" aria-label="Most trained lifts">${lifts.slice(0, 6).map(item => `<button type="button" data-action="analytics-lift" data-value="${html(item.id)}" aria-pressed="${item === lift}">${html(item.name)}</button>`).join('')}</div></section>
+    <section class="surface lift-hero"><div class="lift-title">${picture(lift.id)}<div><h2>${html(lift.name)}</h2><p class="builder-hint">${html(equipmentName(row))}</p>
+      ${plateau?.state === 'flag' ? `<p class="analytics-notice">Possible plateau over ${plateau.count} workouts</p>` : plateau?.state === 'deload' ? '<p class="analytics-notice">Deload week</p>' : ''}
+      <button type="button" class="secondary" data-action="progression-open" data-value="">Progression rules</button></div></div>
+      ${lead ? trendChart(lead, points, unit, short, names[lead], { className: 'tall', readout: `${display(lead, leadPoints.at(-1).values[lead], unit)}, ${change90.toLowerCase()}`, note: chartNote[lead],
+        ...(goal && lead === 'estimate' ? { target: { value: mass(goal.target, unit), label: 'Goal' } } : {}) }) : `<p class="builder-hint">${points.length ? 'Turn on a chart in Chart settings.' : 'Nothing logged in this range. Pick a longer one.'}</p>`}</section>
+    <div class="readings surface">${lead ? tile(names[lead], display(lead, leadPoints.at(-1).values[lead], unit), change90) : ''}
+      ${records.heaviest ? tile('Heaviest set', `${display('load', records.heaviest.load, unit)}`, `${records.heaviest.reps} reps on ${short(records.heaviest.date)}`) : ''}
+      ${tile('Workouts', points.length, `${series.points.length} all time`)}${tile('Last trained', gap <= 0 ? 'Today' : gap === 1 ? '1 day' : gap + ' days', short(latest.date))}</div>
+    <div class="insight-grid lift-grid">${shown.filter(metric => metric !== lead).map(metric => `<div class="surface">${trendChart(metric, points, unit, short, names[metric])}</div>`).join('')}
+      ${bests.length > 1 ? `<div class="surface">${columnChart({ title: 'Best load at each rep count', level: 2, readout: `Heaviest: ${display('load', best.load, unit)} × ${best.reps}`, items: bests.map(pair => ({ label: String(pair.reps), value: mass(pair.load, unit), tip: `${pair.reps} reps: ${display('load', pair.load, unit)}` })) })}</div>` : ''}
+      ${pairs.length > 1 ? `<div class="surface">${bubbleChart({ title: 'Every set', level: 2, readout: `${pairs.reduce((sum, pair) => sum + pair.count, 0)} sets`, xLabel: value => shownMass(value, unit) + ' ' + unit, note: 'Load across, reps up. Bigger dots are pairs you hit more often.',
+        points: pairs.map(pair => ({ x: pair.load, y: pair.reps, count: pair.count, best: pair === best, tip: `${display('load', pair.load, unit)} × ${pair.reps}: ${pair.count} ${pair.count === 1 ? 'set' : 'sets'}, last ${short(pair.last)}` })) })}</div>` : ''}
+      ${milestones.length ? `<section class="surface"><h2>Records</h2>${recordList(milestones, unit, short, 5, true)}</section>` : ''}${extra(lift.name)}</div>
+    <div class="lift-options">${kinds}</div>${options}`;
+}
+
+export function readAnalyticsSettings(section, saved) {
   const value = key => section.querySelector(`[name="${key}"]`);
-  const checked = key => [...section.querySelectorAll(`[name="${key}"]:checked`)].map(item => item.value);
-  return { ...analyticsDefaults, visible: checked('metric'), dashboard: checked('stat'), plateauEnabled: value('plateauEnabled').checked,
+  return { ...analyticsDefaults, visible: [...section.querySelectorAll('[name="metric"]:checked')].map(item => item.value), dashboard: normalizedAnalytics(saved).dashboard, plateauEnabled: value('plateauEnabled').checked,
     plateauMetric: value('plateauMetric').value, plateauSessions: Number(value('plateauSessions').value),
     plateauPercent: Number(value('plateauPercent').value), breakDays: Number(value('breakDays').value) };
 }
