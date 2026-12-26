@@ -102,6 +102,8 @@
 		100000000000000000002051 /* HistorySessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002050 /* HistorySessions.swift */; };
 		100000000000000000002053 /* WorkoutFinish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002052 /* WorkoutFinish.swift */; };
 		100000000000000000002055 /* AccountCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002054 /* AccountCard.swift */; };
+		100000000000000000002057 /* TodayCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002056 /* TodayCards.swift */; };
+		100000000000000000002059 /* TodayMuscleMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002058 /* TodayMuscleMap.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -193,6 +195,8 @@
 		100000000000000000002050 /* HistorySessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistorySessions.swift"; sourceTree = "<group>"; };
 		100000000000000000002052 /* WorkoutFinish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WorkoutFinish.swift"; sourceTree = "<group>"; };
 		100000000000000000002054 /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountCard.swift"; sourceTree = "<group>"; };
+		100000000000000000002056 /* TodayCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayCards.swift"; sourceTree = "<group>"; };
+		100000000000000000002058 /* TodayMuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayMuscleMap.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -215,6 +219,8 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002058 /* TodayMuscleMap.swift */,
+				100000000000000000002056 /* TodayCards.swift */,
 				100000000000000000002054 /* AccountCard.swift */,
 				100000000000000000002052 /* WorkoutFinish.swift */,
 				100000000000000000002050 /* HistorySessions.swift */,
@@ -372,6 +378,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002059 /* TodayMuscleMap.swift in Sources */,
+				100000000000000000002057 /* TodayCards.swift in Sources */,
 				100000000000000000002055 /* AccountCard.swift in Sources */,
 				100000000000000000002053 /* WorkoutFinish.swift in Sources */,
 				100000000000000000002051 /* HistorySessions.swift in Sources */,

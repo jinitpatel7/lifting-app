@@ -187,9 +187,10 @@ struct LinePlot: View {
                     }
                 }
                 .chartYScale(domain: max(0, low - pad)...(high + pad))
+                .chartXScale(range: .plotDimension(startPadding: 5, endPadding: 7))
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 3)) { mark in
-                        AxisValueLabel(anchor: mark.index == 0 ? .topLeading : .top) {
+                        AxisValueLabel(anchor: mark.index == 0 ? .topLeading : mark.index == mark.count - 1 ? .topTrailing : .top) {
                             if let date = mark.as(Date.self) { Text(WorkoutDate(date, timeZone: .gmt).short).font(.caption2).foregroundStyle(Palette.muted).fixedSize() }
                         }
                     }

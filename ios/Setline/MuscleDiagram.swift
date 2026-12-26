@@ -67,7 +67,7 @@ struct MuscleFigure: View {
                     if let group = parts[index].group {
                         let shape = MuscleShape(part: parts[index]), selected = selection == group
                         shape.fill(color(group) ?? Palette.mapIdle)
-                            .overlay { shape.stroke(selected ? Palette.ink : Palette.surface, lineWidth: selected ? 2 : 1) }
+                            .overlay { shape.stroke(selected ? Palette.ink : color(group) == nil ? Palette.line : Palette.accent, lineWidth: selected ? 2 : 0.8) }
                             .contentShape(shape)
                             .onTapGesture { select?(group) }
                             .allowsHitTesting(select != nil)
@@ -80,7 +80,7 @@ struct MuscleFigure: View {
     }
 }
 
-/// Front and back at a glance: purple for primary muscles, pink for secondary.
+/// Front and back at a glance: purple for primary muscles, soft purple for secondary.
 struct MiniMuscleMap: View {
     let involvement: MuscleInvolvement
     var height: CGFloat = 92
@@ -88,7 +88,7 @@ struct MiniMuscleMap: View {
     var body: some View {
         HStack(spacing: 4) {
             ForEach(BodySide.allCases) { side in
-                MuscleFigure(side: side) { involvement.primary.contains($0) ? Palette.mark : involvement.secondary.contains($0) ? Palette.mapSecondary : nil }
+                MuscleFigure(side: side) { involvement.primary.contains($0) ? Palette.mark : involvement.secondary.contains($0) ? Palette.markSoft : nil }
             }
         }
         .frame(height: height).fixedSize()
