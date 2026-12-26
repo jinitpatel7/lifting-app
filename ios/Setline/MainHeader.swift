@@ -17,7 +17,7 @@ struct MainHeader: View {
             Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 34, height: 34).background(Palette.action, in: RoundedRectangle(cornerRadius: panelRadius)).accessibilityHidden(true)
             // Sample mode swaps the app's name for the way out, so the bar never grows.
-            if isSample { leaveSample } else if !typeSize.isAccessibilitySize || tab == .today { wordmark }
+            if isSample { leaveSample } else if !typeSize.isAccessibilitySize { wordmark }
             Spacer(minLength: 0)
             title
             HStack(spacing: 0) {
@@ -37,15 +37,12 @@ struct MainHeader: View {
         Text("Setline").font(.headline).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.muted)
     }
 
-    /// Today has no title here: its date already heads the page.
     private var title: some View {
         ZStack(alignment: .trailing) {
-            if tab != .today {
-                Text(tab.rawValue).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.ink)
-                    .accessibilityAddTraits(.isHeader).accessibilityShowsLargeContentViewer()
-                    .id(tab)
-                    .transition(calm ? .identity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
-            }
+            Text(tab.rawValue).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader).accessibilityShowsLargeContentViewer()
+                .id(tab)
+                .transition(calm ? .identity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
         }
         .animation(calm ? nil : .easeOut(duration: 0.2), value: tab)
         .layoutPriority(1)
