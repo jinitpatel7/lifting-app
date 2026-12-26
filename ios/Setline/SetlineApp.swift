@@ -161,7 +161,7 @@ struct SetlineRoot: View {
         HStack(spacing: 8) {
             Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 34, height: 34).background(Palette.action, in: RoundedRectangle(cornerRadius: panelRadius)).accessibilityHidden(true)
-            Text("Setline").font(.title3.weight(.bold)).foregroundStyle(Palette.ink)
+            Text("Setline").font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.ink)
             Spacer(minLength: 0)
             Button { setSample(!showsSample) } label: {
                 HStack(spacing: 6) {

@@ -9,7 +9,6 @@ struct ToolsScreen: View {
         PageHeading(title: "Tools")
         ToolsBarCard(model: model, unit: unit, entry: entry)
         ToolsRepMaxCard(unit: unit, entry: entry)
-        ToolsTimerCard(timer: ToolsTimer.shared)
     }
 
     private var entry: Binding<ToolsEntry> {

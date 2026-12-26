@@ -178,10 +178,10 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row.frame(maxWidth: .infinity)
-            ScrollView(.horizontal, showsIndicators: false) { row.fixedSize(horizontal: true, vertical: false) }
+            row.padding(2).frame(maxWidth: .infinity)
+            ScrollView(.horizontal, showsIndicators: false) { row.padding(2).fixedSize(horizontal: true, vertical: false) }
         }
-        .background(Palette.soft, in: RoundedRectangle(cornerRadius: panelRadius))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: panelRadius))
         .overlay { RoundedRectangle(cornerRadius: panelRadius).strokeBorder(Palette.border).allowsHitTesting(false) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
@@ -192,11 +192,13 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
             ForEach(options) { option in
                 let selected = option == selection
                 Button { selection = option } label: {
-                    Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 10)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(selected ? Color.white : Palette.muted)
-                        .background(selected ? Palette.action : .clear, in: RoundedRectangle(cornerRadius: panelRadius))
+                        .foregroundStyle(selected ? Palette.ink : Palette.muted)
+                        .background(selected ? Palette.lavender : .clear)
+                        .overlay(alignment: .bottom) { Rectangle().fill(selected ? Palette.mark : .clear).frame(height: 2) }
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

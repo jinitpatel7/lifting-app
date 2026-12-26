@@ -553,7 +553,7 @@ struct BarbellView: View {
                         let plate = drawn[index]
                         ForEach([-1.0, 1], id: \.self) { side in
                             RoundedRectangle(cornerRadius: 2 * scale).fill(Palette.mark)
-                                .overlay { Text(LiftingTools.text(plate.weight)).font(.custom("Chakra Petch", fixedSize: 8 * scale)).fontWeight(.semibold).foregroundStyle(.white).fixedSize().rotationEffect(.degrees(-90)) }
+                                .overlay { if scale > 0.6 { Text(LiftingTools.text(plate.weight)).font(.custom("Chakra Petch", fixedSize: 8 * scale)).fontWeight(.semibold).foregroundStyle(.white).fixedSize().rotationEffect(.degrees(-90)) } }
                                 .frame(width: plate.width * scale, height: plate.height * scale)
                                 .position(x: (160 + side * (52 + plate.inset + plate.width / 2 + (1 - progress) * 60)) * scale, y: 42 * scale)
                                 .opacity(progress)
