@@ -77,7 +77,7 @@ final class ExerciseProgressionTests: XCTestCase {
             var previous = draft
             previous.start = start.addingTimeInterval(-86_400)
             _ = try store.saveHistory(previous, at: now, timeZone: .gmt)
-            func suggestion() -> ProgressionSuggestion { ExerciseProgression.suggest(row, in: version, records: store.records) }
+            @MainActor func suggestion() -> ProgressionSuggestion { ExerciseProgression.suggest(row, in: version, records: store.records) }
             let reviewed = suggestion()
             XCTAssertEqual(reviewed.action, .advance)
             XCTAssertEqual(reviewed.excluded.count, 3)

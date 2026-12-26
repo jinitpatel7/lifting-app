@@ -62,8 +62,8 @@ struct PersonalTodayScreen: View {
                     editWeight(day.key)
                 }
                 readiness(on: day, today: today)
-                let plannedProfiles = planned.filter { [.planned, .rescheduled, .active].contains($0.status) }.flatMap { workout in
-                    records.version(workout.versionID)?.exercises.compactMap { entry in
+                let plannedProfiles = planned.filter { [.planned, .rescheduled, .active].contains($0.status) }.flatMap { workout -> [ExerciseProfile] in
+                    records.version(workout.versionID)?.exercises.compactMap { entry -> ExerciseProfile? in
                         let exercise = entry.variant.exercise
                         return exercise.profile ?? records.exercises.first { $0.id == exercise.id }?.profile
                     } ?? []

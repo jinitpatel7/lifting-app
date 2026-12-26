@@ -17,7 +17,7 @@ final class WeeklyRecapTests: XCTestCase {
                 warmUps: [SetPrescription(sets: 1, reps: RepRange(minimum: 5, maximum: 5), target: .weight(try XCTUnwrap(Mass(30))))])
             let version = try store.saveRoutine(name: "Strength", exercises: [row])
             let day = try XCTUnwrap(WorkoutDate("2026-11-20"))
-            func finish(_ date: WorkoutDate, load: Double?, early: Bool = false) throws -> WorkoutSession {
+            @MainActor func finish(_ date: WorkoutDate, load: Double?, early: Bool = false) throws -> WorkoutSession {
                 let when = date.calendarDate.addingTimeInterval(12 * 3600)
                 let slot = ScheduledWorkout(localDate: date, routineVersionID: version.id)
                 try store.addScheduledWorkout(slot)

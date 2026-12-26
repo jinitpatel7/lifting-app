@@ -48,7 +48,7 @@ final class WorkoutReminderCoordinator: ObservableObject {
             _ = try await center.requestAuthorization(options: [.alert, .sound])
             queue(latestPlan, force: true)
         } catch {
-            error = "Setline couldn’t request notification permission. Try again."
+            self.error = "Setline couldn’t request notification permission. Try again."
         }
     }
 
