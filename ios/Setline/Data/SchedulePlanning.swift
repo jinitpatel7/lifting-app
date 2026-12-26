@@ -40,20 +40,32 @@ extension WorkoutDate {
     }
 }
 
+/// What a schedule used on the days before a routine was edited.
+struct EarlierPlan: Codable, Equatable {
+    let versionIDs: [UUID]
+    let before: WorkoutDate
+}
+
 struct WeekdayAssignment: Codable, Equatable, Identifiable {
     var id = UUID()
     let weekday: TrainingWeekday
-    let versionID: UUID
+    var versionID: UUID
     let start: WorkoutDate
     var endBefore: WorkoutDate? = nil
+    var earlier: [EarlierPlan]? = nil
+
+    func versionID(on day: WorkoutDate) -> UUID { earlier?.first { day < $0.before }?.versionIDs.first ?? versionID }
 }
 
 struct RoutineRotation: Codable, Equatable, Identifiable {
     var id = UUID()
     let start: WorkoutDate
     let interval: Int
-    let versionIDs: [UUID]
+    var versionIDs: [UUID]
     var endBefore: WorkoutDate? = nil
+    var earlier: [EarlierPlan]? = nil
+
+    func versionIDs(on day: WorkoutDate) -> [UUID] { earlier?.first { day < $0.before }?.versionIDs ?? versionIDs }
 }
 
 enum ProgramWeekKind: String, CaseIterable, Identifiable, Codable {
@@ -114,7 +126,7 @@ extension TrainingRecords {
             for day in dates where day >= rule.start && day.weekday == rule.weekday && (rule.endBefore.map { day < $0 } ?? true) {
                 let key = "weekday:\(rule.id.uuidString):\(day.key)"
                 if !occupied.contains(key) {
-                    result.append(ScheduleOccurrence(id: key, date: day, versionID: rule.versionID, status: day < today ? .missed : .planned))
+                    result.append(ScheduleOccurrence(id: key, date: day, versionID: rule.versionID(on: day), status: day < today ? .missed : .planned))
                 }
             }
         }
@@ -151,11 +163,43 @@ extension TrainingRecords {
                       day < today || (!holdsNext && day == upcoming) else { continue }
                 if displacement(day) != nil { continue }
                 let index = decisions.filter { $0 <= day }.count % rotation.versionIDs.count
-                result.append(ScheduleOccurrence(id: key(day), date: day, versionID: rotation.versionIDs[index],
+                result.append(ScheduleOccurrence(id: key(day), date: day, versionID: rotation.versionIDs(on: day)[index],
                     status: day < today ? .missed : .planned, rotationID: rotation.id))
             }
         }
         return result.sorted { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }
+    }
+}
+
+extension TrainingRecords {
+    /// Moves today and later onto an edited routine. IDs stay the same, so finished, moved and skipped days still count.
+    /// Past days, started workouts, program sessions and older versions chosen on purpose keep what they had.
+    mutating func followEdit(from old: UUID, to new: UUID, today: WorkoutDate) {
+        func history(_ earlier: [EarlierPlan]?, _ versionIDs: [UUID], start: WorkoutDate) -> [EarlierPlan]? {
+            guard start < today, (earlier?.last?.before).map({ $0 < today }) ?? true else { return earlier }
+            return (earlier ?? []) + [EarlierPlan(versionIDs: versionIDs, before: today)]
+        }
+        weekdayRules = weekdayRules?.map { rule in
+            guard rule.endBefore == nil, rule.versionID == old else { return rule }
+            var edited = rule
+            edited.earlier = history(rule.earlier, [old], start: rule.start)
+            edited.versionID = new
+            return edited
+        }
+        rotations = rotations?.map { rotation in
+            guard rotation.endBefore == nil, rotation.versionIDs.contains(old) else { return rotation }
+            var edited = rotation
+            edited.earlier = history(rotation.earlier, rotation.versionIDs, start: rotation.start)
+            edited.versionIDs = rotation.versionIDs.map { $0 == old ? new : $0 }
+            return edited
+        }
+        let started = Set(sessions.compactMap(\.scheduleID))
+        for index in schedule.indices {
+            let entry = schedule[index]
+            guard entry.routineVersionID == old, entry.programBlockID == nil, entry.localDate >= today,
+                  entry.skippedOn == nil, !started.contains(entry.id) else { continue }
+            schedule[index].routineVersionID = new
+        }
     }
 }
 

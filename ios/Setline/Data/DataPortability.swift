@@ -161,9 +161,12 @@ struct SetlineBackup: Codable {
                 (slot.rotationID.map(rotations.contains) ?? true), "A scheduled workout has a missing relationship.")
         }
         for block in records.programBlocks { try require(block.firstDay <= block.lastDay, "A program has invalid dates.") }
-        for rule in records.weekdayRules ?? [] { try require(versions.contains(rule.versionID), "A weekday assignment has no routine.") }
+        for rule in records.weekdayRules ?? [] { try require(versions.contains(rule.versionID) &&
+            (rule.earlier ?? []).allSatisfy { $0.versionIDs.count == 1 && $0.versionIDs.allSatisfy(versions.contains) }, "A weekday assignment has no routine.") }
         for rule in records.rotations ?? [] { try require(rule.interval > 0 && !rule.versionIDs.isEmpty &&
-            rule.versionIDs.allSatisfy(versions.contains), "A rotation has invalid routine assignments.") }
+            rule.versionIDs.allSatisfy(versions.contains) && (rule.earlier ?? []).allSatisfy {
+                $0.versionIDs.count == rule.versionIDs.count && $0.versionIDs.allSatisfy(versions.contains)
+            }, "A rotation has invalid routine assignments.") }
         for session in records.sessions {
             try plan(session.routineSnapshot, emptyAllowed: true)
             if let changed = session.sessionPlan { try plan(changed, emptyAllowed: true) }
