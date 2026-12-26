@@ -68,6 +68,9 @@ final class TrainingModel {
     func saveGoal(_ goal: TrainingGoal) -> Bool { updateUserData { try $0.saveGoal(goal) } }
     func removeGoal(_ id: UUID) -> Bool { updateUserData { try $0.removeGoal(id) } }
 
+    /// False when local storage could not be opened. The records are empty then, and must not be treated as the person's data.
+    var isReady: Bool { repository != nil }
+
     var catalog: [Exercise] { catalogEntries.map(\.exercise) }
     var library: [Exercise] { catalog + records.exercises }
 

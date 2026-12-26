@@ -1,0 +1,9 @@
+// Copy this file to ios/Supabase.xcconfig and fill it in. Git ignores the copy. See ACCOUNTS.md.
+// Use the publishable key only. Never put a secret or service_role key in the app.
+
+// The project URL without https://
+SETLINE_SUPABASE_HOST = your-project-ref.supabase.co
+SETLINE_SUPABASE_KEY = sb_publishable_your_key
+
+// Sign in with Apple needs a paid Apple Developer membership. Remove the slashes once you have one.
+// CODE_SIGN_ENTITLEMENTS = Setline/Setline.entitlements

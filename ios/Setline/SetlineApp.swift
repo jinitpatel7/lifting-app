@@ -30,7 +30,7 @@ struct SetlineRoot: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var router = AppRouter()
-    @State private var account = SetlineAccountClient()
+    @State private var account = AccountModel(model: .shared)
     @State private var sampleModel: TrainingModel?
     @State private var loading = !UserDefaults.standard.bool(forKey: "skipIntro")
 
@@ -46,6 +46,7 @@ struct SetlineRoot: View {
             if loading { LoadingScreen { withAnimation(calm ? nil : .easeOut(duration: 0.3)) { loading = false } }.transition(.opacity).zIndex(1) }
         }
         .environment(router)
+        .environment(account)
         .font(.body)
         .tint(Palette.accent)
         .preferredColorScheme(appearance.colorScheme)
@@ -61,10 +62,13 @@ struct SetlineRoot: View {
         }
         .onChange(of: scenePhase, initial: true) {
             PhoneWorkoutDevices.shared.setForeground(scenePhase == .active)
+            account.setActive(scenePhase == .active)
+            if scenePhase == .background { account.enterBackground() }
             if scenePhase == .active { reminders.refresh(records: personal.records, force: true) }
         }
         .onChange(of: unit) { PhoneWorkoutDevices.shared.requestRefresh() }
-        .onChange(of: personal.records) { reminders.refresh(records: personal.records) }
+        .onChange(of: personal.records) { reminders.refresh(records: personal.records); account.recordsChanged() }
+        .onChange(of: account.question?.id) { if account.question != nil, welcomed || personal.records != TrainingRecords(), !showsSample, router.sheet == nil, !router.workoutOpen { router.sheet = .account } }
         .onChange(of: reminders.preferences) { reminders.refresh(records: personal.records) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             reminders.refresh(records: personal.records, force: true)
@@ -90,9 +94,9 @@ struct SetlineRoot: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(Palette.text)
-        .sheet(item: $router.sheet) { sheet($0).environment(router).font(.body).preferredColorScheme(appearance.colorScheme) }
+        .sheet(item: $router.sheet) { sheet($0).environment(router).environment(account).font(.body).preferredColorScheme(appearance.colorScheme) }
         .fullScreenCover(isPresented: $router.workoutOpen) {
-            WorkoutScreen(model: model, unit: unit).environment(router).font(.body).preferredColorScheme(appearance.colorScheme)
+            WorkoutScreen(model: model, unit: unit).environment(router).environment(account).font(.body).preferredColorScheme(appearance.colorScheme)
         }
         .onAppear { if model.records.activeSession == nil { router.workoutOpen = false } }
         .alert("Local storage", isPresented: Binding(
@@ -125,8 +129,8 @@ struct SetlineRoot: View {
         case .moveScheduled(let slot): ScheduleMoveSheet(model: model, slot: slot)
         case .progression(let id): ProgressionSheet(model: model, unit: unit, routineID: id)
         // Backups, restores and accounts always act on personal records, never on the sample lifter.
-        case .portability: PortabilitySheet(model: personal, account: account, mode: .files, appearance: $appearance, opaque: $opaque, unit: $unit)
-        case .account: PortabilitySheet(model: personal, account: account, mode: .account, appearance: $appearance, opaque: $opaque, unit: $unit)
+        case .portability: PortabilitySheet(model: personal, appearance: $appearance, opaque: $opaque, unit: $unit)
+        case .account: AccountSheet(account: account, removed: { router.sheet = nil; router.tab = .today; welcomed = false })
         case .routineShare(let id): if let version = model.records.version(id) { RoutineSharePreview(version: version, unit: unit) }
         }
     }

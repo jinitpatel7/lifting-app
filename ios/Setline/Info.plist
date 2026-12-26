@@ -15,6 +15,10 @@
             <string>Viewer</string>
         </dict>
     </array>
+    <key>SetlineSupabaseHost</key>
+    <string>$(SETLINE_SUPABASE_HOST)</string>
+    <key>SetlineSupabaseKey</key>
+    <string>$(SETLINE_SUPABASE_KEY)</string>
     <key>UIAppFonts</key>
     <array>
         <string>ChakraPetch-Regular.ttf</string>
