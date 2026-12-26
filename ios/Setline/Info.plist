@@ -15,6 +15,12 @@
             <string>Viewer</string>
         </dict>
     </array>
+    <key>UIAppFonts</key>
+    <array>
+        <string>ChakraPetch-Regular.ttf</string>
+        <string>ChakraPetch-SemiBold.ttf</string>
+        <string>ChakraPetch-Bold.ttf</string>
+    </array>
     <key>NSCameraUsageDescription</key>
     <string>Take a progress photo when you choose to link one to your training.</string>
     <key>NSPhotoLibraryUsageDescription</key>

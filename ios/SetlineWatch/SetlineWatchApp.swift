@@ -166,7 +166,7 @@ private struct WatchSetEditor: View {
                         }
                     }
                 }
-                DisclosureGroup("Effort") {
+                Section("Effort") {
                     TextField("Actual RIR", text: $input.rir)
                     TextField("Actual RPE", text: $input.rpe)
                     Toggle("Reached failure", isOn: $input.failure)

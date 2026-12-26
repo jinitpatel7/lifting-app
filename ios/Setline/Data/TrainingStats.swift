@@ -1,0 +1,407 @@
+import Foundation
+
+enum MovementGroup: String, CaseIterable, Identifiable {
+    case push = "Push", pull = "Pull", legs = "Legs", other = "Core and other"
+    var id: Self { self }
+
+    init(_ pattern: MovementPattern?) {
+        switch pattern {
+        case .horizontalPush, .verticalPush, .elbowExtension: self = .push
+        case .horizontalPull, .verticalPull, .elbowFlexion: self = .pull
+        case .squat, .hinge, .kneeFlexion, .ankleExtension: self = .legs
+        default: self = .other
+        }
+    }
+}
+
+struct SetFact {
+    let exerciseID: UUID
+    let name: String
+    let primary: Set<MuscleGroup>
+    let secondary: Set<MuscleGroup>
+    let group: MovementGroup
+    let reps: Int?
+    let rir: Double?
+    let volume: Double?
+    let estimate: Double?
+}
+
+/// One finished workout, reduced to its working sets. Volume is in kilograms.
+struct SessionFact: Identifiable {
+    let id: UUID
+    let date: WorkoutDate
+    let name: String
+    let minutes: Double?
+    let sets: [SetFact]
+    let volume: Double
+}
+
+struct WeekFact: Identifiable {
+    let start: WorkoutDate
+    var workouts = 0
+    var sets = 0
+    var volume = 0.0
+    var minutes = 0.0
+    var id: WorkoutDate { start }
+}
+
+struct TrainingStreak {
+    var current = 0
+    var longest = 0
+    var thisWeek = 0
+    let goal: Int
+}
+
+struct ActivityDay: Identifiable {
+    let date: WorkoutDate
+    let sets: Int
+    let trained: Bool
+    let future: Bool
+    var id: WorkoutDate { date }
+    var level: Int { trained ? TrainingStats.dayLevel(sets) : 0 }
+}
+
+struct MuscleSetCount: Identifiable {
+    let muscle: MuscleGroup
+    var direct = 0
+    var indirect = 0
+    var id: MuscleGroup { muscle }
+}
+
+struct StatBand: Identifiable {
+    let label: String
+    let count: Int
+    var id: String { label }
+}
+
+struct DatedValue: Identifiable, Equatable {
+    let date: WorkoutDate
+    let value: Double
+    var id: WorkoutDate { date }
+}
+
+struct LiftSeries: Identifiable {
+    let id: UUID
+    let name: String
+    var points: [DatedValue]
+}
+
+struct PersonalRecord: Identifiable {
+    let date: WorkoutDate
+    let exerciseID: UUID
+    let name: String
+    let equipment: String
+    let metric: AnalyticsMetric
+    let value: Double
+    let previous: Double
+    var id: String { "\(date.key)\(exerciseID)\(equipment)\(metric.rawValue)\(value)" }
+}
+
+struct AreaBalance: Identifiable {
+    let label: String
+    let value: Double
+    var id: String { label }
+}
+
+struct MuscleWeek: Identifiable {
+    let start: WorkoutDate
+    var sets: [MuscleGroup: Double] = [:]
+    var id: WorkoutDate { start }
+}
+
+struct SetPair: Identifiable {
+    let load: Double
+    let reps: Int
+    var count: Int
+    var last: WorkoutDate
+    var id: String { "\(load)x\(reps)" }
+}
+
+struct LiftChange: Identifiable {
+    let row: PlannedExercise
+    let best: PerformedSet
+    let previous: PerformedSet?
+    let previousDate: WorkoutDate?
+    var id: UUID { row.id }
+}
+
+struct GoalProgress {
+    var current: Double?
+    var start: Double?
+    var fraction = 0.0
+    var done = false
+    var projected: WorkoutDate?
+}
+
+/// Everything Today and Milestones read, worked out once per change.
+struct TrainingSummary {
+    let facts: [SessionFact]
+    let streak: TrainingStreak
+    let records: [PersonalRecord]
+    let lifts: [LiftSeries]
+    let weights: [DatedValue]
+
+    init(_ data: TrainingRecords, today: WorkoutDate, lookup: (UUID) -> ExerciseProfile?) {
+        facts = TrainingStats.facts(data, lookup: lookup)
+        streak = TrainingStats.streak(facts, goal: data.weeklyGoal, today: today, settings: data.scheduleSettings)
+        records = TrainingStats.recordTimeline(data)
+        lifts = TrainingStats.strength(data)
+        weights = BodyweightTrend.points(data.bodyweightEntries, through: today).map {
+            DatedValue(date: $0.entry.localDate, value: $0.smoothedKilograms ?? $0.entry.mass.kilograms)
+        }
+    }
+}
+
+enum TrainingStats {
+    static let areas: [(String, Set<MuscleGroup>)] = [("Chest", [.chest]), ("Back", [.lats, .traps, .lowerBack]), ("Shoulders", [.shoulders]),
+        ("Arms", [.biceps, .triceps, .forearms]), ("Legs", [.quads, .hamstrings, .glutes, .calves, .shins, .adductors]), ("Core", [.core])]
+
+    static func dayLevel(_ sets: Int) -> Int { sets < 8 ? 1 : sets < 14 ? 2 : sets < 20 ? 3 : 4 }
+    static func muscleLevel(_ sets: Double) -> Int { sets <= 0 ? 0 : sets < 5 ? 1 : sets < 10 ? 2 : sets < 15 ? 3 : 4 }
+
+    static func weekStart(_ day: WorkoutDate, settings: ScheduleSettings?) -> WorkoutDate {
+        ScheduleSettings(weekStart: settings?.weekStart ?? .monday).dates(around: day)[0]
+    }
+
+    static func facts(_ data: TrainingRecords, filter: HistoryFilter = HistoryFilter(), lookup: (UUID) -> ExerciseProfile? = { _ in nil }) -> [SessionFact] {
+        let finished = data.sessions.filter { $0.completedAt != nil && !$0.performedSets.isEmpty }
+        return WorkoutHistory.filtered(finished, by: filter).reversed().map { session in
+            let results = Dictionary(grouping: session.performedSets, by: \.plannedExerciseID)
+            var sets: [SetFact] = []
+            for row in session.plan.exercises where WorkoutAnalytics.matches(row, filter: filter) {
+                let exercise = row.variant.exercise
+                let profile = exercise.profile ?? lookup(exercise.id)
+                let primary = Set(profile?.primary ?? [])
+                let secondary = Set(profile?.secondary ?? []).subtracting(primary)
+                for set in results[row.id] ?? [] where WorkoutAnalytics.loggedPurpose(set, row: row, session: session) == .working {
+                    sets.append(SetFact(exerciseID: exercise.id, name: exercise.name, primary: primary, secondary: secondary,
+                        group: MovementGroup(profile?.pattern), reps: reps(set), rir: reserve(set),
+                        volume: row.isStation ? nil : WorkoutHistory.volume(set, exercise: row),
+                        estimate: WorkoutAnalytics.estimatedMax(set, row: row, purpose: .working)))
+                }
+            }
+            let end = session.completedAt ?? session.startedAt
+            let minutes = session.manualDurationKnown == false ? nil : session.workoutTimes(at: end, clock: session.workoutLog?.clock).active / 60
+            return SessionFact(id: session.id, date: session.localDate, name: session.plan.name, minutes: minutes, sets: sets,
+                volume: sets.reduce(0) { $0 + ($1.volume ?? 0) })
+        }
+    }
+
+    private static func reps(_ set: PerformedSet) -> Int? {
+        switch set.repetitions {
+        case .total(let count), .perSide(let count): count
+        case .separateSides(let left, let right): max(left, right)
+        case nil: nil
+        }
+    }
+
+    private static func reserve(_ set: PerformedSet) -> Double? {
+        if set.effortOutcome == .failure { return 0 }
+        return set.actualRIR.map(Double.init) ?? set.actualRPE.map { 10 - $0 }
+    }
+
+    static func weekly(_ facts: [SessionFact], count: Int, today: WorkoutDate, settings: ScheduleSettings?) -> [WeekFact] {
+        let last = weekStart(today, settings: settings)
+        var weeks = (0..<max(1, count)).map { WeekFact(start: last.offset(($0 - max(1, count) + 1) * 7)) }
+        for session in facts where session.date >= weeks[0].start {
+            let index = weeks[0].start.distance(to: session.date) / 7
+            guard weeks.indices.contains(index) else { continue }
+            weeks[index].workouts += 1
+            weeks[index].sets += session.sets.count
+            weeks[index].volume += session.volume
+            weeks[index].minutes += session.minutes ?? 0
+        }
+        return weeks
+    }
+
+    /// Consecutive weeks that met the goal. The current week adds to a streak once met and never breaks it.
+    static func streak(_ facts: [SessionFact], goal: Int, today: WorkoutDate, settings: ScheduleSettings?) -> TrainingStreak {
+        guard let first = facts.first, goal > 0 else { return TrainingStreak(goal: goal) }
+        let count = max(1, weekStart(first.date, settings: settings).distance(to: weekStart(today, settings: settings)) / 7 + 1)
+        let weeks = weekly(facts, count: count, today: today, settings: settings)
+        let met = weeks.map { $0.workouts >= goal }
+        var longest = 0, run = 0
+        for hit in met { run = hit ? run + 1 : 0; longest = max(longest, run) }
+        let settled = met.last == true ? met[...] : met.dropLast()
+        let current = settled.reversed().prefix { $0 }.count
+        return TrainingStreak(current: current, longest: longest, thisWeek: weeks.last?.workouts ?? 0, goal: goal)
+    }
+
+    static func activity(_ facts: [SessionFact], today: WorkoutDate, settings: ScheduleSettings?, weeks: Int = 53) -> [ActivityDay] {
+        let first = weekStart(today, settings: settings).offset((1 - weeks) * 7)
+        let counts = Dictionary(facts.map { ($0.date, $0.sets.count) }, uniquingKeysWith: +)
+        return (0..<weeks * 7).map { index in
+            let date = first.offset(index)
+            return ActivityDay(date: date, sets: counts[date] ?? 0, trained: counts[date] != nil, future: date > today)
+        }
+    }
+
+    static func muscles(_ facts: [SessionFact]) -> [MuscleSetCount] {
+        var result: [MuscleGroup: MuscleSetCount] = [:]
+        for set in facts.flatMap(\.sets) {
+            for muscle in set.primary { result[muscle, default: MuscleSetCount(muscle: muscle)].direct += 1 }
+            for muscle in set.secondary { result[muscle, default: MuscleSetCount(muscle: muscle)].indirect += 1 }
+        }
+        return result.values.sorted { ($1.direct, $1.indirect, $0.muscle.label) < ($0.direct, $0.indirect, $1.muscle.label) }
+    }
+
+    static func movement(_ facts: [SessionFact]) -> [MovementGroup: Int] {
+        facts.flatMap(\.sets).reduce(into: [:]) { $0[$1.group, default: 0] += 1 }
+    }
+
+    static func repBands(_ facts: [SessionFact]) -> [StatBand] {
+        let values = facts.flatMap(\.sets).compactMap(\.reps)
+        let bands: [(String, ClosedRange<Int>)] = [("1–3", 1...3), ("4–6", 4...6), ("7–9", 7...9), ("10–12", 10...12), ("13–15", 13...15), ("16+", 16...Int.max)]
+        return bands.map { band in StatBand(label: band.0, count: values.filter(band.1.contains).count) }
+    }
+
+    static func effortBands(_ facts: [SessionFact]) -> [StatBand] {
+        let values = facts.flatMap(\.sets).compactMap(\.rir).map { min(4, max(0, Int($0))) }
+        return (0...4).map { band in StatBand(label: band == 4 ? "4+" : "\(band)", count: values.filter { $0 == band }.count) }
+    }
+
+    static func weekdays(_ facts: [SessionFact], start: TrainingWeekday = .monday) -> [(weekday: TrainingWeekday, count: Int)] {
+        let counts = facts.reduce(into: [TrainingWeekday: Int]()) { $0[$1.date.weekday, default: 0] += 1 }
+        return (0..<7).compactMap { TrainingWeekday(rawValue: (start.rawValue - 1 + $0) % 7 + 1) }.map { ($0, counts[$0] ?? 0) }
+    }
+
+    private static func series(_ data: TrainingRecords, filter: HistoryFilter) -> [ExerciseAnalytics] {
+        WorkoutAnalytics.exercises(data, filter: filter, purpose: .working, settings: data.analyticsSettings ?? AnalyticsSettings())
+    }
+
+    /// Best values by exercise setup. The first observation is a baseline, not a record. Newest first.
+    static func recordTimeline(_ data: TrainingRecords, filter: HistoryFilter = HistoryFilter()) -> [PersonalRecord] {
+        var records: [PersonalRecord] = []
+        for lift in series(data, filter: filter) {
+            if case .assistance = lift.row.variant.measurement { continue }
+            let order: [AnalyticsMetric] = [.estimate, .load, .duration, .distance, .reps]
+            guard let metric = order.first(where: { metric in lift.points.contains { $0.values[metric] != nil } }) else { continue }
+            var best: Double?
+            for point in lift.points {
+                guard let value = point.values[metric] else { continue }
+                if let best, value > best + 1e-6 {
+                    records.append(PersonalRecord(date: point.date, exerciseID: lift.row.variant.exercise.id, name: lift.row.variant.exercise.name,
+                        equipment: lift.row.historyEquipmentName, metric: metric, value: value, previous: best))
+                }
+                best = max(best ?? value, value)
+            }
+        }
+        return records.sorted { $0.date == $1.date ? $0.name < $1.name : $0.date > $1.date }
+    }
+
+    /// Estimated 1RM by exercise, best of each day, most-logged lift first.
+    static func strength(_ data: TrainingRecords, filter: HistoryFilter = HistoryFilter()) -> [LiftSeries] {
+        var names: [UUID: String] = [:]
+        var daily: [UUID: [WorkoutDate: Double]] = [:]
+        for lift in series(data, filter: filter) {
+            let exercise = lift.row.variant.exercise
+            for point in lift.points {
+                guard let value = point.values[.estimate] else { continue }
+                names[exercise.id] = exercise.name
+                daily[exercise.id, default: [:]][point.date] = max(daily[exercise.id]?[point.date] ?? value, value)
+            }
+        }
+        return daily.map { id, values in
+            LiftSeries(id: id, name: names[id] ?? "", points: values.map { DatedValue(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date })
+        }.sorted { $0.points.count == $1.points.count ? $0.name < $1.name : $0.points.count > $1.points.count }
+    }
+
+    /// Direct sets a week by body area. A set counts once per area even when it lists two muscles there.
+    static func areaBalance(_ facts: [SessionFact], weeks: Int) -> [AreaBalance] {
+        let sets = facts.flatMap(\.sets)
+        return areas.map { label, muscles in
+            AreaBalance(label: label, value: Double(sets.filter { !$0.primary.isDisjoint(with: muscles) }.count) / Double(max(1, weeks)))
+        }
+    }
+
+    /// Weekly sets per muscle, secondary work at half weight, for the body replay.
+    static func muscleWeeks(_ facts: [SessionFact], count: Int, today: WorkoutDate, settings: ScheduleSettings?) -> [MuscleWeek] {
+        var weeks = weekly([], count: count, today: today, settings: settings).map { MuscleWeek(start: $0.start) }
+        for session in facts where session.date >= weeks[0].start {
+            let index = weeks[0].start.distance(to: session.date) / 7
+            guard weeks.indices.contains(index) else { continue }
+            for set in session.sets {
+                for muscle in set.primary { weeks[index].sets[muscle, default: 0] += 1 }
+                for muscle in set.secondary { weeks[index].sets[muscle, default: 0] += 0.5 }
+            }
+        }
+        return weeks
+    }
+
+    /// Load and rep pairs for one exercise setup, with how often each happened.
+    static func setPairs(_ data: TrainingRecords, key: HistoryVariantKey, from: WorkoutDate? = nil) -> [SetPair] {
+        var pairs: [String: SetPair] = [:]
+        for session in data.sessions where session.completedAt != nil && (from.map { session.localDate >= $0 } ?? true) {
+            for row in session.plan.exercises where row.comparableKey(in: session.id) == key {
+                for set in session.performedSets where set.plannedExerciseID == row.id
+                    && WorkoutAnalytics.loggedPurpose(set, row: row, session: session) == .working {
+                    guard let load = WorkoutHistory.externalLoad(set.amount), let count = reps(set), count > 0 else { continue }
+                    let rounded = (load * 100).rounded() / 100
+                    var pair = pairs["\(rounded)x\(count)"] ?? SetPair(load: rounded, reps: count, count: 0, last: session.localDate)
+                    pair.count += 1
+                    pair.last = max(pair.last, session.localDate)
+                    pairs[pair.id] = pair
+                }
+            }
+        }
+        return pairs.values.sorted { ($0.load, $0.reps) < ($1.load, $1.reps) }
+    }
+
+    private static func top(_ sets: [PerformedSet]) -> PerformedSet? {
+        sets.max { left, right in
+            let a = WorkoutHistory.externalLoad(left.amount) ?? 0, b = WorkoutHistory.externalLoad(right.amount) ?? 0
+            return abs(a - b) < 1e-6 ? (reps(left) ?? 0) < (reps(right) ?? 0) : a < b
+        }
+    }
+
+    /// The heaviest working set of each lift beside the same lift last time.
+    static func liftChanges(_ session: WorkoutSession, in sessions: [WorkoutSession]) -> [LiftChange] {
+        func working(_ item: WorkoutSession, _ row: PlannedExercise) -> [PerformedSet] {
+            item.performedSets.filter { $0.plannedExerciseID == row.id && WorkoutAnalytics.loggedPurpose($0, row: row, session: item) == .working }
+        }
+        let older = sessions.filter { $0.completedAt != nil && $0.id != session.id && $0.startedAt < session.startedAt }.sorted { $0.startedAt > $1.startedAt }
+        return session.plan.exercises.compactMap { row in
+            guard let best = top(working(session, row)) else { return nil }
+            let key = row.comparableKey(in: session.id)
+            for item in older {
+                for match in item.plan.exercises where match.comparableKey(in: item.id) == key {
+                    if let previous = top(working(item, match)) {
+                        return LiftChange(row: row, best: best, previous: previous, previousDate: item.localDate)
+                    }
+                }
+            }
+            return LiftChange(row: row, best: best, previous: nil, previousDate: nil)
+        }
+    }
+
+    /// Straight-line trend over the latest 90 days. It stays silent when evidence is short, flat, or moving away.
+    static func projectDate(_ points: [DatedValue], target: Double, today: WorkoutDate) -> WorkoutDate? {
+        let recent = points.filter { $0.date <= today && $0.date.distance(to: today) <= 90 }
+        guard recent.count >= 4, let first = recent.first, let last = recent.last, first.date.distance(to: last.date) >= 21 else { return nil }
+        let xs = recent.map { Double(today.distance(to: $0.date)) }
+        let mx = xs.reduce(0, +) / Double(xs.count), my = recent.reduce(0) { $0 + $1.value } / Double(recent.count)
+        var covariance = 0.0, variance = 0.0
+        for (x, point) in zip(xs, recent) {
+            covariance += (x - mx) * (point.value - my)
+            variance += (x - mx) * (x - mx)
+        }
+        let slope = covariance / variance
+        let days = (target - (my - slope * mx)) / slope
+        return days.isFinite && days > 0 && days <= 365 ? today.offset(Int(days.rounded(.up))) : nil
+    }
+
+    static func progress(_ goal: TrainingGoal, summary: TrainingSummary, today: WorkoutDate) -> GoalProgress {
+        if goal.kind == .weekly {
+            let done = Double(summary.streak.thisWeek)
+            return GoalProgress(current: done, fraction: min(1, done / goal.target), done: done >= goal.target)
+        }
+        let points = goal.kind == .strength ? summary.lifts.first { $0.id == goal.exerciseID }?.points ?? [] : summary.weights
+        guard let first = points.first, let last = points.last else { return GoalProgress() }
+        let current = goal.kind == .strength ? points.map(\.value).max() ?? last.value : last.value
+        let start = goal.start ?? first.value
+        let done = goal.target >= start ? current >= goal.target - 1e-6 : current <= goal.target + 1e-6
+        let span = goal.target - start
+        return GoalProgress(current: current, start: start, fraction: done ? 1 : span == 0 ? 0 : max(0, min(1, (current - start) / span)),
+            done: done, projected: done ? nil : projectDate(points, target: goal.target, today: today))
+    }
+}

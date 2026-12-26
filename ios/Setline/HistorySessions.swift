@@ -1,5 +1,7 @@
 import SwiftUI
 
+
+
 private enum HistorySheet: Identifiable {
     case add(WorkoutDate), edit(UUID), compare(UUID), weight(WorkoutDate)
     case photos(WorkoutDate, UUID?), comparePhotos(WorkoutDate), progression, energy(UUID), share(UUID)
@@ -19,17 +21,14 @@ private enum HistorySheet: Identifiable {
     }
 }
 
-struct PersonalHistoryScreen: View {
+struct HistorySessions: View {
     let model: TrainingModel
     let unit: WeightUnit
-    let repeatWorkout: (UUID) -> Void
-    let resume: () -> Void
-    @Binding var jumpTo: WorkoutDate?
-    @Binding var selection: HistoryScreen.Section
+    @Environment(AppRouter.self) private var router
     @State private var layout = HistoryLayout.list
     @State private var day = WorkoutDate(Date())
     @State private var month = WorkoutDate(Date())
-    @State private var filter = HistoryFilter()
+    @Binding var filter: HistoryFilter
     @State private var presented: HistorySheet?
 
     private enum HistoryLayout: String, CaseIterable, Identifiable {
@@ -39,15 +38,10 @@ struct PersonalHistoryScreen: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            PageHeading(title: "History", subtitle: "Your training progress")
-            SelectionControl(label: "History view", selection: $selection, options: HistoryScreen.Section.allCases, title: \.rawValue)
-            Button("Compare progress photos") { presented = .comparePhotos(day) }.buttonStyle(SecondaryButton())
-            filters
-            if selection == .progress { progress }
-            else { sessions }
+            sessions
         }
-        .onAppear { focusDate(jumpTo) }
-        .onChange(of: jumpTo) { focusDate(jumpTo) }
+        .onAppear { focusDate(router.historyDay) }
+        .onChange(of: router.historyDay) { focusDate(router.historyDay) }
         .sheet(item: $presented) { sheet in
             switch sheet {
             case .add(let date):
@@ -63,7 +57,7 @@ struct PersonalHistoryScreen: View {
                     HistoryComparisonSheet(session: session, sessions: model.records.sessions, unit: unit)
                 }
             case .weight(let date):
-                WeightSheet(model: model, date: date.key, unit: unit, sampleMode: false)
+                WeightSheet(model: model, day: date, unit: unit)
             case .photos(let date, let session):
                 ProgressPhotosSheet(model: model, day: date, sessionID: session)
             case .comparePhotos(let date):
@@ -84,54 +78,11 @@ struct PersonalHistoryScreen: View {
 
     private func focusDate(_ target: WorkoutDate?) {
         guard let target else { return }
-        selection = .sessions
         layout = .calendar
         month = target
         day = target
         filter = HistoryFilter()
-        jumpTo = nil
-    }
-
-    private var filters: some View {
-        let all = WorkoutHistory.filtered(model.records.sessions)
-        let routines = all.filter { $0.routineSnapshot.revision > 0 }.map { ($0.routineSnapshot.routineID, $0.routineSnapshot.name) }
-        let exercises = all.flatMap { $0.plan.exercises }
-        let options = Dictionary(exercises.map { ($0.variant.exercise.id, $0.variant.exercise.name) }, uniquingKeysWith: { first, _ in first })
-        let gear = Dictionary(exercises.map { ($0.historyEquipmentKey, $0.historyEquipmentName) }, uniquingKeysWith: { first, _ in first })
-        return DisclosureGroup("Filters") {
-            VStack(alignment: .leading, spacing: 8) {
-                Picker("Routine", selection: $filter.routineID) {
-                    Text("All routines").tag(nil as UUID?)
-                    let names = Dictionary(routines, uniquingKeysWith: { first, _ in first })
-                    ForEach(names.keys.sorted { (names[$0] ?? "") < (names[$1] ?? "") }, id: \.self) { id in
-                        Text(names[id] ?? "").tag(Optional(id))
-                    }
-                }
-                Picker("Exercise", selection: $filter.exerciseID) {
-                    Text("All exercises").tag(nil as UUID?)
-                    ForEach(options.keys.sorted { (options[$0] ?? "") < (options[$1] ?? "") }, id: \.self) { id in
-                        Text(options[id] ?? "").tag(Optional(id))
-                    }
-                }
-                Picker("Equipment", selection: $filter.equipment) {
-                    Text("All equipment").tag("")
-                    ForEach(gear.keys.sorted { (gear[$0] ?? "") < (gear[$1] ?? "") }, id: \.self) { id in
-                        Text(gear[id] ?? "").tag(id)
-                    }
-                }
-                filterDate("From date", day: $filter.from)
-                filterDate("Through date", day: $filter.to)
-                Button("Clear filters") { filter = HistoryFilter() }.buttonStyle(SecondaryButton())
-            }
-        }.padding(14).surface()
-    }
-
-    @ViewBuilder private func filterDate(_ title: String, day: Binding<WorkoutDate?>) -> some View {
-        Toggle(title, isOn: Binding(get: { day.wrappedValue != nil }, set: { day.wrappedValue = $0 ? WorkoutDate(Date()) : nil }))
-        if let value = day.wrappedValue {
-            DatePicker(title, selection: Binding(get: { value.localPickerDate }, set: { day.wrappedValue = WorkoutDate($0) }),
-                displayedComponents: .date)
-        }
+        router.historyDay = nil
     }
 
     @ViewBuilder private var sessions: some View {
@@ -198,20 +149,10 @@ struct PersonalHistoryScreen: View {
             Button("Edit workout") { presented = .edit(session.id) }.buttonStyle(SecondaryButton())
             Button("Share workout summary") { presented = .share(session.id) }.buttonStyle(SecondaryButton())
             Button("Compare sessions") { presented = .compare(session.id) }.buttonStyle(SecondaryButton())
-            Button("Repeat workout") { repeatWorkout(session.id) }.buttonStyle(SecondaryButton()).disabled(model.records.activeSession != nil)
+            Button("Repeat workout") { router.startAgain(model, sessionID: session.id) }.buttonStyle(SecondaryButton()).disabled(model.records.activeSession != nil)
         } else {
-            Button("Resume workout", action: resume).buttonStyle(SecondaryButton())
+            Button("Resume workout", action: { router.workoutOpen = true }).buttonStyle(SecondaryButton())
         }
-    }
-
-    @ViewBuilder private var progress: some View {
-        WeeklyRecapCard(model: model, unit: unit)
-        BodyweightProgressCard(model: model, unit: unit) { presented = .weight($0) }
-        PersonalStatus(title: "Exercise progression", symbol: "chart.line.uptrend.xyaxis") {
-            Button("Review progression") { presented = .progression }.buttonStyle(SecondaryButton())
-        }
-        ForecastAccuracyCard(records: model.records, unit: unit)
-        AnalyticsProgress(model: model, filter: filter, unit: unit)
     }
 }
 
@@ -366,7 +307,7 @@ private func singleSet(_ prescription: SetPrescription) -> SetPrescription {
     return result
 }
 
-private struct HistoryMetricsRows: View {
+struct HistoryMetricsRows: View {
     let metrics: HistoryMetrics
     let unit: WeightUnit
     var showDuration = true
@@ -380,7 +321,7 @@ private struct HistoryMetricsRows: View {
     }
 }
 
-private struct HistoryChanges: View {
+struct HistoryChanges: View {
     let comparison: HistoryComparison
     let unit: WeightUnit
     let wholeWorkout: Bool
@@ -463,58 +404,6 @@ private struct HistoryComparisonSheet: View {
             HistoryPlanTally(session: session, exerciseID: scope.exerciseID)
             HistoryExercises(session: session, unit: unit, exerciseID: scope.exerciseID, showPlans: false)
         }.frame(maxWidth: .infinity, alignment: .topLeading).padding(8).surface()
-    }
-}
-
-struct HistoryFinishView: View {
-    let model: TrainingModel
-    let session: WorkoutSession
-    let sessions: [WorkoutSession]
-    let unit: WeightUnit
-    let viewHistory: (WorkoutDate) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var linking = false
-    @State private var progression = false
-    @State private var energyEditor = false
-    @State private var sharing = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section(session.plan.name) {
-                    Text(session.historyStatus.rawValue).foregroundStyle(Palette.purple)
-                    HistoryMetricsRows(metrics: WorkoutHistory.metrics(session), unit: unit)
-                }
-                WorkoutScoreBreakdown(assessment: PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()))
-                if let version = model.records.version(session.routineSnapshot.id), WorkoutAnalytics.context(session, records: model.records).kind != .deload {
-                    WorkoutRecommendations(model: model, version: version, unit: unit,
-                        exerciseIDs: Set(session.performedSets.map(\.plannedExerciseID)))
-                }
-                if let (previous, scope) = WorkoutHistory.prior(to: session, in: sessions) {
-                    Section(scope.exerciseID == nil ? "Since the previous workout with this routine" : "Since the previous \(scope.label) session") {
-                        Text("\(previous.plan.name) · \(previous.localDate.key)")
-                        HistoryChanges(comparison: WorkoutHistory.compare(session, previous, scope: scope), unit: unit, wholeWorkout: scope.exerciseID == nil)
-                    }
-                } else { Text("No prior comparable session.") }
-                WorkoutForecastArchive(session: session, unit: unit)
-                Button("Share workout summary") { sharing = true }.sheet(isPresented: $sharing) {
-                    WorkoutSharePreview(session: session, records: model.records, unit: unit)
-                }
-                WorkoutEnergySummary(session: session, records: model.records) { energyEditor = true }
-                    .sheet(isPresented: $energyEditor) { WorkoutEnergyEditor(model: model, session: session) }
-                Button("Add progress photos") { linking = true }
-                    .sheet(isPresented: $linking) { ProgressPhotosSheet(model: model, day: session.localDate, sessionID: session.id) }
-                if !model.records.currentRoutines.isEmpty {
-                    Button("Review progression") { progression = true }.sheet(isPresented: $progression) {
-                        ProgressionSheet(model: model, unit: unit,
-                            routineID: model.records.currentRoutines.first { $0.routineID == session.routineSnapshot.routineID }?.routineID)
-                    }
-                }
-                Button("View in history") { viewHistory(session.localDate) }
-            }
-            .navigationTitle("Workout summary")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-        }
     }
 }
 

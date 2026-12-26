@@ -1,0 +1,100 @@
+import Observation
+import SwiftUI
+
+enum MainTab: String, CaseIterable, Identifiable {
+    case today = "Today", routines = "Routines", history = "History", tools = "Tools", settings = "Settings"
+
+    var id: Self { self }
+    var icon: String {
+        switch self {
+        case .today: "figure.stand"
+        case .routines: "square.stack"
+        case .history: "chart.xyaxis.line"
+        case .tools: "dumbbell"
+        case .settings: "gearshape"
+        }
+    }
+}
+
+enum HistoryTab: String, CaseIterable, Identifiable {
+    case overview = "Overview", milestones = "Milestones", lifts = "Lifts", body = "Body", sessions = "Sessions"
+    var id: Self { self }
+}
+
+enum RoutinesTab: String, CaseIterable, Identifiable {
+    case schedule = "Schedule", routines = "Routines"
+    var id: Self { self }
+}
+
+enum AppSheet: Identifiable {
+    case bodyweight(WorkoutDate), readiness(WorkoutDate), exerciseLibrary(MuscleGroup?)
+    case routineEditor(RoutineVersion?), routineHistory(UUID), schedule(RoutineVersion), routineShare(UUID)
+    case schedulePlanner, moveScheduled(ScheduleOccurrence), progression(UUID?)
+    case portability, account
+
+    var id: String {
+        switch self {
+        case .bodyweight(let day): "weight-\(day.key)"
+        case .readiness(let day): "readiness-\(day.key)"
+        case .exerciseLibrary(let group): "exercises-\(group?.rawValue ?? "all")"
+        case .routineEditor(let version): "routine-\(version?.id.uuidString ?? "new")"
+        case .routineHistory(let id): "versions-\(id.uuidString)"
+        case .schedule(let version): "schedule-\(version.id.uuidString)"
+        case .routineShare(let id): "share-\(id.uuidString)"
+        case .schedulePlanner: "schedule-planner"
+        case .moveScheduled(let slot): "move-\(slot.id)"
+        case .progression(let id): "progression-\(id?.uuidString ?? "all")"
+        case .portability: "portability"
+        case .account: "account"
+        }
+    }
+}
+
+/// Where the app is. Screens read it from the environment and change it to navigate.
+@MainActor @Observable
+final class AppRouter {
+    var tab: MainTab = .today
+    var history: HistoryTab = .overview
+    var routines: RoutinesTab = .schedule
+    /// Set to open History, Sessions on a date. The screen clears it.
+    var historyDay: WorkoutDate?
+    /// Set to open History, Lifts on an exercise. The screen clears it.
+    var historyLift: UUID?
+    /// The day selected on Schedule. Nil means today.
+    var scheduleDay: WorkoutDate?
+    var sheet: AppSheet?
+    /// Whether the full-screen workout is showing. Saved so a workout reopens, or stays minimized, after the app closes.
+    var workoutOpen = UserDefaults.standard.bool(forKey: "workoutOpen") { didSet { UserDefaults.standard.set(workoutOpen, forKey: "workoutOpen") } }
+
+    init() {
+        #if DEBUG
+        // Launch arguments for screenshots, for example: -openTab History -openSection Milestones
+        let defaults = UserDefaults.standard
+        tab = defaults.string(forKey: "openTab").flatMap(MainTab.init) ?? .today
+        history = defaults.string(forKey: "openSection").flatMap(HistoryTab.init) ?? .overview
+        routines = defaults.string(forKey: "openSection").flatMap(RoutinesTab.init) ?? .schedule
+        switch defaults.string(forKey: "openSheet") {
+        case "account": sheet = .account
+        case "portability": sheet = .portability
+        case "library": sheet = .exerciseLibrary(nil)
+        case "routine": sheet = .routineEditor(nil)
+        case "planner": sheet = .schedulePlanner
+        case "readiness": sheet = .readiness(WorkoutDate(Date()))
+        case "weight": sheet = .bodyweight(WorkoutDate(Date()))
+        default: break
+        }
+        #endif
+    }
+
+    func showSession(on day: WorkoutDate) { sheet = nil; workoutOpen = false; historyDay = day; history = .sessions; tab = .history }
+    func showLift(_ id: UUID) { sheet = nil; historyLift = id; history = .lifts; tab = .history }
+    func showHistory(_ section: HistoryTab) { history = section; tab = .history }
+    func showRoutines(_ section: RoutinesTab) { routines = section; tab = .routines }
+
+    func start(_ model: TrainingModel, versionID: UUID) { if model.startSession(versionID: versionID, scheduleID: nil) { workoutOpen = true } }
+    func startEmpty(_ model: TrainingModel) { if model.startEmptyWorkout() { workoutOpen = true } }
+    func startAgain(_ model: TrainingModel, sessionID: UUID) { if model.repeatWorkout(sessionID) { workoutOpen = true } }
+    func start(_ model: TrainingModel, slot: ScheduleOccurrence) {
+        if model.records.activeSession != nil || model.updateUserData({ _ = try $0.startScheduled(slot.id, on: slot.date) }) { workoutOpen = true }
+    }
+}

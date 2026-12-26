@@ -39,6 +39,7 @@ struct SetlineBackup: Codable {
         if !options.bodyweight {
             copy.bodyweightEntries = []
             copy.bodyweightTargetKgPerWeek = nil
+            copy.goals?.removeAll { $0.kind == .bodyweight }
             copy.photos.removeAll { if case .bodyweight = $0.subject { true } else { false } }
         }
         if !options.readiness { copy.readiness = [] }
@@ -124,6 +125,7 @@ struct SetlineBackup: Codable {
             "Bodyweight entries have duplicate dates or invalid values.")
         try require(Set(records.readiness.map(\.localDate)).count == records.readiness.count, "Readiness entries have duplicate dates.")
         try require(records.analyticsSettings?.valid != false, "Analytics settings are invalid.")
+        try TrainingGoal.validate(records.goals ?? [])
         try require(records.scoreWeights?.valid != false, "Workout score weights are invalid.")
         try require(records.sessions.filter { $0.completedAt == nil }.count <= 1, "The backup contains multiple active workouts.")
         for routine in records.routines {

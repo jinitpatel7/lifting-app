@@ -1,29 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct ScheduleWorkoutSheet: View {
-    let model: TrainingModel
-    let version: RoutineVersion
-    @Environment(\.dismiss) private var dismiss
-    @State private var date = Date()
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                DatePicker("Workout date", selection: $date, displayedComponents: .date)
-                if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-            }
-            .navigationTitle("Schedule \(version.name)")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Schedule") { if model.scheduleWorkout(versionID: version.id, date: date) { dismiss() } }
-                }
-            }
-        }
-    }
-}
-
 struct WorkoutLogger: View {
     let model: TrainingModel
     let unit: WeightUnit

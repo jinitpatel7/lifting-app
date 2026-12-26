@@ -18,7 +18,7 @@ Setline helps experienced lifters follow their own routines, record performance,
 - The iOS 17+ app uses SwiftUI and a single main-actor repository. Each successful record write atomically replaces the versioned `TrainingData.json` file in Application Support. Active sessions and their sets save incrementally. Unsupported schemas block user-store writes. `AppStorage` holds display preferences.
 - Schema 2 migrates manually entered bodyweight from `TrainingState-v1.json` into dated records. The old file stays available and its modification time supplies missing timestamps. Legacy active sample workouts resume in the isolated `SamplePreview-v1.json` state. Bundled sample routines, history, and new sample entries stay outside the personal repository.
 - Navigation uses a 50% surface tint over a blur. The app and browser honor the platform reduced-transparency preference as well as the in-app setting. Native layouts use Dynamic Type and accessibility labels.
-- Both implementations work without an internet connection or an account. The browser preview serves its assets over loopback and stores routine plans, schedules, session logs, bodyweight, preferences, and the sample preview in local keys. [Sample data](ios/Setline/Resources/SampleData.json)
+- Both implementations work without an internet connection or an account. The browser preview serves its assets over loopback and stores routine plans, schedules, session logs, bodyweight, preferences, and the sample preview in local keys. [Sample profile](preview/sample-profile.js)
 - The layout draws on daily dashboard and progress patterns, as well as Apple’s native control and material conventions. [Appetite UI Fitness](https://www.appetiteui.com/docs/screens-fitness) · [Apple Design Resources](https://developer.apple.com/design/resources/) · [Apple’s Reduce Transparency documentation](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducetransparency)
 
 ## Training records
@@ -96,7 +96,7 @@ Setline helps experienced lifters follow their own routines, record performance,
 
 ## Artwork
 
-Built-in ImageGen supplied the bench press photo. The bench press thumbnail reuses it, and the other sample thumbnails use symbols. The interactive figures use original schematic geometry shared by SwiftUI and the browser. The supplied references informed the anatomy. [Bench press photo](ios/Setline/Resources/workout-hero.png) · [Muscle map geometry](ios/Setline/Resources/MuscleRegions.json)
+Built-in ImageGen supplied the bench press photo. The bench press thumbnail reuses it, and the other sample thumbnails use symbols. The interactive figures use original schematic geometry shared by SwiftUI and the browser. The supplied references informed the anatomy. [Muscle map geometry](ios/Setline/Resources/MuscleRegions.json)
 
 <details>
 <summary>Hero photo prompt</summary>

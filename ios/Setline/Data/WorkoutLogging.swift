@@ -335,9 +335,10 @@ struct WorkoutLoadProfile: Codable, Equatable {
             for (total, values) in combinations {
                 for count in 0...plate.count {
                     let load = total + count * Int((plate.weight * 1000).rounded())
-                    if next[load].map({ $0.count > values.count + count }) ?? true {
-                        next[load] = values + Array(repeating: plate.weight, count: count)
-                    }
+                    let option = values + Array(repeating: plate.weight, count: count)
+                    // Fewest plates wins, then the heavier ones, so the same load always shows the same plates.
+                    let better = next[load].map { $0.count == option.count ? $0.sorted(by: >).lexicographicallyPrecedes(option.sorted(by: >)) : $0.count > option.count }
+                    if better ?? true { next[load] = option }
                     guard next.count <= 25_000 else { throw TrainingDataError.invalidRecord("Use fewer plate sizes or pairs in this calculation.") }
                 }
             }

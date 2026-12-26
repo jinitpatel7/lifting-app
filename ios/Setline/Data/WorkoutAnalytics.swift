@@ -226,7 +226,7 @@ enum WorkoutAnalytics {
         return ProgramContext(id: block.id, name: block.name, week: week, kind: block.weeks?[week]?.kind ?? .training)
     }
 
-    private static func matches(_ row: PlannedExercise, filter: HistoryFilter) -> Bool {
+    static func matches(_ row: PlannedExercise, filter: HistoryFilter) -> Bool {
         (filter.exerciseID == nil || row.variant.exercise.id == filter.exerciseID) &&
             (filter.equipment.isEmpty || row.historyEquipmentKey == filter.equipment)
     }

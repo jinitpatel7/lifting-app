@@ -9,15 +9,8 @@
 		100000000000000000000101 /* SetlineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000201 /* SetlineApp.swift */; };
 		100000000000000000000102 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000202 /* Models.swift */; };
 		100000000000000000000103 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000203 /* Design.swift */; };
-		100000000000000000000104 /* Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000204 /* Today.swift */; };
-		100000000000000000000105 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000205 /* Library.swift */; };
-		100000000000000000000106 /* SampleData.json in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000206 /* SampleData.json */; };
-		100000000000000000000107 /* workout-hero.png in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000207 /* workout-hero.png */; };
-		100000000000000000000108 /* muscle-map.png in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000208 /* muscle-map.png */; };
-		100000000000000000000109 /* muscle-map-lower.png in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000209 /* muscle-map-lower.png */; };
 		100000000000000000000110 /* TrainingRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000211 /* TrainingRecords.swift */; };
 		100000000000000000000111 /* TrainingRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000212 /* TrainingRepository.swift */; };
-		100000000000000000000112 /* PersonalScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000213 /* PersonalScreens.swift */; };
 		100000000000000000000113 /* ExerciseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000214 /* ExerciseLibrary.swift */; };
 		100000000000000000000114 /* ExerciseLibraryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000215 /* ExerciseLibraryScreen.swift */; };
 		100000000000000000000115 /* MuscleDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000216 /* MuscleDiagram.swift */; };
@@ -30,7 +23,6 @@
 		100000000000000000000122 /* SchedulePlanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000223 /* SchedulePlanning.swift */; };
 		100000000000000000000123 /* ScheduleScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000224 /* ScheduleScreens.swift */; };
 		100000000000000000000124 /* WorkoutHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000225 /* WorkoutHistory.swift */; };
-		100000000000000000000125 /* HistoryScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000226 /* HistoryScreens.swift */; };
 		100000000000000000000126 /* WorkoutAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000227 /* WorkoutAnalytics.swift */; };
 		100000000000000000000127 /* AnalyticsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000228 /* AnalyticsScreen.swift */; };
 		100000000000000000000128 /* BodyweightProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000229 /* BodyweightProgress.swift */; };
@@ -82,6 +74,34 @@
 		100000000000000000000156 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000255 /* Assets.xcassets */; };
 		100000000000000000000157 /* Setline Watch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 100000000000000000000256 /* Setline Watch.app */; };
 		100000000000000000000158 /* SetlineWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 100000000000000000000259 /* SetlineWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		100000000000000000002002 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002001 /* AppRouter.swift */; };
+		100000000000000000002004 /* ChakraPetch-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002003 /* ChakraPetch-Bold.ttf */; };
+		100000000000000000002006 /* ChakraPetch-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002005 /* ChakraPetch-OFL.txt */; };
+		100000000000000000002008 /* ChakraPetch-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002007 /* ChakraPetch-Regular.ttf */; };
+		100000000000000000002010 /* ChakraPetch-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002009 /* ChakraPetch-SemiBold.ttf */; };
+		100000000000000000002012 /* Charts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002011 /* Charts.swift */; };
+		100000000000000000002014 /* LandingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002013 /* LandingScreen.swift */; };
+		100000000000000000002016 /* LiftingTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002015 /* LiftingTools.swift */; };
+		100000000000000000002018 /* LoadingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002017 /* LoadingScreen.swift */; };
+		100000000000000000002020 /* PlanSummaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002019 /* PlanSummaries.swift */; };
+		100000000000000000002022 /* RoutinesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002021 /* RoutinesScreen.swift */; };
+		100000000000000000002024 /* SampleProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002023 /* SampleProfile.swift */; };
+		100000000000000000002026 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002025 /* SettingsScreen.swift */; };
+		100000000000000000002028 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002027 /* TodayScreen.swift */; };
+		100000000000000000002030 /* ToolsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002029 /* ToolsScreen.swift */; };
+		100000000000000000002032 /* TrainingGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002031 /* TrainingGoals.swift */; };
+		100000000000000000002033 /* TrainingGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002031 /* TrainingGoals.swift */; };
+		100000000000000000002035 /* TrainingStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002034 /* TrainingStats.swift */; };
+		100000000000000000002037 /* WeightSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002036 /* WeightSheet.swift */; };
+		100000000000000000002039 /* WorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002038 /* WorkoutScreen.swift */; };
+		100000000000000000002041 /* HistoryBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002040 /* HistoryBody.swift */; };
+		100000000000000000002043 /* HistoryLifts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002042 /* HistoryLifts.swift */; };
+		100000000000000000002045 /* HistoryMilestones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002044 /* HistoryMilestones.swift */; };
+		100000000000000000002047 /* HistoryOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002046 /* HistoryOverview.swift */; };
+		100000000000000000002049 /* HistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002048 /* HistoryScreen.swift */; };
+		100000000000000000002051 /* HistorySessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002050 /* HistorySessions.swift */; };
+		100000000000000000002053 /* WorkoutFinish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002052 /* WorkoutFinish.swift */; };
+		100000000000000000002055 /* AccountCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002054 /* AccountCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -98,16 +118,9 @@
 		100000000000000000000201 /* SetlineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineApp.swift; sourceTree = "<group>"; };
 		100000000000000000000202 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		100000000000000000000203 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
-		100000000000000000000204 /* Today.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Today.swift; sourceTree = "<group>"; };
-		100000000000000000000205 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
-		100000000000000000000206 /* SampleData.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SampleData.json; sourceTree = "<group>"; };
-		100000000000000000000207 /* workout-hero.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "workout-hero.png"; sourceTree = "<group>"; };
-		100000000000000000000208 /* muscle-map.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "muscle-map.png"; sourceTree = "<group>"; };
-		100000000000000000000209 /* muscle-map-lower.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "muscle-map-lower.png"; sourceTree = "<group>"; };
 		100000000000000000000210 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000211 /* TrainingRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TrainingRecords.swift; path = Data/TrainingRecords.swift; sourceTree = "<group>"; };
 		100000000000000000000212 /* TrainingRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TrainingRepository.swift; path = Data/TrainingRepository.swift; sourceTree = "<group>"; };
-		100000000000000000000213 /* PersonalScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalScreens.swift; sourceTree = "<group>"; };
 		100000000000000000000214 /* ExerciseLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ExerciseLibrary.swift; path = Data/ExerciseLibrary.swift; sourceTree = "<group>"; };
 		100000000000000000000215 /* ExerciseLibraryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLibraryScreen.swift; sourceTree = "<group>"; };
 		100000000000000000000216 /* MuscleDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleDiagram.swift; sourceTree = "<group>"; };
@@ -120,7 +133,6 @@
 		100000000000000000000223 /* SchedulePlanning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SchedulePlanning.swift; path = Data/SchedulePlanning.swift; sourceTree = "<group>"; };
 		100000000000000000000224 /* ScheduleScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleScreens.swift; sourceTree = "<group>"; };
 		100000000000000000000225 /* WorkoutHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutHistory.swift; path = Data/WorkoutHistory.swift; sourceTree = "<group>"; };
-		100000000000000000000226 /* HistoryScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryScreens.swift; sourceTree = "<group>"; };
 		100000000000000000000227 /* WorkoutAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutAnalytics.swift; path = Data/WorkoutAnalytics.swift; sourceTree = "<group>"; };
 		100000000000000000000228 /* AnalyticsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsScreen.swift; sourceTree = "<group>"; };
 		100000000000000000000229 /* BodyweightProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BodyweightProgress.swift; path = Data/BodyweightProgress.swift; sourceTree = "<group>"; };
@@ -154,6 +166,33 @@
 		100000000000000000000255 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		100000000000000000000256 /* Setline Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Setline Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000259 /* SetlineWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SetlineWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000002001 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppRouter.swift"; sourceTree = "<group>"; };
+		100000000000000000002003 /* ChakraPetch-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Bold.ttf"; sourceTree = "<group>"; };
+		100000000000000000002005 /* ChakraPetch-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ChakraPetch-OFL.txt"; sourceTree = "<group>"; };
+		100000000000000000002007 /* ChakraPetch-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-Regular.ttf"; sourceTree = "<group>"; };
+		100000000000000000002009 /* ChakraPetch-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChakraPetch-SemiBold.ttf"; sourceTree = "<group>"; };
+		100000000000000000002011 /* Charts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Charts.swift"; sourceTree = "<group>"; };
+		100000000000000000002013 /* LandingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LandingScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002015 /* LiftingTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/LiftingTools.swift"; sourceTree = "<group>"; };
+		100000000000000000002017 /* LoadingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoadingScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002019 /* PlanSummaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlanSummaries.swift"; sourceTree = "<group>"; };
+		100000000000000000002021 /* RoutinesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutinesScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002023 /* SampleProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SampleProfile.swift"; sourceTree = "<group>"; };
+		100000000000000000002025 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002027 /* TodayScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002029 /* ToolsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002031 /* TrainingGoals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/TrainingGoals.swift"; sourceTree = "<group>"; };
+		100000000000000000002034 /* TrainingStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/TrainingStats.swift"; sourceTree = "<group>"; };
+		100000000000000000002036 /* WeightSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeightSheet.swift"; sourceTree = "<group>"; };
+		100000000000000000002038 /* WorkoutScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WorkoutScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002040 /* HistoryBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryBody.swift"; sourceTree = "<group>"; };
+		100000000000000000002042 /* HistoryLifts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryLifts.swift"; sourceTree = "<group>"; };
+		100000000000000000002044 /* HistoryMilestones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryMilestones.swift"; sourceTree = "<group>"; };
+		100000000000000000002046 /* HistoryOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryOverview.swift"; sourceTree = "<group>"; };
+		100000000000000000002048 /* HistoryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistoryScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000002050 /* HistorySessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HistorySessions.swift"; sourceTree = "<group>"; };
+		100000000000000000002052 /* WorkoutFinish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WorkoutFinish.swift"; sourceTree = "<group>"; };
+		100000000000000000002054 /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountCard.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -176,14 +215,34 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002054 /* AccountCard.swift */,
+				100000000000000000002052 /* WorkoutFinish.swift */,
+				100000000000000000002050 /* HistorySessions.swift */,
+				100000000000000000002048 /* HistoryScreen.swift */,
+				100000000000000000002046 /* HistoryOverview.swift */,
+				100000000000000000002044 /* HistoryMilestones.swift */,
+				100000000000000000002042 /* HistoryLifts.swift */,
+				100000000000000000002040 /* HistoryBody.swift */,
+				100000000000000000002038 /* WorkoutScreen.swift */,
+				100000000000000000002036 /* WeightSheet.swift */,
+				100000000000000000002034 /* TrainingStats.swift */,
+				100000000000000000002031 /* TrainingGoals.swift */,
+				100000000000000000002029 /* ToolsScreen.swift */,
+				100000000000000000002027 /* TodayScreen.swift */,
+				100000000000000000002025 /* SettingsScreen.swift */,
+				100000000000000000002023 /* SampleProfile.swift */,
+				100000000000000000002021 /* RoutinesScreen.swift */,
+				100000000000000000002019 /* PlanSummaries.swift */,
+				100000000000000000002017 /* LoadingScreen.swift */,
+				100000000000000000002015 /* LiftingTools.swift */,
+				100000000000000000002013 /* LandingScreen.swift */,
+				100000000000000000002011 /* Charts.swift */,
+				100000000000000000002001 /* AppRouter.swift */,
 				100000000000000000000201 /* SetlineApp.swift */,
 				100000000000000000000202 /* Models.swift */,
 				100000000000000000000203 /* Design.swift */,
-				100000000000000000000204 /* Today.swift */,
-				100000000000000000000205 /* Library.swift */,
 				100000000000000000000211 /* TrainingRecords.swift */,
 				100000000000000000000212 /* TrainingRepository.swift */,
-				100000000000000000000213 /* PersonalScreens.swift */,
 				100000000000000000000214 /* ExerciseLibrary.swift */,
 				100000000000000000000215 /* ExerciseLibraryScreen.swift */,
 				100000000000000000000216 /* MuscleDiagram.swift */,
@@ -194,7 +253,6 @@
 				100000000000000000000223 /* SchedulePlanning.swift */,
 				100000000000000000000224 /* ScheduleScreens.swift */,
 				100000000000000000000225 /* WorkoutHistory.swift */,
-				100000000000000000000226 /* HistoryScreens.swift */,
 				100000000000000000000227 /* WorkoutAnalytics.swift */,
 				100000000000000000000228 /* AnalyticsScreen.swift */,
 				100000000000000000000229 /* BodyweightProgress.swift */,
@@ -228,10 +286,10 @@
 		100000000000000000000403 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				100000000000000000000206 /* SampleData.json */,
-				100000000000000000000207 /* workout-hero.png */,
-				100000000000000000000208 /* muscle-map.png */,
-				100000000000000000000209 /* muscle-map-lower.png */,
+				100000000000000000002009 /* ChakraPetch-SemiBold.ttf */,
+				100000000000000000002007 /* ChakraPetch-Regular.ttf */,
+				100000000000000000002005 /* ChakraPetch-OFL.txt */,
+				100000000000000000002003 /* ChakraPetch-Bold.ttf */,
 				100000000000000000000217 /* ExerciseCatalog.json */,
 				100000000000000000000218 /* MuscleRegions.json */,
 			);
@@ -296,10 +354,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				100000000000000000000106 /* SampleData.json in Resources */,
-				100000000000000000000107 /* workout-hero.png in Resources */,
-				100000000000000000000108 /* muscle-map.png in Resources */,
-				100000000000000000000109 /* muscle-map-lower.png in Resources */,
+				100000000000000000002010 /* ChakraPetch-SemiBold.ttf in Resources */,
+				100000000000000000002008 /* ChakraPetch-Regular.ttf in Resources */,
+				100000000000000000002006 /* ChakraPetch-OFL.txt in Resources */,
+				100000000000000000002004 /* ChakraPetch-Bold.ttf in Resources */,
 				100000000000000000000116 /* ExerciseCatalog.json in Resources */,
 				100000000000000000000117 /* MuscleRegions.json in Resources */,
 			);
@@ -314,14 +372,34 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002055 /* AccountCard.swift in Sources */,
+				100000000000000000002053 /* WorkoutFinish.swift in Sources */,
+				100000000000000000002051 /* HistorySessions.swift in Sources */,
+				100000000000000000002049 /* HistoryScreen.swift in Sources */,
+				100000000000000000002047 /* HistoryOverview.swift in Sources */,
+				100000000000000000002045 /* HistoryMilestones.swift in Sources */,
+				100000000000000000002043 /* HistoryLifts.swift in Sources */,
+				100000000000000000002041 /* HistoryBody.swift in Sources */,
+				100000000000000000002039 /* WorkoutScreen.swift in Sources */,
+				100000000000000000002037 /* WeightSheet.swift in Sources */,
+				100000000000000000002035 /* TrainingStats.swift in Sources */,
+				100000000000000000002032 /* TrainingGoals.swift in Sources */,
+				100000000000000000002030 /* ToolsScreen.swift in Sources */,
+				100000000000000000002028 /* TodayScreen.swift in Sources */,
+				100000000000000000002026 /* SettingsScreen.swift in Sources */,
+				100000000000000000002024 /* SampleProfile.swift in Sources */,
+				100000000000000000002022 /* RoutinesScreen.swift in Sources */,
+				100000000000000000002020 /* PlanSummaries.swift in Sources */,
+				100000000000000000002018 /* LoadingScreen.swift in Sources */,
+				100000000000000000002016 /* LiftingTools.swift in Sources */,
+				100000000000000000002014 /* LandingScreen.swift in Sources */,
+				100000000000000000002012 /* Charts.swift in Sources */,
+				100000000000000000002002 /* AppRouter.swift in Sources */,
 				100000000000000000000101 /* SetlineApp.swift in Sources */,
 				100000000000000000000102 /* Models.swift in Sources */,
 				100000000000000000000103 /* Design.swift in Sources */,
-				100000000000000000000104 /* Today.swift in Sources */,
-				100000000000000000000105 /* Library.swift in Sources */,
 				100000000000000000000110 /* TrainingRecords.swift in Sources */,
 				100000000000000000000111 /* TrainingRepository.swift in Sources */,
-				100000000000000000000112 /* PersonalScreens.swift in Sources */,
 				100000000000000000000113 /* ExerciseLibrary.swift in Sources */,
 				100000000000000000000114 /* ExerciseLibraryScreen.swift in Sources */,
 				100000000000000000000115 /* MuscleDiagram.swift in Sources */,
@@ -332,7 +410,6 @@
 				100000000000000000000122 /* SchedulePlanning.swift in Sources */,
 				100000000000000000000123 /* ScheduleScreens.swift in Sources */,
 				100000000000000000000124 /* WorkoutHistory.swift in Sources */,
-				100000000000000000000125 /* HistoryScreens.swift in Sources */,
 				100000000000000000000126 /* WorkoutAnalytics.swift in Sources */,
 				100000000000000000000127 /* AnalyticsScreen.swift in Sources */,
 				100000000000000000000128 /* BodyweightProgress.swift in Sources */,
@@ -361,6 +438,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		100000000000000000000702 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				100000000000000000002033 /* TrainingGoals.swift in Sources */,
 				100000000000000000000150 /* SetlineWatchApp.swift in Sources */,
 				100000000000000000000151 /* WatchWorkoutConnection.swift in Sources */,
 				100000000000000000000152 /* WorkoutWatchWire.swift in Sources */,

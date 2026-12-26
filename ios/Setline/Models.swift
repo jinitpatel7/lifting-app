@@ -1,105 +1,26 @@
 import Foundation
 import Observation
 
-struct SampleData: Decodable {
-    let today: String
-    let week: [ScheduleDay]
-    let routines: [Routine]
-    let history: [SessionSummary]
-    let benchTrend: [ProgressPoint]
-
-    static func load() -> Self? {
-        guard let url = Bundle.main.url(forResource: "SampleData", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Self.self, from: data)
-    }
-
-    func routine(_ id: String?) -> Routine? {
-        routines.first { $0.id == id }
-    }
-}
-
-struct ScheduleDay: Decodable, Identifiable {
-    var id: String { date }
-    let date: String
-    let routineID: String?
-}
-
-struct Routine: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let focus: String
-    let minutes: Int
-    let primaryMuscles: String
-    let secondaryMuscles: String
-    let exercises: [ExercisePrescription]
-}
-
-struct ExercisePrescription: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let muscles: String
-    let symbol: String
-    let sets: Int
-    let reps: String
-    let rir: Int
-    let restSeconds: Int
-    let previous: PreviousSet?
-    let image: String?
-
-    var prescription: String { "\(sets) × \(reps) reps" }
-    var rest: String {
-        let minutes = restSeconds / 60
-        let seconds = restSeconds % 60
-        return [minutes > 0 ? "\(minutes) min" : nil, seconds > 0 ? "\(seconds) sec" : nil]
-            .compactMap { $0 }.joined(separator: " ")
-    }
-}
-
-struct PreviousSet: Decodable {
-    let weightKg: Double
-    let reps: Int
-}
-
-struct SessionSummary: Decodable, Identifiable {
-    let id: String
-    let date: String
-    let routineID: String
-    let minutes: Int
-    let sets: Int
-}
-
-struct ProgressPoint: Decodable, Identifiable {
-    var id: String { date }
-    let date: String
-    let weightKg: Double
-}
-
-enum SampleDate {
-    static func label(_ key: String, _ style: Date.FormatStyle) -> String {
-        WorkoutDate(key)?.formatted(style) ?? key
-    }
-}
-
 @MainActor
 @Observable
 final class TrainingModel {
-    static let shared = TrainingModel()
-    let sample = SampleData.load()
+    static let shared = TrainingModel(files: try? TrainingFiles.applicationSupport())
+
     let catalogEntries = CatalogExercise.load()
-    private let files = try? TrainingFiles.applicationSupport()
-    private(set) var records = TrainingRecords()
-    private(set) var preview = SamplePreviewState()
+    let isSample: Bool
+    private let files: TrainingFiles?
+    private(set) var records = TrainingRecords() { didSet { cachedSummary = nil } }
     private var repository: TrainingRepository?
     private var userLoadError: String?
-    private var sampleLoadError: String?
     var storageError: String?
     @ObservationIgnored var workoutDidChange: (() -> Void)?
+    @ObservationIgnored private var cachedSummary: (day: WorkoutDate, value: TrainingSummary)?
 
-    init() {
+    init(files: TrainingFiles?, isSample: Bool = false) {
+        self.files = files
+        self.isSample = isSample
         guard let files else {
             userLoadError = "Setline couldn’t find its local storage."
-            sampleLoadError = userLoadError
             storageError = userLoadError
             return
         }
@@ -112,23 +33,43 @@ final class TrainingModel {
                 ?? "Setline couldn’t read its local data. Reopen the app to try again."
             storageError = userLoadError
         }
-        do {
-            preview = try files.loadSamplePreview()
-        } catch {
-            sampleLoadError = "Setline couldn’t read the saved sample preview."
-        }
     }
 
-    var activeRoutine: Routine? { sample?.routine(preview.activeRoutineID) }
+    /// The made-up lifter. It has its own folder, starts fresh each day, and keeps an unfinished sample workout.
+    static func sample(unit: WeightUnit, now: Date = Date()) -> TrainingModel? {
+        guard let base = try? TrainingFiles.applicationSupport().directory else { return nil }
+        let files = TrainingFiles(directory: base.appendingPathComponent("Sample", isDirectory: true))
+        try? FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
+        let marker = files.directory.appendingPathComponent("day.txt"), today = WorkoutDate(now).key
+        let model = TrainingModel(files: files, isSample: true)
+        let current = (try? String(contentsOf: marker, encoding: .utf8)) == today && !model.records.sessions.isEmpty
+        if current || model.records.activeSession != nil { return model }
+        guard let fresh = try? SampleProfile.records(catalog: model.catalog, now: now, unit: unit),
+              model.updateUserData({ try $0.commit { $0 = fresh } }) else { return nil }
+        try? today.write(to: marker, atomically: true, encoding: .utf8)
+        return model
+    }
+
+    func profile(_ id: UUID) -> ExerciseProfile? { library.first { $0.id == id }?.profile }
+
+    /// Streak, records, lifts and weigh-ins, worked out once per change.
+    func summary(on day: WorkoutDate = WorkoutDate(Date())) -> TrainingSummary {
+        if let cachedSummary, cachedSummary.day == day { return cachedSummary.value }
+        let profiles = Dictionary(library.map { ($0.id, $0.profile) }, uniquingKeysWith: { first, _ in first })
+        let value = TrainingSummary(records, today: day, lookup: { profiles[$0] ?? nil })
+        cachedSummary = (day, value)
+        return value
+    }
+
+    func involvement(_ plans: [RoutineVersion]) -> MuscleInvolvement {
+        MuscleInvolvement(plans.flatMap(\.exercises).compactMap { $0.variant.exercise.profile ?? profile($0.variant.exercise.id) })
+    }
+
+    func saveGoal(_ goal: TrainingGoal) -> Bool { updateUserData { try $0.saveGoal(goal) } }
+    func removeGoal(_ id: UUID) -> Bool { updateUserData { try $0.removeGoal(id) } }
+
     var catalog: [Exercise] { catalogEntries.map(\.exercise) }
     var library: [Exercise] { catalog + records.exercises }
-
-    func sampleInvolvement(_ routine: Routine) -> MuscleInvolvement {
-        let sampleIDs = Set(routine.exercises.map(\.id))
-        return MuscleInvolvement(catalogEntries.filter { entry in
-            entry.sampleID.map(sampleIDs.contains) ?? false
-        }.compactMap { $0.exercise.profile })
-    }
 
     func saveExercise(_ exercise: Exercise, editing: Bool) -> Bool {
         updateUserData { repository in
@@ -145,32 +86,11 @@ final class TrainingModel {
         updateUserData { try $0.setExercisePreference(preference, for: id) }
     }
 
-    func bodyweight(on day: String, sampleMode: Bool) -> Double? {
-        if sampleMode { return preview.bodyweightByDay[day] }
-        return WorkoutDate(day).flatMap { records.bodyweight(on: $0)?.mass.kilograms }
-    }
+    func bodyweight(on day: WorkoutDate) -> Double? { records.bodyweight(on: day)?.mass.kilograms }
 
-    func recordBodyweight(_ kilograms: Double, on day: String, sampleMode: Bool) -> Bool {
-        guard let date = WorkoutDate(day), let mass = Mass(kilograms), kilograms > 0 else { return false }
-        if sampleMode {
-            var next = preview
-            next.bodyweightByDay[day] = kilograms
-            return savePreview(next)
-        }
-        return updateUserData { try $0.saveBodyweight(mass, on: date) }
-    }
-
-    func startPreview(_ routine: Routine) -> Bool {
-        if activeRoutine != nil { return true }
-        var next = preview
-        next.activeRoutineID = routine.id
-        return savePreview(next)
-    }
-
-    func endPreview() -> Bool {
-        var next = preview
-        next.activeRoutineID = nil
-        return savePreview(next)
+    func recordBodyweight(_ kilograms: Double, on day: WorkoutDate) -> Bool {
+        guard let mass = Mass(kilograms), kilograms > 0 else { return false }
+        return updateUserData { try $0.saveBodyweight(mass, on: day) }
     }
 
     func startSession(versionID: UUID, scheduleID: UUID?) -> Bool {
@@ -279,19 +199,5 @@ final class TrainingModel {
         return reopened
     }
 
-    private func savePreview(_ next: SamplePreviewState) -> Bool {
-        guard let files, sampleLoadError == nil else {
-            storageError = sampleLoadError
-            return false
-        }
-        do {
-            try files.saveSamplePreview(next)
-            preview = next
-            storageError = nil
-            return true
-        } catch {
-            storageError = "Setline couldn’t save the sample preview. Try again."
-            return false
-        }
-    }
+
 }
