@@ -49,7 +49,6 @@ struct SetlineRoot: View {
         .font(.body)
         .tint(Palette.accent)
         .preferredColorScheme(appearance.colorScheme)
-        .onAppear { if showsSample { setSample(true) } }
         .onOpenURL { url in if let route = WorkoutEntryRoute(url) { open(route) } }
         .onReceive(appDelegate.$openedRoute) { route in
             guard let route else { return }
@@ -91,10 +90,15 @@ struct SetlineRoot: View {
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(Palette.text)
         .sheet(item: $router.sheet) { sheet($0).environment(router).font(.body).preferredColorScheme(appearance.colorScheme) }
-        .fullScreenCover(isPresented: $router.workoutOpen) {
+        // Waits for the sample lifter: opened early, the workout would find no session and close itself.
+        .fullScreenCover(isPresented: Binding(get: { router.workoutOpen && !(showsSample && sampleModel == nil) }, set: { router.workoutOpen = $0 })) {
             WorkoutScreen(model: model, unit: unit).environment(router).font(.body).preferredColorScheme(appearance.colorScheme)
         }
-        .onAppear { if model.records.activeSession == nil { router.workoutOpen = false } }
+        .onAppear {
+            // Load the sample lifter before checking for a workout, so an open sample workout comes back too.
+            if showsSample, sampleModel == nil { setSample(true) }
+            else if model.records.activeSession == nil { router.workoutOpen = false }
+        }
         .alert("Local storage", isPresented: Binding(
             get: { model.storageError != nil && router.sheet == nil && !router.workoutOpen },
             set: { if !$0 { model.storageError = nil } }
@@ -132,15 +136,14 @@ struct SetlineRoot: View {
     }
 
     private func setSample(_ on: Bool) {
-        if on {
-            sampleModel = TrainingModel.sample(unit: unit)
-            guard sampleModel != nil else { showsSample = false; return }
-        }
-        showsSample = on
+        let sample = on ? TrainingModel.sample(unit: unit) : nil
+        if on { sampleModel = sample }
+        showsSample = sample != nil
         router.scheduleDay = nil
         router.historyDay = nil
         router.historyLift = nil
-        if model.records.activeSession == nil { router.workoutOpen = false }
+        // Read the new model directly: state set above may not be readable until the next update.
+        if (sample ?? personal).records.activeSession == nil { router.workoutOpen = false }
     }
 
     private func open(_ route: WorkoutEntryRoute) {

@@ -114,6 +114,13 @@
 		100000000000000000002075 /* RoutineCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002074 /* RoutineCards.swift */; };
 		100000000000000000002077 /* RoutineControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002076 /* RoutineControls.swift */; };
 		100000000000000000002079 /* ScheduleOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002078 /* ScheduleOverview.swift */; };
+		100000000000000000002081 /* FinishParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002080 /* FinishParts.swift */; };
+		100000000000000000002083 /* LoggerDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002082 /* LoggerDock.swift */; };
+		100000000000000000002085 /* LoggerFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002084 /* LoggerFocus.swift */; };
+		100000000000000000002087 /* LoggerSetCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002086 /* LoggerSetCard.swift */; };
+		100000000000000000002089 /* LoggerSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002088 /* LoggerSheets.swift */; };
+		100000000000000000002091 /* LoggerSuggestionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002090 /* LoggerSuggestionCard.swift */; };
+		100000000000000000002093 /* LoggerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002092 /* LoggerText.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -217,6 +224,13 @@
 		100000000000000000002074 /* RoutineCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutineCards.swift"; sourceTree = "<group>"; };
 		100000000000000000002076 /* RoutineControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutineControls.swift"; sourceTree = "<group>"; };
 		100000000000000000002078 /* ScheduleOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScheduleOverview.swift"; sourceTree = "<group>"; };
+		100000000000000000002080 /* FinishParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FinishParts.swift"; sourceTree = "<group>"; };
+		100000000000000000002082 /* LoggerDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerDock.swift"; sourceTree = "<group>"; };
+		100000000000000000002084 /* LoggerFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/LoggerFocus.swift"; sourceTree = "<group>"; };
+		100000000000000000002086 /* LoggerSetCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerSetCard.swift"; sourceTree = "<group>"; };
+		100000000000000000002088 /* LoggerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerSheets.swift"; sourceTree = "<group>"; };
+		100000000000000000002090 /* LoggerSuggestionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerSuggestionCard.swift"; sourceTree = "<group>"; };
+		100000000000000000002092 /* LoggerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerText.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -239,6 +253,13 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002092 /* LoggerText.swift */,
+				100000000000000000002090 /* LoggerSuggestionCard.swift */,
+				100000000000000000002088 /* LoggerSheets.swift */,
+				100000000000000000002086 /* LoggerSetCard.swift */,
+				100000000000000000002084 /* LoggerFocus.swift */,
+				100000000000000000002082 /* LoggerDock.swift */,
+				100000000000000000002080 /* FinishParts.swift */,
 				100000000000000000002078 /* ScheduleOverview.swift */,
 				100000000000000000002076 /* RoutineControls.swift */,
 				100000000000000000002074 /* RoutineCards.swift */,
@@ -408,6 +429,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002093 /* LoggerText.swift in Sources */,
+				100000000000000000002091 /* LoggerSuggestionCard.swift in Sources */,
+				100000000000000000002089 /* LoggerSheets.swift in Sources */,
+				100000000000000000002087 /* LoggerSetCard.swift in Sources */,
+				100000000000000000002085 /* LoggerFocus.swift in Sources */,
+				100000000000000000002083 /* LoggerDock.swift in Sources */,
+				100000000000000000002081 /* FinishParts.swift in Sources */,
 				100000000000000000002079 /* ScheduleOverview.swift in Sources */,
 				100000000000000000002077 /* RoutineControls.swift in Sources */,
 				100000000000000000002075 /* RoutineCards.swift in Sources */,
