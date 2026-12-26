@@ -1,657 +1,500 @@
 import SwiftUI
-import UIKit
 
+/// The live workout: one exercise and one set at a time.
 struct WorkoutLogger: View {
     let model: TrainingModel
     let unit: WeightUnit
-    let finished: (UUID) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var adding = false
-    @State private var editing = false
-    @State private var confirmEarly = false
-    @State private var confirmRoutine = false
+    @Environment(AppRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var place = LoggerStore.load()
+    @State private var expanded: Set<String> = []
+    @State private var sheet: LoggerSheet?
+    @State private var confirm: LoggerConfirm?
     @State private var notice: String?
-    @State private var deletion: WorkoutLogChange?
-    @State private var gearEntry: PlannedExercise?
-    @State private var restEntry: PerformedSet?
+    @State private var logged = 0
+    @FocusState private var typing: Bool
 
     var body: some View {
         if let session = model.records.activeSession {
-            NavigationStack {
-                ScrollViewReader { scroll in
-                    List {
-                        if let log = session.workoutLog {
-                            logger(session, log: log)
-                            if let version = model.records.version(session.routineSnapshot.id), WorkoutAnalytics.context(session, records: model.records).kind != .deload {
-                                WorkoutRecommendations(model: model, version: version, unit: unit,
-                                    exerciseIDs: Set(session.plan.exercises.map(\.id)))
-                            }
-                        } else {
-                            Button("Prepare set rows") { model.prepareWorkoutLog(session.id) }
-                            if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-                        }
+            VStack(spacing: 0) {
+                if let log = session.workoutLog {
+                    let focus = LoggerFocus(log: log, plan: session.plan, place: place?.sessionID == session.id ? place : nil)
+                    header(session, log: log, focus: focus)
+                    ScrollViewReader { scroll in
+                        ScrollView { stage(session, log: log, focus: focus) }
+                            .scrollDismissesKeyboard(.interactively)
+                            .onChange(of: focus.exercise?.id) { scroll.scrollTo("top", anchor: .top) }
+                            .onChange(of: model.storageError) { if model.storageError != nil { scroll.scrollTo("top", anchor: .top) } }
                     }
-                    .scrollDismissesKeyboard(.interactively)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if let log = session.workoutLog {
-                            workoutDock(session, log: log) { id in scroll.scrollTo(id, anchor: .center) }
-                        }
-                    }
-                }
-                .navigationTitle(session.plan.name)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-                .sheet(isPresented: $adding) {
-                    LoggingExercisePicker(model: model) { exercise, measurement, equipment in
-                        model.logChange(session.id, .addExercise(exercise, measurement, equipment))
-                        return model.storageError == nil
-                    }
-                }
-                .sheet(isPresented: $editing) { RoutineEditor(model: model, unit: unit, original: session.plan, sessionID: session.id) }
-                .sheet(item: $gearEntry) { entry in
-                    WorkoutGearSheet(entry: entry, profile: session.workoutLog?.loadProfiles?[entry.variant.loggingEquipmentKey], unit: unit) { profile in
-                        change(session, .loadProfile(entry.variant.loggingEquipmentKey, profile))
-                    }
-                }
-                .sheet(item: $restEntry) { result in
-                    EditWorkoutRestSheet(result: result) { value in
-                        change(session, .editRest(result.id, value))
-                        return model.storageError == nil
-                    }
-                }
-                .confirmationDialog("End this workout early?", isPresented: $confirmEarly, titleVisibility: .visible) {
-                    Button("End early and save", role: .destructive) { finish(session.id, early: true) }
-                } message: { Text("Completed results are saved. Pending and skipped sets keep their own status.") }
-                .confirmationDialog("Update the linked routine?", isPresented: $confirmRoutine, titleVisibility: .visible) {
-                    Button("Save new routine version") {
-                        if model.updateRoutineFromWorkout(session.id) { notice = "Routine saved for future workouts." }
-                    }
-                } message: { Text("Use the current exercise order, set rows, and edited performance targets. Completed results and notes stay with this workout.") }
-                .confirmationDialog("Delete recorded work?", isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) { if let deletion { model.logChange(session.id, deletion) } }
-                } message: { Text("This removes the selected results from the active workout.") }
-                .task(id: session.id) { model.prepareWorkoutLog(session.id) }
-                .tint(Palette.purple)
-            }
-        }
-    }
-
-    @ViewBuilder private func logger(_ session: WorkoutSession, log: WorkoutLog) -> some View {
-        let pending = log.exercises.flatMap(\.rows).filter { $0.status == .pending }.count
-        let nextID = log.sequence(groups: session.plan.groups ?? []).first { $0.row.status == .pending }?.row.id
-        Section {
-            Text("\(session.performedSets.count) completed · \(pending) pending").font(.subheadline.weight(.semibold))
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(session.workoutTimeSummary(at: context.date)).font(.caption).monospacedDigit()
-            }
-            Toggle("Track actual rest", isOn: Binding(get: { log.trackRest == true }, set: { change(session, .trackRest($0)) }))
-            TextField("Workout notes", text: Binding(get: { log.notes }, set: { change(session, .sessionNotes($0)) }), axis: .vertical)
-            Button("Add exercise") { adding = true }
-            Menu("Today only or update routine") {
-                Button("Edit plan for today only") { editing = true }
-                if model.records.routines.contains(where: { $0.id == session.plan.routineID }) {
-                    Button("Update routine") { confirmRoutine = true }
-                }
-            }
-            if session.referenceSessionID != nil { Text("Previous results from the repeated workout appear alongside each set.").font(.caption) }
-            if let notice { Text(notice).font(.caption).foregroundStyle(Palette.muted) }
-            if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-        }
-        ForEach(log.exercises.filter { !$0.queued }) { exercise in
-            if let entry = session.plan.exercises.first(where: { $0.id == exercise.id }) {
-                Section(entry.variant.exercise.name) {
-                    if let forecast = session.performanceForecasts?.last(where: { $0.slotID == entry.id && $0.variant == entry.variant.key }) {
-                        ForecastDetails(forecast: forecast, unit: unit, label: "Performance forecast", saved: true)
-                    }
-                    exerciseActions(session, exercise: exercise)
-                    ForEach(exercise.rows) { row in
-                        setRow(row, exercise: exercise, entry: entry, session: session, isNext: row.id == nextID)
-                            .id(row.id)
-                    }
-                    Menu("Add set") {
-                        Button("Working set") { change(session, .addSet(exercise.id, .working)) }
-                        Button("Warm-up set") { change(session, .addSet(exercise.id, .warmUp)) }
-                    }
-                }
-            }
-        }
-        let queue = log.exercises.filter(\.queued).sorted { ($0.queuedAt ?? .distantPast) < ($1.queuedAt ?? .distantPast) }
-        if !queue.isEmpty {
-            Section("Busy equipment queue") {
-                ForEach(queue) { exercise in
-                    if let entry = session.plan.exercises.first(where: { $0.id == exercise.id }) {
-                        HStack {
-                            Text(entry.variant.exercise.name)
-                            Spacer()
-                            Button("Resume exercise") { change(session, .queue(exercise.id, false)) }.buttonStyle(.borderless)
-                        }
-                    }
-                }
-            }
-        }
-        Section {
-            Button("Finish workout") {
-                if pending > 0 { confirmEarly = true } else { finish(session.id, early: false) }
-            }
-            Button("End early", role: .destructive) { confirmEarly = true }
-        }
-    }
-
-    @ViewBuilder private func workoutDock(_ session: WorkoutSession, log: WorkoutLog, focus: @escaping (UUID) -> Void) -> some View {
-        let next = log.sequence(groups: session.plan.groups ?? []).first { $0.row.status == .pending }
-        let entry = session.plan.exercises.first { $0.id == next?.exerciseID }
-        let paused = log.clock?.pausedAt != nil
-        let pause = Button(paused ? "Resume workout" : "Pause workout") {
-            change(session, paused ? .resume : .pause)
-        }.frame(minHeight: 44)
-        let undo = log.undo.map { entry in
-            Button("Undo \(entry.label)") { change(session, .undoLast) }.frame(minHeight: 44)
-        }
-        Group {
-            VStack(alignment: .leading, spacing: 2) {
-                if let rest = log.rest {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let active = session.workoutTimes(at: context.date, clock: log.clock).active
-                        let remaining = rest.remaining(active: active)
-                        Text(rest.rule + " · " + (remaining == 0 ? "Ready" : workoutClockText(remaining)))
-                            .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    }
-                    ViewThatFits(in: .horizontal) {
-                        HStack { restActions(session, log: log) }
-                        VStack(alignment: .leading) { restActions(session, log: log) }
-                    }
-                }
-                if let next, let entry {
-                    Button { focus(next.row.id) } label: {
-                        Label("Next · \(entry.variant.exercise.name)", systemImage: "arrow.down.circle")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(minHeight: 44)
-                    .accessibilityHint("Scroll to the next set")
-                    if log.clock?.pausedAt == nil {
-                        Button {
-                            change(session, .complete(next.exerciseID, next.row.id, unit))
-                        } label: { Text("Complete next set").frame(maxWidth: .infinity, minHeight: 36) }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack { pause; if let undo { undo } }
-                    VStack(alignment: .leading) { pause; if let undo { undo } }
-                }
-            }
-            .padding(.horizontal, 18).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface)
-        }
-    }
-
-    @ViewBuilder private func restActions(_ session: WorkoutSession, log: WorkoutLog) -> some View {
-        if log.clock?.pausedAt == nil {
-            Button("Extend 15s") { change(session, .extendRest) }.frame(minHeight: 44)
-            Button("Restart rest") { change(session, .restartRest) }.frame(minHeight: 44)
-        }
-        Button("Skip rest") { change(session, .skipRest) }.frame(minHeight: 44)
-    }
-
-    private func exerciseActions(_ session: WorkoutSession, exercise: WorkoutExerciseLog) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let group = session.plan.groups?.first(where: { $0.exerciseIDs.first == exercise.id }) {
-                Text(group.summary).font(.caption).foregroundStyle(Palette.purple)
-            }
-            TextField("Exercise notes", text: Binding(get: { exercise.notes }, set: { change(session, .exerciseNotes(exercise.id, $0)) }), axis: .vertical)
-            Menu("Exercise options") {
-                Button("Equipment busy") { change(session, .queue(exercise.id, true)) }
-                Button("Move exercise up") { change(session, .moveExercise(exercise.id, -1)) }
-                Button("Move exercise down") { change(session, .moveExercise(exercise.id, 1)) }
-                Button("Skip remaining sets") { change(session, .skipExercise(exercise.id)) }
-                if exercise.rows.contains(where: { $0.status == .skipped }) {
-                    Button("Restore skipped sets") { change(session, .restoreExercise(exercise.id)) }
-                }
-                Button("Delete exercise", role: .destructive) {
-                    remove(.removeExercise(exercise.id), hasResults: exercise.rows.contains { $0.status == .completed }, in: session)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func setRow(_ row: WorkoutSetRow, exercise: WorkoutExerciseLog, entry: PlannedExercise, session: WorkoutSession,
-                                     isNext: Bool) -> some View {
-        let index = exercise.rows.firstIndex { $0.id == row.id } ?? 0
-        let measurement = entry.variant.measurement
-        let input = row.input ?? WorkoutSetInput(unit: unit, prescription: row.prescription)
-        let canToggleSides = measurement.repCounting == nil || measurement.repCounting == .perSide
-        let sided = measurement.repCounting == .separateSides || (canToggleSides && input.separateSides == true)
-        let previous = previousSet(for: entry, row: row, exercise: exercise, session: session)
-        let profile = session.workoutLog?.loadProfiles?[entry.variant.loggingEquipmentKey]
-        let status = row.status == .completed ? "Completed" : row.status == .skipped ? "Skipped" : row.input == nil ? "Planned" : "Edited"
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("\(row.purpose == .warmUp ? "Warm-up" : "Working") set \(index + 1)").font(.subheadline.weight(.bold))
-                if isNext { Text("Next").font(.caption.weight(.bold)).foregroundStyle(Palette.purple) }
-                Spacer()
-                Text(status).font(.caption.weight(.semibold))
-                    .foregroundStyle(row.status == .completed ? Color.green : row.status == .skipped ? Palette.muted : Palette.purple)
-            }
-            if let plan = row.prescription {
-                Text("Planned · \(entry.summary(plan, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
-            }
-            if let previous {
-                Text("Previous · \(previous.summary(unit: unit, measurement: measurement))")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                    .padding(5).background(Palette.soft, in: RoundedRectangle(cornerRadius: 5))
-            }
-            if row.status == .completed {
-                if let result = session.performedSets.first(where: { $0.id == row.id }) {
-                    Text("Result · \(result.summary(unit: unit, measurement: measurement))").font(.subheadline.weight(.semibold))
-                    Button(result.restSummary ?? "Edit actual rest") { restEntry = result }.buttonStyle(.borderless)
-                }
-                Button("Undo completion") { change(session, .undo(exercise.id, row.id)) }.buttonStyle(.borderless)
-            } else if row.status == .skipped {
-                Button("Restore set") { change(session, .setSkipped(exercise.id, row.id, false)) }.buttonStyle(.borderless)
-            } else {
-                if let label = measurement.loggingAmountLabel(input.unit) {
-                    setField(sided ? "Left · \(label)" : label, input: input, key: \.amount, keyboard: measurement.isMachineSetting ? .default : .decimalPad,
-                             session: session, exercise: exercise.id, row: row.id)
-                    if sided {
-                        LabeledContent("Right · \(label)" + (measurement.repCounting == nil ? "" : " (optional)")) {
-                            TextField("Right result", text: Binding(get: { input.rightAmount ?? "" }, set: { value in
-                                updateInput(input, session: session, exercise: exercise.id, row: row.id) { $0.rightAmount = value }
-                            })).keyboardType(measurement.isMachineSetting ? .default : .decimalPad).textFieldStyle(.roundedBorder)
-                        }
-                    }
-                }
-                if let counting = measurement.repCounting {
-                    setField(sided ? "Left reps" : counting == .perSide ? "Reps per side" : "Reps", input: input, key: \.reps,
-                             keyboard: .numberPad, session: session, exercise: exercise.id, row: row.id)
-                    if sided {
-                        setField("Right reps", input: input, key: \.rightReps, keyboard: .numberPad, session: session, exercise: exercise.id, row: row.id)
-                    }
-                }
-                if canToggleSides {
-                    Button(sided ? "Use a single result" : "Log left and right") {
-                        updateInput(input, session: session, exercise: exercise.id, row: row.id) {
-                            $0.separateSides = !sided
-                            if !sided { $0.rightReps = $0.reps }
-                        }
-                    }.buttonStyle(.borderless)
-                }
-                quickControls(input, entry: entry, session: session, row: row.id, sided: sided, profile: profile)
-                if measurement.isPhysicalLoad && exercise.rows.first(where: { $0.status == .pending })?.id == row.id {
-                    Button(entry.variant.usesPlateCalculator ? "Plate calculator" : "Equipment increment") { gearEntry = entry }
-                        .buttonStyle(.borderless)
-                }
-                if entry.variant.usesPlateCalculator, let profile, let target = loggingNumber(input.amount),
-                   let options = try? profile.options(for: target * input.unit.kilogramsPerUnit / profile.unit.kilogramsPerUnit) {
-                    Text(options.summary(unit: profile.unit)).font(.caption).foregroundStyle(Palette.muted)
-                }
-                if let warning = input.typoWarning(prescription: row.prescription, previous: previous, measurement: measurement, sided: sided) {
-                    Label(warning, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Palette.muted)
-                }
-                DisclosureGroup("Actual effort") {
-                    setField("Actual RIR", input: input, key: \.rir, keyboard: .numberPad, session: session, exercise: exercise.id, row: row.id)
-                    setField("Actual RPE", input: input, key: \.rpe, keyboard: .decimalPad, session: session, exercise: exercise.id, row: row.id)
-                    Toggle("Reached failure", isOn: Binding(get: { input.failure }, set: { value in
-                        var edited = input
-                        edited.failure = value
-                        change(session, .editSet(exercise.id, row.id, edited))
-                    }))
-                }
-                if session.workoutLog?.clock?.pausedAt == nil {
-                    Button("Complete set") { change(session, .complete(exercise.id, row.id, unit)) }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-            Menu("Set options") {
-                if row.status == .pending { Button("Skip set") { change(session, .setSkipped(exercise.id, row.id, true)) } }
-                Button("Move set up") { change(session, .moveSet(exercise.id, row.id, -1)) }
-                Button("Move set down") { change(session, .moveSet(exercise.id, row.id, 1)) }
-                Button("Delete set", role: .destructive) { remove(.removeSet(exercise.id, row.id), hasResults: row.status == .completed, in: session) }
-            }
-        }
-        .padding(.vertical, 5)
-        .listRowBackground(isNext ? Palette.soft : Palette.surface)
-    }
-
-    @ViewBuilder private func quickControls(_ input: WorkoutSetInput, entry: PlannedExercise, session: WorkoutSession, row: UUID,
-                                           sided: Bool, profile: WorkoutLoadProfile?) -> some View {
-        let measurement = entry.variant.measurement
-        let value = loggingNumber(input.amount) ?? 0
-        if measurement.isPhysicalLoad, let profile {
-            let ratio = input.unit.kilogramsPerUnit / profile.unit.kilogramsPerUnit
-            if entry.variant.usesPlateCalculator, let options = try? profile.options(for: value * ratio) {
-                quickPair("Load", low: options.lower.map { $0 / ratio }, high: options.upper.map { $0 / ratio }) { next in
-                    updateInput(input, session: session, exercise: entry.id, row: row) { $0.amount = loggingValue(next) }
-                }
-            } else if let increment = profile.increment {
-                quickPair(sided ? "Left load" : "Load", low: max(0, value - increment / ratio), high: value + increment / ratio) { next in
-                    updateInput(input, session: session, exercise: entry.id, row: row) { $0.amount = loggingValue(next) }
-                }
-                if sided {
-                    let right = input.rightAmount.flatMap(loggingNumber) ?? value
-                    quickPair("Right load", low: max(0, right - increment / ratio), high: right + increment / ratio) { next in
-                        updateInput(input, session: session, exercise: entry.id, row: row) { $0.rightAmount = loggingValue(next) }
-                    }
-                }
-            }
-        }
-        if measurement == .duration || measurement == .distance {
-            let quantity = measurement == .duration ? "time" : "distance"
-            quickPair(sided ? "Left " + quantity : quantity.capitalized, low: max(0, value - 5), high: value + 5) { next in
-                updateInput(input, session: session, exercise: entry.id, row: row) { $0.amount = loggingValue(next) }
-            }
-            if sided {
-                let right = input.rightAmount.flatMap(loggingNumber) ?? 0
-                quickPair("Right " + quantity, low: max(0, right - 5), high: right + 5) { next in
-                    updateInput(input, session: session, exercise: entry.id, row: row) { $0.rightAmount = loggingValue(next) }
-                }
-            }
-        }
-        if measurement.repCounting != nil {
-            let count = Double(Int(input.reps) ?? 0)
-            quickPair(sided ? "Left reps" : "Reps", low: max(0, count - 1), high: count + 1) { next in
-                updateInput(input, session: session, exercise: entry.id, row: row) { $0.reps = loggingValue(next) }
-            }
-        }
-        if sided && measurement.repCounting != nil {
-            let count = Double(Int(input.rightReps) ?? 0)
-            quickPair("Right reps", low: max(0, count - 1), high: count + 1) { next in
-                updateInput(input, session: session, exercise: entry.id, row: row) { $0.rightReps = loggingValue(next) }
-            }
-        }
-    }
-
-    private func quickPair(_ label: String, low: Double?, high: Double?, apply: @escaping (Double) -> Void) -> some View {
-        HStack {
-            Button("\(label) −") { if let low { apply(low) } }.disabled(low == nil).accessibilityLabel("Decrease \(label)")
-            Button("\(label) +") { if let high { apply(high) } }.disabled(high == nil).accessibilityLabel("Increase \(label)")
-        }
-        .buttonStyle(.borderless)
-        .frame(minHeight: 44)
-    }
-
-    private func updateInput(_ input: WorkoutSetInput, session: WorkoutSession, exercise: UUID, row: UUID,
-                             edit: (inout WorkoutSetInput) -> Void) {
-        let current = model.records.activeSession?.workoutLog?.exercises.first { $0.id == exercise }?.rows.first { $0.id == row }?.input
-        var edited = current ?? input
-        edit(&edited)
-        change(session, .editSet(exercise, row, edited))
-    }
-
-    private func setField(_ label: String, input: WorkoutSetInput, key: WritableKeyPath<WorkoutSetInput, String>, keyboard: UIKeyboardType,
-                          session: WorkoutSession, exercise: UUID, row: UUID) -> some View {
-        LabeledContent(label) {
-            TextField(label, text: Binding(get: { input[keyPath: key] }, set: { value in
-                updateInput(input, session: session, exercise: exercise, row: row) { $0[keyPath: key] = value }
-            }))
-            .keyboardType(keyboard)
-            .textFieldStyle(.roundedBorder)
-        }
-    }
-
-    private func previousSet(for entry: PlannedExercise, row: WorkoutSetRow, exercise: WorkoutExerciseLog, session: WorkoutSession) -> PerformedSet? {
-        let index = exercise.rows.filter { $0.purpose == row.purpose }.firstIndex { $0.id == row.id } ?? 0
-        let historical = model.records.sessions.filter { $0.completedAt != nil }.sorted { $0.startedAt > $1.startedAt }
-        let reference = historical.first { $0.id == session.referenceSessionID }
-        let older = historical.filter { $0.id != session.referenceSessionID && $0.startedAt <= session.startedAt }
-        for prior in (reference.map { [$0] } ?? []) + older {
-            let entries = prior.plan.exercises.filter { $0.variant.key == entry.variant.key }
-            let matching = entries.first { $0.id == entry.id } ?? entries.first
-            if let previousExercise = prior.workoutLog?.exercises.first(where: { $0.id == matching?.id }) {
-                let previousRows = previousExercise.rows.filter { $0.purpose == row.purpose }
-                if previousRows.indices.contains(index),
-                   let result = prior.performedSets.first(where: { $0.id == previousRows[index].id }) { return result }
-                if prior.id == session.referenceSessionID { return nil }
-                continue
-            }
-            let results = prior.performedSets.filter { $0.plannedExerciseID == matching?.id && ($0.purpose ?? .working) == row.purpose }
-                .sorted { $0.order < $1.order }
-            if results.indices.contains(index) { return results[index] }
-            if prior.id == session.referenceSessionID && matching != nil { return nil }
-        }
-        return nil
-    }
-
-    private func change(_ session: WorkoutSession, _ action: WorkoutLogChange) { model.logChange(session.id, action) }
-
-    private func remove(_ action: WorkoutLogChange, hasResults: Bool, in session: WorkoutSession) {
-        if hasResults { deletion = action } else { change(session, action) }
-    }
-
-    private func finish(_ id: UUID, early: Bool) { if model.finishSession(id, early: early) { finished(id) } }
-}
-
-extension Measurement {
-    var isMachineSetting: Bool { if case .machineSetting = self { true } else { false } }
-    var isPhysicalLoad: Bool {
-        switch self {
-        case .weightReps, .addedLoad, .assistance: true
-        default: false
-        }
-    }
-
-    func loggingAmountLabel(_ unit: WeightUnit) -> String? {
-        switch self {
-        case .weightReps(.perDumbbell, _): "\(unit.rawValue) per dumbbell"
-        case .weightReps: "Weight (\(unit.rawValue))"
-        case .addedLoad: "Added load (\(unit.rawValue))"
-        case .assistance: "Assistance (\(unit.rawValue))"
-        case .duration: "Duration (seconds)"
-        case .distance: "Distance (meters)"
-        case .machineSetting: "Machine setting"
-        case .bodyweight: nil
-        }
-    }
-}
-
-private func loggingNumber(_ value: String) -> Double? {
-    let normalized = value.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
-    guard let amount = Double(normalized), amount.isFinite else { return nil }
-    return amount
-}
-
-private func loggingValue(_ value: Double) -> String {
-    value.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never).precision(.fractionLength(0...5)))
-}
-
-private extension WorkoutLoadProfile.Options {
-    func summary(unit: WeightUnit) -> String {
-        if let plates {
-            if plates.isEmpty { return "Empty bar." }
-            return "Per side: " + plates.map(loggingValue).joined(separator: " + ") + " " + unit.rawValue
-        }
-        let totals = [lower, upper].compactMap { $0 }.map { "\(loggingValue($0)) \(unit.rawValue)" }
-        return totals.isEmpty ? "No reachable load." : "Closest available totals: " + totals.joined(separator: " or ") + "."
-    }
-}
-
-private extension WorkoutSetInput {
-    func typoWarning(prescription: SetPrescription?, previous: PerformedSet?, measurement: Measurement, sided: Bool) -> String? {
-        let expected = WorkoutSetInput(unit: unit, prescription: prescription)
-        var reference = previous.map(WorkoutSetInput.init(result:)) ?? WorkoutSetInput(unit: unit)
-        if measurement.isPhysicalLoad && reference.unit != unit {
-            if let value = loggingNumber(reference.amount) { reference.amount = loggingValue(value * reference.unit.kilogramsPerUnit / unit.kilogramsPerUnit) }
-            if let value = reference.rightAmount.flatMap(loggingNumber) { reference.rightAmount = loggingValue(value * reference.unit.kilogramsPerUnit / unit.kilogramsPerUnit) }
-        }
-        func unusual(_ text: String?, _ baseline: String?, gap: Double) -> Bool {
-            guard let value = text.flatMap(loggingNumber), let typical = baseline.flatMap(loggingNumber), value > 0, typical > 0 else { return false }
-            return (value >= typical * 2 && value - typical >= gap) || (value <= typical / 2 && typical - value >= gap)
-        }
-        let typicalAmount = expected.amount.isEmpty ? reference.amount : expected.amount
-        let typicalReps = expected.reps.isEmpty ? reference.reps : expected.reps
-        func unusualReps(_ text: String, typical: String) -> Bool {
-            if let count = Int(text), let range = prescription?.reps, (range.minimum...range.maximum).contains(count) { return false }
-            return unusual(text, typical, gap: 4)
-        }
-        var fields: [String] = []
-        if measurement.isPhysicalLoad || measurement == .duration {
-            let gap: Double = measurement == .duration ? 15 : 2
-            if unusual(amount, typicalAmount, gap: gap) || (sided && unusual(rightAmount, reference.rightAmount ?? typicalAmount, gap: gap)) {
-                fields.append(measurement == .duration ? "duration" : "load")
-            }
-        }
-        if measurement.repCounting != nil, unusualReps(reps, typical: typicalReps) || (sided && unusualReps(rightReps, typical: reference.rightReps.isEmpty ? typicalReps : reference.rightReps)) {
-            fields.append("reps")
-        }
-        return fields.isEmpty ? nil : "Double-check " + fields.joined(separator: " and ") + ". You can still log this set."
-    }
-}
-
-private struct WorkoutGearSheet: View {
-    let entry: PlannedExercise
-    let unit: WeightUnit
-    let save: (WorkoutLoadProfile) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var bar: String
-    @State private var plates: String
-    @State private var increment: String
-    @State private var error: String?
-
-    init(entry: PlannedExercise, profile: WorkoutLoadProfile?, unit: WeightUnit, save: @escaping (WorkoutLoadProfile) -> Void) {
-        self.entry = entry
-        self.unit = profile?.unit ?? unit
-        self.save = save
-        _bar = State(initialValue: profile?.bar.map(loggingValue) ?? "")
-        _plates = State(initialValue: profile?.plates.map { "\(loggingValue($0.weight))x\($0.count)" }.joined(separator: ", ") ?? "")
-        _increment = State(initialValue: profile?.increment.map(loggingValue) ?? "")
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if entry.variant.usesPlateCalculator {
-                    TextField("Bar weight (\(unit.rawValue))", text: $bar).keyboardType(.decimalPad)
-                    TextField("Available plates", text: $plates, prompt: Text("20x2, 5x1"))
-                    Text("Enter each plate weight and the number of matching pairs available.").font(.caption)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { dock(session, log: log, focus: focus) }
                 } else {
-                    TextField("Load step (\(unit.rawValue))", text: $increment).keyboardType(.decimalPad)
-                    Text("Use the change in the recorded load. For paired dumbbells this follows the set’s load convention.").font(.caption)
+                    unprepared(session)
                 }
-                if let error { Text(error).foregroundStyle(Palette.red) }
             }
-            .navigationTitle(entry.variant.usesPlateCalculator ? "Plate calculator" : "Equipment increment")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { saveGear() } }
+            .background(Palette.background.ignoresSafeArea())
+            .foregroundStyle(Palette.text).tint(Palette.accent)
+            .sensoryFeedback(.success, trigger: logged)
+            .sheet(item: $sheet) { present($0, session: session) }
+            .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+                titleVisibility: .visible, presenting: confirm) { item in
+                Button(item.button, role: item.destructive ? .destructive : nil) { perform(item, session: session) }
             }
+            .task(id: session.id) { model.prepareWorkoutLog(session.id) }
+            #if DEBUG
+            .task { LoggerScript.run(model: model, unit: unit, router: router, show: { show($0, set: $1) }) { if let item = LoggerSheet(debug: $0, session: model.records.activeSession) { sheet = item } else { expanded.insert($0) } } }
+            #endif
         }
     }
 
-    private func saveGear() {
-        do {
-            var profile = WorkoutLoadProfile(unit: unit)
-            if entry.variant.usesPlateCalculator {
-                guard let weight = loggingNumber(bar), (0...1_000_000).contains(weight) else {
-                    throw TrainingDataError.invalidRecord("Enter a valid bar weight.")
+    // MARK: Top
+
+    private func header(_ session: WorkoutSession, log: WorkoutLog, focus: LoggerFocus) -> some View {
+        let sets = log.exercises.flatMap(\.rows).count
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(session.plan.name).font(.title2.weight(.bold)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                Button("Finish") { finish(session, log: log) }.buttonStyle(SecondaryButton())
+                Button { typing = false; router.workoutOpen = false } label: {
+                    Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                profile.bar = weight
-                profile.plates = try WorkoutLoadProfile.parsePlates(plates)
-                _ = try profile.options(for: weight)
-            } else if !increment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                guard let value = loggingNumber(increment), (0.001...1_000_000).contains(value) else {
-                    throw TrainingDataError.invalidRecord("Enter a valid equipment increment.")
-                }
-                profile.increment = value
+                .buttonStyle(.plain).accessibilityLabel("Minimize workout").padding(.trailing, -10)
             }
-            save(profile)
-            dismiss()
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-}
-
-private struct EditWorkoutRestSheet: View {
-    let result: PerformedSet
-    let save: (String) -> Bool
-    @Environment(\.dismiss) private var dismiss
-    @State private var edited: String
-    @State private var invalid = false
-
-    init(result: PerformedSet, save: @escaping (String) -> Bool) {
-        self.result = result
-        self.save = save
-        _edited = State(initialValue: result.actualRest?.editedSeconds.map { String($0) } ?? "")
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if let measured = result.actualRest?.measuredSeconds { LabeledContent("Measured rest", value: "\(measured) s") }
-                TextField("Edited rest (seconds)", text: $edited).keyboardType(.numberPad)
-                if invalid { Text("Check the seconds and try saving again.").foregroundStyle(Palette.red) }
-            }
-            .navigationTitle("Actual rest")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { if save(edited) { dismiss() } else { invalid = true } }
+            HStack(alignment: .firstTextBaseline) {
+                (Text("\(session.performedSets.count)").font(.headline).foregroundStyle(Palette.ink) + Text(" of \(sets) sets"))
+                Spacer(minLength: 8)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let active = workoutClockText(Int(session.workoutTimes(at: context.date, clock: log.clock).active))
+                    Text(active).font(.headline).foregroundStyle(Palette.ink) + Text(log.clock?.pausedAt == nil ? "" : " paused")
                 }
+            }
+            .font(.footnote).foregroundStyle(Palette.muted).monospacedDigit()
+            if !focus.open.isEmpty {
+                LoggerTrack(exercises: focus.open, current: focus.exercise?.id, row: focus.row?.id, name: { name($0, in: session) }) { show($0) }
             }
         }
+        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8)
+        .frame(maxWidth: 590).frame(maxWidth: .infinity)
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.border).frame(height: 1) }
     }
-}
 
-struct LoggingExercisePicker: View {
-    let model: TrainingModel
-    let add: (Exercise, Measurement, Equipment?) -> Bool
-    @Environment(\.dismiss) private var dismiss
-    @State private var search = ""
+    private func unprepared(_ session: WorkoutSession) -> some View {
+        VStack(spacing: 12) {
+            Spacer()
+            if let error = model.storageError { Text(error).foregroundStyle(Palette.red).multilineTextAlignment(.center) }
+            Button("Prepare set rows") { model.prepareWorkoutLog(session.id) }.buttonStyle(PrimaryButton())
+            Button("Minimize workout") { router.workoutOpen = false }.buttonStyle(SecondaryButton())
+            Spacer()
+        }
+        .padding(16).frame(maxWidth: .infinity)
+    }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(ExerciseLibraryQuery(name: search).results(catalog: model.catalog, custom: model.records.exercises,
-                    preferences: model.records.exercisePreferences ?? [:])) { exercise in
-                    NavigationLink(exercise.name) {
-                        LoggingExerciseSetup(model: model, exercise: exercise, add: add, close: { dismiss() })
+    // MARK: Exercise
+
+    private func stage(_ session: WorkoutSession, log: WorkoutLog, focus: LoggerFocus) -> some View {
+        VStack(spacing: 12) {
+            if let error = model.storageError { Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Palette.red).panel() }
+            if let notice { Label(notice, systemImage: "checkmark").font(.subheadline).foregroundStyle(Palette.good).panel() }
+            if let exercise = focus.exercise, let entry = session.plan.exercises.first(where: { $0.id == exercise.id }) {
+                exerciseCard(session, log: log, focus: focus, exercise: exercise, entry: entry)
+                    .id(exercise.id)
+                    .transition(calm ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    CardHeading(title: "No exercises yet")
+                    Button("Add exercise") { sheet = .add }.buttonStyle(PrimaryButton(fullWidth: true))
+                }.panel()
+            }
+            if !focus.queued.isEmpty { queue(focus.queued, session: session) }
+            workoutOptions(session, log: log)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: 590).frame(maxWidth: .infinity)
+        .id("top")
+    }
+
+    private func exerciseCard(_ session: WorkoutSession, log: WorkoutLog, focus: LoggerFocus, exercise: WorkoutExerciseLog, entry: PlannedExercise) -> some View {
+        let position = focus.open.firstIndex { $0.id == exercise.id } ?? 0
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
+                move("chevron.left", "Previous exercise", to: position > 0 ? focus.open[position - 1].id : nil)
+                VStack(spacing: 0) {
+                    Text("Exercise \(position + 1) of \(focus.open.count)").font(.caption).foregroundStyle(Palette.muted)
+                    Text(entry.variant.exercise.name).font(.title3.weight(.bold)).foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                }
+                .frame(maxWidth: .infinity)
+                move("chevron.right", "Next exercise", to: position + 1 < focus.open.count ? focus.open[position + 1].id : nil)
+            }
+            if let version = model.records.version(session.routineSnapshot.id), version.revision > 0,
+               WorkoutAnalytics.context(session, records: model.records).kind != .deload {
+                LoggerSuggestionCard(model: model, session: session, version: version, entry: entry, exercise: exercise, unit: unit, why: disclosure("why"))
+            }
+            if let group = session.plan.groups?.first(where: { $0.exerciseIDs.contains(exercise.id) }) {
+                Label(groupText(group, except: exercise.id, in: session), systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Palette.purple)
+            }
+            if !exercise.notes.isEmpty { Text(exercise.notes).font(.footnote).foregroundStyle(Palette.text) }
+            tabs(session, exercise: exercise, current: focus.row?.id)
+            if let row = focus.row {
+                LoggerSetCard(session: session, history: model.records.sessions, exercise: exercise, entry: entry, row: row, unit: unit,
+                    expanded: $expanded, typing: $typing, change: { change(session, $0) }, editGear: { sheet = .gear(entry) },
+                    delete: { remove(.removeSet(exercise.id, row.id), set: true, hasResults: row.status == .completed, in: session) })
+                    .id(row.id).transition(.opacity)
+            } else { Hint("Add a set to start logging.") }
+            exerciseOptions(session, exercise: exercise, entry: entry, position: position, count: focus.open.count)
+        }
+        .panel(12)
+    }
+
+    private func move(_ symbol: String, _ label: String, to id: UUID?) -> some View {
+        Button { if let id { show(id) } } label: {
+            Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(Palette.purple).disabled(id == nil).opacity(id == nil ? 0.3 : 1).accessibilityLabel(label)
+    }
+
+    private func groupText(_ group: RoutineGroup, except id: UUID, in session: WorkoutSession) -> String {
+        "\(group.kind.rawValue), \(group.rounds) rounds, with \(group.exerciseIDs.filter { $0 != id }.map { name($0, in: session) }.joined(separator: ", "))"
+    }
+
+    private func tabs(_ session: WorkoutSession, exercise: WorkoutExerciseLog, current: UUID?) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 110 : 58), spacing: 6)], spacing: 6) {
+            ForEach(exercise.rows) { row in
+                let result = session.performedSets.first { $0.id == row.id }
+                let detail = row.status == .skipped ? "Skipped" : result.map { LoggerText.result($0, unit: unit, effort: false).replacingOccurrences(of: " \(unit.rawValue)", with: "") } ?? ""
+                Button { show(exercise.id, set: row.id) } label: {
+                    tab((row.purpose == .warmUp ? "W" : "") + String(exercise.number(of: row)), detail: detail, status: row.status, selected: row.id == current)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(exercise.name(of: row)), \(row.status == .pending ? "to do" : row.status.rawValue) \(row.status == .completed ? detail : "")")
+                .accessibilityAddTraits(row.id == current ? .isSelected : [])
+            }
+            Button { change(session, .addSet(exercise.id, .working)) } label: { tab("+", detail: "Set", status: .pending, selected: false) }
+                .buttonStyle(.plain).accessibilityLabel("Add working set")
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel("Sets")
+    }
+
+    private func tab(_ title: String, detail: String, status: WorkoutSetStatus, selected: Bool) -> some View {
+        VStack(spacing: 0) {
+            Text(title).font(.headline)
+            if !detail.isEmpty { Text(detail).font(.caption2).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit() }
+        }
+        .foregroundStyle(status == .completed ? Palette.ink : status == .skipped ? Palette.muted : Palette.text)
+        .padding(.horizontal, 3).frame(maxWidth: .infinity, minHeight: 50)
+        .background(status == .completed ? Palette.lavender : Palette.soft, in: RoundedRectangle(cornerRadius: panelRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: panelRadius)
+                .strokeBorder(selected ? Palette.accent : Palette.border, style: StrokeStyle(lineWidth: selected ? 2 : 1, dash: status == .skipped && !selected ? [4, 3] : []))
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func exerciseOptions(_ session: WorkoutSession, exercise: WorkoutExerciseLog, entry: PlannedExercise, position: Int, count: Int) -> some View {
+        LoggerDisclosure(title: "Exercise notes and options", open: disclosure("exercise")) {
+            VStack(alignment: .leading, spacing: 10) {
+                LoggerInput(label: "Exercise notes", value: exercise.notes, keyboard: .default, multiline: true, typing: $typing) {
+                    change(session, .exerciseNotes(exercise.id, $0))
+                }
+                FlowLayout(spacing: 8) {
+                    Button("Swap exercise") { sheet = .swap(exercise.id) }
+                    Button("Add warm-up set") { change(session, .addSet(exercise.id, .warmUp)) }
+                    Button("Equipment busy") { change(session, .queue(exercise.id, true)); show(nil) }
+                    Button("Skip remaining sets") { change(session, .skipExercise(exercise.id)) }
+                    if exercise.rows.contains(where: { $0.status == .skipped }) { Button("Restore skipped sets") { change(session, .restoreExercise(exercise.id)) } }
+                    if position > 0 { Button("Move exercise earlier") { change(session, .moveExercise(exercise.id, -1)) } }
+                    if position + 1 < count { Button("Move exercise later") { change(session, .moveExercise(exercise.id, 1)) } }
+                    Button("Delete exercise", role: .destructive) {
+                        remove(.removeExercise(exercise.id), set: false, hasResults: exercise.completed > 0, in: session)
                     }
                 }
+                .buttonStyle(SecondaryButton())
+                if let forecast = session.performanceForecasts?.last(where: { $0.slotID == entry.id && $0.variant == entry.variant.key }) {
+                    ForecastDetails(forecast: forecast, unit: unit, label: "Performance forecast", saved: true)
+                }
             }
-            .searchable(text: $search, prompt: "Search exercises")
-            .navigationTitle("Add exercise")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+
+    // MARK: Workout
+
+    private func queue(_ exercises: [WorkoutExerciseLog], session: WorkoutSession) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CardHeading(title: "Busy equipment")
+            ForEach(exercises) { exercise in
+                HStack {
+                    Text(name(exercise.id, in: session)).font(.subheadline)
+                    Spacer(minLength: 8)
+                    Button("Resume exercise") { change(session, .queue(exercise.id, false)); show(exercise.id) }.buttonStyle(SecondaryButton())
+                }
+            }
+        }.panel()
+    }
+
+    private func workoutOptions(_ session: WorkoutSession, log: WorkoutLog) -> some View {
+        LoggerDisclosure(title: "Workout options", open: disclosure("workout")) {
+            VStack(alignment: .leading, spacing: 10) {
+                LoggerInput(label: "Workout notes", value: log.notes, keyboard: .default, multiline: true, typing: $typing) { change(session, .sessionNotes($0)) }
+                Toggle("Track actual rest", isOn: Binding(get: { log.trackRest == true }, set: { change(session, .trackRest($0)) })).font(.subheadline).frame(minHeight: 44)
+                FlowLayout(spacing: 8) {
+                    Button("Add exercise") { sheet = .add }
+                    Button("Edit this workout") { sheet = .plan }
+                    if model.records.routines.contains(where: { $0.id == session.plan.routineID }) { Button("Update routine") { confirm = .routine } }
+                    Button("End early") { confirm = .early }
+                }
+                .buttonStyle(SecondaryButton())
+            }
+        }
+        .padding(.horizontal, 12).surface()
+    }
+
+    // MARK: Dock
+
+    private func dock(_ session: WorkoutSession, log: WorkoutLog, focus: LoggerFocus) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(spacing: 8) {
+            if let rest = log.rest, !typing { LoggerRest(session: session, log: log, rest: rest) { change(session, $0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            layout {
+                HStack(spacing: 8) {
+                    if typing { Button("Done") { typing = false } }
+                    else {
+                        let paused = log.clock?.pausedAt != nil
+                        Button(paused ? "Resume" : "Pause") { change(session, paused ? .resume : .pause) }
+                            .accessibilityLabel(paused ? "Resume workout" : "Pause workout")
+                        if let undo = log.undo { Button("Undo") { undoLast(session) }.accessibilityLabel("Undo \(undo.label)") }
+                    }
+                }
+                .buttonStyle(SecondaryButton(fullWidth: typeSize.isAccessibilitySize))
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                primary(session, log: log, focus: focus)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .frame(maxWidth: 590).frame(maxWidth: .infinity)
+        .background { Palette.background.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .animation(calm ? nil : .easeOut(duration: 0.2), value: log.rest == nil)
+    }
+
+    @ViewBuilder private func primary(_ session: WorkoutSession, log: WorkoutLog, focus: LoggerFocus) -> some View {
+        Group {
+            if let exercise = focus.exercise, let row = focus.row, row.status == .pending {
+                if log.clock?.pausedAt != nil { Button("Resume to log sets") { change(session, .resume) } }
+                else { Button("Complete \(exercise.name(of: row).lowercased())") { complete(session, exercise: exercise, row: row) } }
+            } else if let next = focus.next {
+                let same = next.exerciseID == focus.exercise?.id
+                Button("Next: \(same ? focus.exercise?.name(of: next.row) ?? "" : name(next.exerciseID, in: session))") { show(nil) }
+            } else if focus.queued.isEmpty, !log.exercises.flatMap(\.rows).isEmpty {
+                Button("Finish workout") { finish(session, log: log) }
+            } else { Spacer(minLength: 0) }
+        }
+        .buttonStyle(PrimaryButton(fullWidth: true)).lineLimit(2).minimumScaleFactor(0.8)
+    }
+
+    // MARK: Actions
+
+    private func name(_ id: UUID, in session: WorkoutSession) -> String { session.plan.exercises.first { $0.id == id }?.variant.exercise.name ?? "" }
+
+    private func disclosure(_ key: String) -> Binding<Bool> {
+        Binding(get: { expanded.contains(key) }, set: { if $0 { expanded.insert(key) } else { expanded.remove(key) } })
+    }
+
+    private func change(_ session: WorkoutSession, _ action: WorkoutLogChange) {
+        notice = nil
+        withAnimation(calm ? nil : .easeOut(duration: 0.2)) { model.logChange(session.id, action) }
+    }
+
+    /// Shows an exercise, or whatever the plan has next. The choice is saved at once.
+    private func show(_ exercise: UUID?, set: UUID? = nil) {
+        guard let session = model.records.activeSession else { return }
+        typing = false
+        notice = nil
+        if model.storageError != nil { model.storageError = nil }
+        withAnimation(calm ? nil : .easeOut(duration: 0.25)) { place = LoggerPlace(sessionID: session.id, exerciseID: exercise, setID: set) }
+        LoggerStore.save(place)
+    }
+
+    private func complete(_ session: WorkoutSession, exercise: WorkoutExerciseLog, row: WorkoutSetRow) {
+        change(session, .complete(exercise.id, row.id, unit))
+        guard model.storageError == nil else { return }
+        logged += 1
+        // Stay on this exercise while it has sets left. Supersets and finished exercises follow the plan.
+        let left = model.records.activeSession?.workoutLog?.exercises.first { $0.id == exercise.id }?.rows.contains { $0.status == .pending } == true
+        let grouped = session.plan.groups?.contains { $0.exerciseIDs.contains(exercise.id) } == true
+        show(left && !grouped ? exercise.id : nil)
+    }
+
+    private func undoLast(_ session: WorkoutSession) {
+        let before = Set(session.performedSets.map(\.id))
+        change(session, .undoLast)
+        guard let now = model.records.activeSession, let log = now.workoutLog else { return }
+        let after = Set(now.performedSets.map(\.id))
+        let reopened = log.exercises.first { $0.rows.contains { before.contains($0.id) && !after.contains($0.id) } }
+        show(reopened?.id ?? place?.exerciseID)
+    }
+
+    private func remove(_ action: WorkoutLogChange, set: Bool, hasResults: Bool, in session: WorkoutSession) {
+        if hasResults { confirm = .delete(action, set: set) } else { change(session, action) }
+    }
+
+    private func finish(_ session: WorkoutSession, log: WorkoutLog) {
+        typing = false
+        if log.exercises.contains(where: { $0.rows.contains { $0.status == .pending } }) { confirm = .early }
+        else { end(session.id, early: false) }
+    }
+
+    private func end(_ id: UUID, early: Bool) {
+        if model.finishSession(id, early: early) { LoggerStore.save(nil) }
+    }
+
+    private func perform(_ item: LoggerConfirm, session: WorkoutSession) {
+        switch item {
+        case .early: end(session.id, early: true)
+        case .routine: if model.updateRoutineFromWorkout(session.id) { notice = "Routine saved for future workouts." }
+        case .delete(let action, _): change(session, action)
+        }
+    }
+
+    private func swap(_ id: UUID, for variant: ExerciseVariant, in session: WorkoutSession) -> Bool {
+        guard let plan = session.swapping(id, for: variant),
+              model.editSessionPlan(session.id, name: session.plan.name, exercises: plan.exercises, groups: session.plan.groups ?? []) else { return false }
+        if plan.skipsOld { model.logChange(session.id, .skipExercise(id)) }
+        show(plan.added)
+        return true
+    }
+
+    @ViewBuilder private func present(_ sheet: LoggerSheet, session: WorkoutSession) -> some View {
+        Group {
+            switch sheet {
+            case .add:
+                LoggingExercisePicker(model: model) { exercise, measurement, equipment in
+                    model.logChange(session.id, .addExercise(exercise, measurement, equipment))
+                    guard model.storageError == nil else { return false }
+                    show(model.records.activeSession?.workoutLog?.exercises.last?.id)
+                    return true
+                }
+            case .swap(let id):
+                LoggingExercisePicker(model: model, title: "Swap \(name(id, in: session))", button: "Swap exercise") { exercise, measurement, equipment in
+                    guard measurement.supports(equipment) else {
+                        model.storageError = "Choose compatible equipment for this measurement."
+                        return false
+                    }
+                    return swap(id, for: ExerciseVariant(exercise: exercise, equipment: equipment, measurement: measurement), in: session)
+                }
+            case .plan: RoutineEditor(model: model, unit: unit, original: session.plan, sessionID: session.id)
+            case .gear(let entry):
+                let row = session.workoutLog.flatMap { LoggerFocus(log: $0, plan: session.plan, place: place?.sessionID == session.id ? place : nil).row }
+                let input = row.map { $0.input ?? WorkoutSetInput(unit: unit, prescription: $0.prescription) }
+                WorkoutGearSheet(entry: entry, load: input.flatMap { WorkoutSetInput.number($0.amount) }, profile: session.workoutLog?.loadProfiles?[entry.variant.loggingEquipmentKey],
+                    gear: LiftingGear.latest(model.records.sessions, unit: input?.unit ?? unit), unit: input?.unit ?? unit) { profile in
+                    change(session, .loadProfile(entry.variant.loggingEquipmentKey, profile))
+                }
+            }
+        }
+        .font(.body).tint(Palette.accent)
+    }
+}
+
+enum LoggerSheet: Identifiable {
+    case add, plan, swap(UUID), gear(PlannedExercise)
+
+    var id: String {
+        switch self {
+        case .add: "add"
+        case .plan: "plan"
+        case .swap(let id): "swap-\(id)"
+        case .gear(let entry): "gear-\(entry.id)"
         }
     }
 }
 
-private struct LoggingExerciseSetup: View {
-    let model: TrainingModel
-    let exercise: Exercise
-    let add: (Exercise, Measurement, Equipment?) -> Bool
-    let close: () -> Void
-    @State private var choice = MeasurementChoice.weight
-    @State private var counting = RepCounting.total
-    @State private var basis = LoadBasis.total
-    @State private var equipmentID: UUID?
+private enum LoggerConfirm {
+    case early, routine, delete(WorkoutLogChange, set: Bool)
 
-    var body: some View {
-        Form {
-            Picker("Track by", selection: $choice) { ForEach(MeasurementChoice.allCases) { Text($0.rawValue).tag($0) } }
-            if choice.hasReps {
-                Picker("Rep counting", selection: $counting) {
-                    Text("Total reps").tag(RepCounting.total)
-                    Text("Per side").tag(RepCounting.perSide)
-                    Text("Separate sides").tag(RepCounting.separateSides)
-                }
-            }
-            if choice == .weight {
-                Picker("Load convention", selection: $basis) {
-                    Text("Total load").tag(LoadBasis.total)
-                    Text("Per dumbbell").tag(LoadBasis.perDumbbell)
-                }
-            }
-            Picker("Equipment", selection: $equipmentID) {
-                Text("Unspecified").tag(nil as UUID?)
-                ForEach(model.records.equipment) { Text($0.name).tag(Optional($0.id)) }
-            }
-            Button("Add to workout") {
-                let measurement = choice.measurement(basis: basis, reps: counting)
-                if add(exercise, measurement, model.records.equipment.first { $0.id == equipmentID }) { close() }
-            }
-            if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
+    var title: String {
+        switch self {
+        case .early: "Save completed results and leave pending sets unfinished?"
+        case .routine: "Use this exercise order, set rows and edited targets for future workouts?"
+        case .delete(_, let set): set ? "Delete this completed set?" : "Delete this exercise and its completed sets?"
         }
-        .navigationTitle(exercise.name)
-        .onAppear { if exercise.profile != nil && exercise.profile?.equipmentKind == nil { choice = .bodyweight } }
+    }
+
+    var button: String {
+        switch self {
+        case .early: "End early and save"
+        case .routine: "Save new routine version"
+        case .delete(_, let set): set ? "Delete recorded set" : "Delete recorded exercise"
+        }
+    }
+
+    var destructive: Bool { if case .routine = self { false } else { true } }
+}
+
+/// Remembers the exercise and set on screen. Values, notes and the rest timer are saved with the workout itself.
+@MainActor
+enum LoggerStore {
+    private static let key = "workoutPlace"
+
+    static func load() -> LoggerPlace? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(LoggerPlace.self, from: $0) } }
+
+    static func save(_ place: LoggerPlace?) {
+        if let place, let data = try? JSONEncoder().encode(place) { UserDefaults.standard.set(data, forKey: key) }
+        else { UserDefaults.standard.removeObject(forKey: key) }
     }
 }
+
+#if DEBUG
+/// Runs a few logger steps from launch arguments for screenshots, for example: -logSteps "done,done,ex:2,set:3,amount:185,rir:2"
+@MainActor
+enum LoggerScript {
+    static func run(model: TrainingModel, unit: WeightUnit, router: AppRouter, show: (UUID?, UUID?) -> Void, open: (String) -> Void) {
+        guard let text = UserDefaults.standard.string(forKey: "logSteps"), let id = model.records.activeSession?.id else { return }
+        model.prepareWorkoutLog(id)
+        router.workoutOpen = true
+        for step in text.split(separator: ",") {
+            guard let session = model.records.activeSession, let log = session.workoutLog else { return }
+            let part = step.split(separator: ":", maxSplits: 1).map(String.init), value = part.count > 1 ? part[1] : ""
+            let focus = LoggerFocus(log: log, plan: session.plan, place: LoggerStore.load())
+            guard let exercise = focus.exercise, let row = focus.row else { return }
+            func edit(_ update: (inout WorkoutSetInput) -> Void) {
+                var input = row.input ?? WorkoutSetInput(unit: unit, prescription: row.prescription)
+                update(&input)
+                model.logChange(id, .editSet(exercise.id, row.id, input))
+            }
+            switch part[0] {
+            case "done": model.logChange(id, .complete(exercise.id, row.id, unit)); show(exercise.rows.last?.id == row.id ? nil : exercise.id, nil)
+            case "ex": if let index = Int(value), focus.open.indices.contains(index - 1) { show(focus.open[index - 1].id, nil) }
+            case "set": if let index = Int(value), exercise.rows.indices.contains(index - 1) { show(exercise.id, exercise.rows[index - 1].id) }
+            case "amount": edit { $0.amount = value }
+            case "reps": edit { $0.reps = value }
+            case "rir": edit { $0.rir = value }
+            case "sides": edit { $0.separateSides = true; $0.rightReps = $0.reps }
+            case "note": model.logChange(id, .exerciseNotes(exercise.id, value))
+            case "skip": model.logChange(id, .setSkipped(exercise.id, row.id, true)); show(exercise.id, nil)
+            case "busy": model.logChange(id, .queue(exercise.id, true)); show(nil, nil)
+            case "extend": model.logChange(id, .extendRest)
+            case "pause": model.logChange(id, .pause)
+            case "undo": model.logChange(id, .undoLast)
+            case "sheet", "expand": open(value)
+            case "finish": _ = model.finishSession(id, early: true)
+            default: break
+            }
+        }
+    }
+}
+
+extension LoggerSheet {
+    init?(debug: String, session: WorkoutSession?) {
+        guard let session, let entry = session.plan.exercises.first else { return nil }
+        switch debug {
+        case "add": self = .add
+        case "plan": self = .plan
+        case "swap": self = .swap(entry.id)
+        case "gear": self = .gear(entry)
+        default: return nil
+        }
+    }
+}
+#endif
