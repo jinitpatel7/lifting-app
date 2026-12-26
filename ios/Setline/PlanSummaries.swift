@@ -10,18 +10,18 @@ struct RoutinePlanRows: View {
                 Text(group.summary).font(.caption.weight(.semibold)).foregroundStyle(Palette.purple)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold))
+                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
                 if let variation = entry.variant.exercise.profile?.variation, !variation.isEmpty {
                     Text(variation).font(.caption).foregroundStyle(Palette.muted)
                 }
                 if let equipment = entry.variant.equipment { Text(equipment.name).font(.caption).foregroundStyle(Palette.muted) }
                 if let warm = entry.warmUps {
                     ForEach(warm.indices, id: \.self) { index in
-                        Text("Warm-up · \(entry.summary(warm[index], unit: unit))").font(.caption)
+                        Text("Warm-up · \(entry.summary(warm[index], unit: unit))").font(.caption).foregroundStyle(Palette.muted)
                     }
                 }
                 ForEach(entry.workingSets.indices, id: \.self) { index in
-                    Text("Working · \(entry.summary(entry.workingSets[index], unit: unit))").font(.caption)
+                    Text("Working · \(entry.summary(entry.workingSets[index], unit: unit))").font(.caption).foregroundStyle(Palette.muted)
                 }
             }
         }
@@ -36,17 +36,33 @@ struct RoutineHistorySheet: View {
 
     var body: some View {
         NavigationStack {
-            List(versions) { version in
-                DisclosureGroup("Version \(version.revision) · \(version.name)") {
-                    Text(version.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(Palette.muted)
-                    if let category = categories.first(where: { $0.id == version.categoryID }) { Text(category.name).font(.caption) }
-                    RoutinePlanRows(version: version, unit: unit)
-                }
+            RoutinePage(title: "Version history") {
+                ForEach(versions) { version in RoutineVersionCard(version: version, category: category(version), unit: unit, open: version.id == versions.first?.id) }
             }
-            .navigationTitle("Version history")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .tint(Palette.purple)
         }
+    }
+
+    private func category(_ version: RoutineVersion) -> String? { categories.first { $0.id == version.categoryID }?.name }
+}
+
+private struct RoutineVersionCard: View {
+    let version: RoutineVersion
+    let category: String?
+    let unit: WeightUnit
+    @State var open: Bool
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 10) { RoutineRule(); RoutinePlanRows(version: version, unit: unit) }
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Version \(version.revision) · \(version.name)").font(.headline).foregroundStyle(Palette.ink)
+                Text([version.createdAt.formatted(date: .abbreviated, time: .shortened), category].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Palette.muted)
+            }
+        }
+        .panel()
     }
 }
 

@@ -5,31 +5,58 @@ struct ProgressionSheet: View {
     let unit: WeightUnit
     var routineID: UUID? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [ProgressionRoute] = []
 
     var body: some View {
-        NavigationStack {
-            List {
+        NavigationStack(path: $path) {
+            RoutinePage(title: "Exercise progression") {
                 let versions = model.records.currentRoutines.filter { routineID == nil || $0.routineID == routineID }
-                if versions.isEmpty { Text("Save a routine to configure progression for its exercises.") }
+                if versions.isEmpty { VStack { Hint("Save a routine to configure progression for its exercises.") }.panel() }
                 ForEach(versions) { version in
-                    Section(version.name) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        CardHeading(title: version.name).padding(.bottom, 6)
                         ForEach(version.exercises) { row in
-                            let suggestion = ExerciseProgression.suggest(row, in: version, records: model.records)
-                            NavigationLink {
-                                ProgressionDetail(model: model, unit: unit, routineID: version.routineID, rowID: row.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(row.variant.exercise.name)
-                                    Text("\(row.historyEquipmentName) · \(suggestion.action.rawValue)").font(.caption).foregroundStyle(Palette.muted)
-                                }.frame(minHeight: 44)
+                            RoutineRule()
+                            NavigationLink(value: ProgressionRoute(routineID: version.routineID, rowID: row.id)) {
+                                ProgressionRow(row: row, suggestion: ExerciseProgression.suggest(row, in: version, records: model.records))
                             }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .panel()
                 }
             }
-            .navigationTitle("Exercise progression")
+            .navigationDestination(for: ProgressionRoute.self) { ProgressionDetail(model: model, unit: unit, routineID: $0.routineID, rowID: $0.rowID) }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-        }.tint(Palette.purple)
+            #if DEBUG
+            .onAppear {
+                if path.isEmpty, UserDefaults.standard.bool(forKey: "progressionDetail"), let version = model.records.currentRoutines.first(where: { $0.routineID == routineID }) {
+                    path = [ProgressionRoute(routineID: version.routineID, rowID: version.exercises[0].id)]
+                }
+            }
+            #endif
+        }
+    }
+}
+
+private struct ProgressionRoute: Hashable { let routineID: UUID; let rowID: UUID }
+
+private struct ProgressionRow: View {
+    let row: PlannedExercise
+    let suggestion: ProgressionSuggestion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text([row.historyEquipmentName, suggestion.action.rawValue, suggestion.sourceDate?.short].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Palette.muted)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.purple).accessibilityHidden(true)
+        }
+        .padding(.vertical, 6).frame(minHeight: 44).contentShape(Rectangle())
     }
 }
 
@@ -43,6 +70,7 @@ private struct ProgressionDetail: View {
     @State private var editingTargets = false
     @State private var status: String?
     @State private var showCurrent = false
+    @State private var problem: String?
 
     var body: some View {
         Group {
@@ -51,69 +79,36 @@ private struct ProgressionDetail: View {
             if let version,
                let row = version.exercises.first(where: { $0.id == rowID }) {
                 review(version, row: row)
-            } else { Text("This exercise slot is no longer in the routine.") }
+            } else { RoutinePage(title: "Exercise progression") { Hint("This exercise slot is no longer in the routine.") } }
         }
     }
 
     private func review(_ version: RoutineVersion, row: PlannedExercise) -> some View {
         let rule = model.records.progressionRule(for: row)
         let suggestion = ExerciseProgression.suggest(row, in: version, records: model.records)
-        return List {
-            Section("\(version.name) · Version \(version.revision)") {
-                Text(row.historyEquipmentName)
+        return RoutinePage(title: row.variant.exercise.name) {
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeading(title: "\(version.name) · Version \(version.revision)")
+                Hint(row.historyEquipmentName)
                 if row.progressionModes.isEmpty {
-                    Text("Name the specific machine or cable station in the routine to use progression for this exercise.")
+                    Hint("Name the specific machine or cable station in the routine to use progression for this exercise.")
                 } else {
-                    Button(rule.map { "Edit rule · \($0.mode.rawValue)" } ?? "Configure progression rule") { configure = true }
-                        .frame(minHeight: 44)
+                    Button(rule.map { "Edit rule · \($0.mode.rawValue)" } ?? "Configure progression rule") { configure = true }.buttonStyle(SecondaryButton())
                 }
-                if let status { Text(status).foregroundStyle(Palette.purple) }
-                if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
+                if let status { Text(status).font(.footnote.weight(.semibold)).foregroundStyle(Palette.purple) }
+                RoutineProblem(text: problem)
             }
-            Section("Planned targets") {
+            .panel()
+            VStack(alignment: .leading, spacing: 8) {
+                CardHeading(title: "Planned targets")
                 ForEach(row.workingSets.indices, id: \.self) { index in
-                    Text("Block \(index + 1) · \(row.summary(row.workingSets[index], unit: unit, fractionDigits: 0...4))")
+                    blockLine(index, row.summary(row.workingSets[index], unit: unit, fractionDigits: 0...4))
                 }
             }
-            Section("Suggestion · \(suggestion.action.rawValue)") {
-                Text(suggestion.reason)
-                ForEach(suggestion.changes.keys.sorted(), id: \.self) { index in
-                    if let prescription = suggestion.changes[index] {
-                        let before = row.summary(row.workingSets[index], unit: unit, fractionDigits: 0...4)
-                        let after = (suggestion.replacements[index] ?? [prescription]).map {
-                            row.summary($0, unit: unit, fractionDigits: 0...4)
-                        }.joined(separator: " + ")
-                        Text("Block \(index + 1) · \(before) → \(after.isEmpty ? "Remove block" : after)")
-                    }
-                }
-                if !suggestion.changes.isEmpty {
-                    if let warning = suggestion.warning { Text(warning).foregroundStyle(Palette.purple) }
-                    Button("Apply once") { apply(suggestion, version: version, row: row, scope: .once) }
-                        .frame(minHeight: 44)
-                    if model.records.currentRoutines.contains(where: { $0.id == version.id }) {
-                        Button("Update routine") { apply(suggestion, version: version, row: row, scope: .routine) }
-                            .frame(minHeight: 44)
-                    }
-                    Button("Edit recommendation") { editingTargets = true }.frame(minHeight: 44)
-                    Button(suggestion.warning == nil ? "Dismiss recommendation" : "Hold for now") {
-                        apply(suggestion, version: version, row: row, scope: .dismiss)
-                    }.frame(minHeight: 44)
-                }
-                Text("Apply once uses the next matching workout. Update routine saves a new version. Existing scheduled versions keep their original targets.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }
-            if let day = suggestion.sourceDate {
-                Section("Actual results · \(suggestion.sourceName ?? "Workout") · \(day.key)") {
-                    ForEach(suggestion.evidence) { evidence($0, row: row, assessment: suggestion.assessment[$0.order]) }
-                    if !suggestion.excluded.isEmpty {
-                        DisclosureGroup("Sets outside the rule (\(suggestion.excluded.count))") {
-                            ForEach(suggestion.excluded) { evidence($0, row: row) }
-                        }
-                    }
-                }
-            }
+            .panel()
+            suggestionCard(suggestion, version: version, row: row)
+            if let day = suggestion.sourceDate { results(suggestion, row: row, day: day) }
         }
-        .navigationTitle(row.variant.exercise.name)
         .sheet(isPresented: $configure) { ProgressionRuleEditor(model: model, unit: unit, version: version, row: row, rule: rule) }
         .sheet(isPresented: $editingTargets) {
             ProgressionTargetEditor(model: model, unit: unit, version: version, row: row, suggestion: suggestion) { scope in
@@ -123,8 +118,57 @@ private struct ProgressionDetail: View {
         }
     }
 
+    private func blockLine(_ index: Int, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Block \(index + 1)").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+            Text(text).font(.subheadline).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func suggestionCard(_ suggestion: ProgressionSuggestion, version: RoutineVersion, row: PlannedExercise) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardHeading(title: "Suggestion · \(suggestion.action.rawValue)")
+            Hint(suggestion.reason)
+            ForEach(suggestion.changes.keys.sorted(), id: \.self) { index in
+                if let prescription = suggestion.changes[index] {
+                    let before = row.summary(row.workingSets[index], unit: unit, fractionDigits: 0...4)
+                    let after = (suggestion.replacements[index] ?? [prescription]).map { row.summary($0, unit: unit, fractionDigits: 0...4) }.joined(separator: " + ")
+                    blockLine(index, "\(before) → \(after.isEmpty ? "Remove block" : after)")
+                }
+            }
+            if !suggestion.changes.isEmpty {
+                if let warning = suggestion.warning { Text(warning).font(.footnote).foregroundStyle(Palette.purple) }
+                FlowLayout {
+                    Button("Apply once") { apply(suggestion, version: version, row: row, scope: .once) }.buttonStyle(PrimaryButton())
+                    if model.records.currentRoutines.contains(where: { $0.id == version.id }) {
+                        Button("Update routine") { apply(suggestion, version: version, row: row, scope: .routine) }.buttonStyle(SecondaryButton())
+                    }
+                    Button("Edit recommendation") { editingTargets = true }.buttonStyle(SecondaryButton())
+                    Button(suggestion.warning == nil ? "Dismiss" : "Hold for now") { apply(suggestion, version: version, row: row, scope: .dismiss) }.buttonStyle(SecondaryButton())
+                }
+            }
+        }
+        .panel()
+    }
+
+    private func results(_ suggestion: ProgressionSuggestion, row: PlannedExercise, day: WorkoutDate) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardHeading(title: "Actual results")
+            Hint("\(suggestion.sourceName ?? "Workout") · \(day.short)")
+            ForEach(suggestion.evidence) { item in RoutineRule(); evidence(item, row: row, assessment: suggestion.assessment[item.order]) }
+            if !suggestion.excluded.isEmpty {
+                DisclosureGroup("Sets outside the rule (\(suggestion.excluded.count))") {
+                    VStack(alignment: .leading, spacing: 10) { ForEach(suggestion.excluded) { evidence($0, row: row) } }
+                }
+            }
+        }
+        .panel()
+    }
+
     private func apply(_ suggestion: ProgressionSuggestion, version: RoutineVersion, row: PlannedExercise, scope: ProgressionScope) {
-        if model.updateUserData({ try $0.acceptProgression(suggestion, versionID: version.id, rowID: row.id, scope: scope) }) {
+        problem = model.routineProblem(unless: model.updateUserData { try $0.acceptProgression(suggestion, versionID: version.id, rowID: row.id, scope: scope) })
+        if problem == nil {
             switch scope {
             case .routine: showCurrent = true; status = "Recommendation saved as a new routine version."
             case .once: status = "Queued for the next matching workout."
@@ -168,6 +212,7 @@ private struct ProgressionRuleEditor: View {
     @State private var effort: ProgressionRule.Effort
     @State private var step: String
     @State private var effortLimit: String
+    @State private var problem: String?
 
     init(model: TrainingModel, unit: WeightUnit, version: RoutineVersion, row: PlannedExercise, rule: ProgressionRule?) {
         self.model = model
@@ -188,39 +233,31 @@ private struct ProgressionRuleEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker("Progression method", selection: $mode) {
-                        Text("Off").tag(nil as ProgressionMode?)
-                        ForEach(row.progressionModes) { Text($0.rawValue).tag(Optional($0)) }
-                    }
-                    if let mode {
-                        if mode != .reps {
-                            TextField("Smallest available increment (\(stepLabel(mode)))", text: $step).keyboardType(.decimalPad)
-                            Stepper("Sessions required to increase target · \(topSessions)", value: $topSessions, in: 2...12)
-                        }
-                        Picker("Use recorded effort", selection: $effort) {
-                            ForEach(ProgressionRule.Effort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                        if effort != .none { TextField("Effort threshold", text: $effortLimit).keyboardType(.decimalPad) }
-                        Toggle("Allow an extra working set on a plateau", isOn: $allowExtraSet)
-                        if allowExtraSet {
-                            Stepper("Plateau sessions · \(plateauSessions)", value: $plateauSessions, in: 2...12)
-                            Stepper("Working set cap per workout · \(volumeCap)", value: $volumeCap, in: 1...30)
-                        }
-                    }
-                    if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-                } header: {
-                    Text("Progression rule")
-                } footer: {
-                    Text("Load changes use the entered increment or saved equipment inventory. Adding a set also needs recorded effort in reserve or a favorable readiness check-in.")
+            RoutinePage(title: "Progression rule") {
+                VStack(alignment: .leading, spacing: 12) {
+                    RoutineChoice(label: "Progression method", selection: $mode, options: [(nil, "Off")] + row.progressionModes.map { (Optional($0), $0.rawValue) })
+                    if let mode { fields(mode) }
                 }
+                .panel()
+                RoutineProblem(text: problem)
+                Button("Save rule", action: save).buttonStyle(PrimaryButton(fullWidth: true))
             }
-            .navigationTitle("Progression rule")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save rule") { save() } }
-            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+
+    @ViewBuilder private func fields(_ mode: ProgressionMode) -> some View {
+        if mode != .reps {
+            RoutineField(label: "Smallest available increment (\(stepLabel(mode)))", text: $step, keyboard: .decimalPad)
+            RoutineStepper(label: "Sessions required to increase", value: $topSessions, range: 2...12)
+        }
+        RoutineChoice(label: "Use recorded effort", selection: $effort, options: ProgressionRule.Effort.allCases.map { ($0, $0.rawValue) })
+        if effort != .none { RoutineField(label: "Effort threshold", text: $effortLimit, keyboard: .decimalPad) }
+        Toggle("Allow an extra working set on a plateau", isOn: $allowExtraSet).font(.subheadline).frame(minHeight: 44)
+        if allowExtraSet {
+            RoutineStepper(label: "Plateau sessions", value: $plateauSessions, range: 2...12)
+            RoutineStepper(label: "Working set cap", value: $volumeCap, range: 1...30)
+            Hint("Adding a set also needs effort in reserve or a favorable readiness check-in.")
         }
     }
 
@@ -246,7 +283,8 @@ private struct ProgressionRuleEditor: View {
                 effort: effort, effortLimit: limit, topSessions: topSessions, allowExtraSet: allowExtraSet,
                 plateauSessions: plateauSessions, volumeCap: volumeCap)
         }
-        if model.updateUserData({ try $0.saveProgressionRule(configuration, versionID: version.id, rowID: row.id) }) { dismiss() }
+        problem = model.routineProblem(unless: model.updateUserData { try $0.saveProgressionRule(configuration, versionID: version.id, rowID: row.id) })
+        if problem == nil { dismiss() }
     }
 }
 

@@ -2,74 +2,31 @@ import AVKit
 import SwiftUI
 import UIKit
 
-struct LibraryEntryButton: View {
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            HStack {
-                IconTile(symbol: "dumbbell", size: 34)
-                Text("Exercise Library").font(.headline)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Palette.purple).accessibilityHidden(true)
-            }
-            .padding(12).surface().contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct ExerciseLibraryScreen: View {
     let model: TrainingModel
     @Environment(\.dismiss) private var dismiss
     @State private var query = ExerciseLibraryQuery()
     @State private var creating = false
+    @State private var path: [UUID] = []
 
     init(model: TrainingModel, initialMuscle: MuscleGroup? = nil) {
         self.model = model
         _query = State(initialValue: ExerciseLibraryQuery(muscle: initialMuscle))
+        #if DEBUG
+        // -libraryExercise "Barbell Back Squat" or -libraryMuscle chest, for screenshots.
+        let defaults = UserDefaults.standard
+        if let name = defaults.string(forKey: "libraryExercise"), let match = model.library.first(where: { $0.name == name }) { _path = State(initialValue: [match.id]) }
+        if let muscle = defaults.string(forKey: "libraryMuscle").flatMap(MuscleGroup.init) { _query = State(initialValue: ExerciseLibraryQuery(muscle: muscle)) }
+        #endif
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Find exercises") {
-                    TextField("Search by name", text: $query.name)
-                        .autocorrectionDisabled().frame(minHeight: 44)
-                    Picker("Collection", selection: $query.collection) {
-                        ForEach(ExerciseCollection.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    Picker("Muscle group", selection: $query.muscle) {
-                        Text("All muscles").tag(nil as MuscleGroup?)
-                        ForEach(MuscleGroup.allCases) { Text($0.label).tag(Optional($0)) }
-                    }
-                    Picker("Equipment", selection: $query.equipment) {
-                        Text("All equipment").tag(nil as LibraryEquipment?)
-                        ForEach(LibraryEquipment.choices) { Text($0.label).tag(Optional($0)) }
-                    }
-                    Picker("Movement pattern", selection: $query.pattern) {
-                        Text("All patterns").tag(nil as MovementPattern?)
-                        ForEach(MovementPattern.allCases) { Text($0.label).tag(Optional($0)) }
-                    }
-                }
-                Section("Exercises") {
-                    let results = query.results(catalog: model.catalog, custom: model.records.exercises,
-                                                preferences: model.records.exercisePreferences ?? [:])
-                    if results.isEmpty {
-                        ContentUnavailableView(emptyTitle, systemImage: "magnifyingglass",
-                                               description: Text(model.library.isEmpty ? "Add a custom exercise to start your library." : "Try changing your search or filters."))
-                        if model.library.isEmpty || query.collection == .custom {
-                            Button("Add custom exercise") { creating = true }.frame(minHeight: 44)
-                        }
-                    }
-                    ForEach(results) { exercise in
-                        NavigationLink { ExerciseDetails(model: model, id: exercise.id) } label: {
-                            ExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id))
-                        }
-                    }
-                }
+        NavigationStack(path: $path) {
+            RoutinePage(title: "Exercise library") {
+                RoutineLibraryFilters(query: $query)
+                results
             }
-            .navigationTitle("Exercise Library")
+            .navigationDestination(for: UUID.self) { ExerciseDetails(model: model, id: $0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -77,14 +34,33 @@ struct ExerciseLibraryScreen: View {
                 }
             }
             .sheet(isPresented: $creating) { ExerciseEditor(model: model) }
-            .tint(Palette.purple)
         }
+    }
+
+    @ViewBuilder private var results: some View {
+        let found = query.results(catalog: model.catalog, custom: model.records.exercises, preferences: model.records.exercisePreferences ?? [:])
+        if found.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                CardHeading(title: emptyTitle)
+                if searching { Hint("Try a different name or change your filters.") }
+                else if model.library.isEmpty || query.collection == .custom { Button("Add custom exercise") { creating = true }.buttonStyle(SecondaryButton()) }
+            }
+            .panel()
+        }
+        LazyVStack(spacing: 8) {
+            ForEach(found) { exercise in
+                NavigationLink(value: exercise.id) { RoutineExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id)) }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var searching: Bool {
+        !query.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.muscle != nil || query.equipment != nil || query.pattern != nil
     }
 
     private var emptyTitle: String {
         if model.library.isEmpty { return "Your exercise library is empty" }
-        if !query.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.muscle != nil
-            || query.equipment != nil || query.pattern != nil { return "No matching exercises" }
+        if searching { return "No matching exercises" }
         switch query.collection {
         case .custom: return "No custom exercises yet"
         case .favorites: return "No favorites yet"
@@ -94,86 +70,148 @@ struct ExerciseLibraryScreen: View {
     }
 }
 
-private struct ExerciseRow: View {
-    let exercise: Exercise
-    let preference: ExercisePreference
+/// Search, collections, and a body to tap for muscles.
+private struct RoutineLibraryFilters: View {
+    @Binding var query: ExerciseLibraryQuery
 
     var body: some View {
-        HStack(spacing: 9) {
-            IconTile(symbol: "dumbbell", size: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(exercise.name).font(.subheadline.weight(.semibold))
-                if let profile = exercise.profile {
-                    Text([LibraryEquipment(profile.equipmentKind).label, profile.pattern.label, profile.variation]
-                        .filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(Palette.muted)
+        VStack(alignment: .leading, spacing: 12) {
+            RoutineField(label: "Search by name", text: $query.name, prompt: "Bench press")
+            SelectionControl(label: "Collection", selection: $query.collection, options: ExerciseCollection.allCases, title: \.rawValue)
+            HStack(alignment: .center, spacing: 14) {
+                HStack(spacing: 6) {
+                    ForEach(BodySide.allCases) { side in
+                        MuscleFigure(side: side, selection: query.muscle, select: { query.muscle = query.muscle == $0 ? nil : $0 }) { $0 == query.muscle ? Palette.mark : nil }
+                    }
+                }
+                .frame(height: 150).fixedSize().accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 10) {
+                    RoutineChoice(label: "Muscle group", selection: $query.muscle, options: [(nil, "All muscles")] + MuscleGroup.allCases.map { (Optional($0), $0.label) })
+                    if query.muscle != nil { Button("Show all") { query.muscle = nil }.buttonStyle(SecondaryButton()).accessibilityLabel("Show all muscles") }
                 }
             }
-            Spacer(minLength: 0)
-            if preference.favorite { Image(systemName: "star.fill").accessibilityLabel("Favorite") }
-            if preference.excluded { Image(systemName: "eye.slash").accessibilityLabel("Excluded") }
+            RoutineColumns {
+                RoutineChoice(label: "Equipment", selection: $query.equipment, options: [(nil, "All equipment")] + LibraryEquipment.choices.map { (Optional($0), $0.label) })
+                RoutineChoice(label: "Movement pattern", selection: $query.pattern, options: [(nil, "All patterns")] + MovementPattern.allCases.map { (Optional($0), $0.label) })
+            }
         }
-        .frame(minHeight: 44)
+        .panel()
+    }
+}
+
+struct RoutineExerciseRow: View {
+    let exercise: Exercise
+    let preference: ExercisePreference
+    var symbol = "chevron.right"
+    /// Muscles shared with the exercise being replaced.
+    var shared: String? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            MiniMuscleMap(involvement: MuscleInvolvement([exercise.profile].compactMap { $0 }), height: 50)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                if let facts = exercise.libraryFacts { Text(facts).font(.caption).foregroundStyle(Palette.muted) }
+                if let shared { Text(shared).font(.caption).foregroundStyle(Palette.purple) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Group {
+                if preference.favorite { Image(systemName: "star.fill").accessibilityLabel("Favorite") }
+                if preference.excluded { Image(systemName: "eye.slash").accessibilityLabel("Excluded") }
+                Image(systemName: symbol).accessibilityHidden(true)
+            }
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.purple)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 60).surface().contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension Exercise {
+    var libraryFacts: String? {
+        profile.map { [LibraryEquipment($0.equipmentKind).label, $0.pattern.label, $0.variation].filter { !$0.isEmpty }.joined(separator: " · ") }
     }
 }
 
 private struct ExerciseDetails: View {
     let model: TrainingModel
     let id: UUID
+    @AppStorage("weightUnit") private var unit: WeightUnit = .kg
     @State private var editing = false
     @State private var duplicating = false
+    @State private var problem: String?
 
     var body: some View {
         if let exercise = model.library.first(where: { $0.id == id }) {
-            let preference = model.exercisePreference(id)
             let profile = exercise.profile ?? ExerciseProfile()
-            let isCustom = model.records.exercises.contains { $0.id == id }
-            List {
-                Section {
-                    if exercise.profile != nil { ExerciseRow(exercise: exercise, preference: preference) }
-                    Toggle("Favorite", isOn: Binding(get: { model.exercisePreference(id).favorite }, set: { value in
-                        var updated = model.exercisePreference(id)
-                        updated.favorite = value
-                        _ = model.saveExercisePreference(updated, id: id)
-                    }))
-                    Toggle("Exclude from browsing", isOn: Binding(get: { model.exercisePreference(id).excluded }, set: { value in
-                        var updated = model.exercisePreference(id)
-                        updated.excluded = value
-                        _ = model.saveExercisePreference(updated, id: id)
-                    }))
-                    if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-                }
-                Section("Setup and technique") {
-                    LabeledContent("Setup", value: profile.setup.isEmpty ? "No setup instructions yet" : profile.setup)
-                    LabeledContent("Technique cues", value: profile.cues.isEmpty ? "No technique cues yet" : profile.cues)
-                }
-                Section("Muscles") {
-                    LabeledContent("Primary", value: muscleList(profile.primary))
-                    LabeledContent("Secondary", value: muscleList(profile.secondary))
-                }
-                if !profile.machineSetup.fields.isEmpty {
-                    let fields = profile.machineSetup.fields
-                    Section("Equipment setup") {
-                        ForEach(fields.indices, id: \.self) { index in
-                            let field = fields[index]
-                            LabeledContent(field.0, value: field.1)
-                        }
-                    }
-                }
-                Section("Demonstration") {
+            RoutinePage(title: exercise.name) {
+                PageHeading(title: exercise.name, subtitle: exercise.libraryFacts)
+                face(profile)
+                actions(exercise)
+                NavigationLink("Browse substitutions") { SubstitutionScreen(model: model, source: exercise) }.buttonStyle(PrimaryButton(fullWidth: true))
+                RoutineProblem(text: problem)
+                facts("Setup and technique", [("Setup", profile.setup.isEmpty ? "No setup instructions yet" : profile.setup),
+                                              ("Technique cues", profile.cues.isEmpty ? "No technique cues yet" : profile.cues)])
+                facts("Muscles", [("Primary", muscleList(profile.primary)), ("Secondary", muscleList(profile.secondary))])
+                if !profile.machineSetup.fields.isEmpty { facts("Equipment setup", profile.machineSetup.fields) }
+                VStack(alignment: .leading, spacing: 10) {
+                    CardHeading(title: "Demonstration")
                     ExerciseMedia(demonstration: profile.demonstration)
                 }
-                Section {
-                    NavigationLink("Browse substitutions") { SubstitutionScreen(model: model, source: exercise) }
-                    if isCustom { Button("Edit custom exercise") { editing = true }.frame(minHeight: 44) }
-                    Button("Create a variation") { duplicating = true }.frame(minHeight: 44)
-                }
+                .panel()
             }
-            .navigationTitle(exercise.name)
-            .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $editing) { ExerciseEditor(model: model, source: exercise, editing: true) }
             .sheet(isPresented: $duplicating) { ExerciseEditor(model: model, source: exercise) }
         }
+    }
+
+    private func face(_ profile: ExerciseProfile) -> some View {
+        VStack(spacing: 16) {
+            MiniMuscleMap(involvement: MuscleInvolvement([profile]), height: 200)
+            if let lift = model.summary().lifts.first(where: { $0.id == id }), let first = lift.points.first, let last = lift.points.last {
+                LinePlot(title: "Your estimated 1RM", points: lift.points.map { point in
+                    PlotPoint(date: point.date, value: point.value / unit.kilogramsPerUnit, tip: "\(point.date.short): \(unit.load(point.value))")
+                }, readout: unit.load(last.value) + (lift.points.count > 1 ? " (\(last.value < first.value ? "−" : "+")\(unit.load(abs(last.value - first.value))))" : ""))
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    CardHeading(title: "Your progress")
+                    Hint("Log this lift with free weights for 1–10 reps to see a trend.")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity).panel()
+    }
+
+    private func actions(_ exercise: Exercise) -> some View {
+        let preference = model.exercisePreference(id)
+        return FlowLayout {
+            RoutineChip(label: preference.favorite ? "★ Favorite" : "☆ Favorite", on: preference.favorite) { change { $0.favorite.toggle() } }.accessibilityLabel("Favorite")
+            RoutineChip(label: "Exclude from browsing", on: preference.excluded) { change { $0.excluded.toggle() } }
+            if model.records.exercises.contains(where: { $0.id == id }) { Button("Edit custom exercise") { editing = true }.buttonStyle(SecondaryButton()) }
+            Button("Create a variation") { duplicating = true }.buttonStyle(SecondaryButton())
+        }
+    }
+
+    private func change(_ edit: (inout ExercisePreference) -> Void) {
+        var preference = model.exercisePreference(id)
+        edit(&preference)
+        problem = model.routineProblem(unless: model.saveExercisePreference(preference, id: id))
+    }
+
+    private func facts(_ title: String, _ rows: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardHeading(title: title)
+            ForEach(rows.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(rows[index].0).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                    Text(rows[index].1).font(.subheadline).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .panel()
     }
 
     private func muscleList(_ groups: [MuscleGroup]) -> String {
@@ -224,6 +262,7 @@ private struct ExerciseEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var exercise: Exercise
     @State private var profile: ExerciseProfile
+    @State private var problem: String?
 
     init(model: TrainingModel, source: Exercise? = nil, editing: Bool = false) {
         self.model = model
@@ -236,73 +275,69 @@ private struct ExerciseEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Exercise") {
-                    TextField("Name", text: $exercise.name)
-                    Picker("Equipment", selection: $profile.equipmentKind) {
-                        ForEach(LibraryEquipment.choices) { Text($0.label).tag($0.kind) }
+            RoutinePage(title: editing ? "Edit exercise" : "New custom exercise") {
+                VStack(alignment: .leading, spacing: 12) {
+                    RoutineField(label: "Name", text: $exercise.name)
+                    RoutineColumns {
+                        RoutineChoice(label: "Equipment", selection: $profile.equipmentKind, options: LibraryEquipment.choices.map { ($0.kind, $0.label) })
+                            .disabled(identityLocked).opacity(identityLocked ? 0.5 : 1)
+                        RoutineChoice(label: "Movement pattern", selection: $profile.pattern, options: MovementPattern.allCases.map { ($0, $0.label) })
                     }
-                    .disabled(identityLocked)
-                    Picker("Movement pattern", selection: $profile.pattern) {
-                        ForEach(MovementPattern.allCases) { Text($0.label).tag($0) }
+                    RoutineField(label: "Variation or machine name", text: $profile.variation).disabled(identityLocked).opacity(identityLocked ? 0.5 : 1)
+                }
+                .panel()
+                muscles
+                VStack(alignment: .leading, spacing: 12) {
+                    RoutineField(label: "Setup instructions", text: $profile.setup, multiline: true)
+                    RoutineField(label: "Technique cues", text: $profile.cues, multiline: true)
+                }
+                .panel()
+                VStack(alignment: .leading, spacing: 12) {
+                    CardHeading(title: "Machine or equipment setup")
+                    RoutineColumns {
+                        RoutineField(label: "Seat position", text: $profile.machineSetup.seat)
+                        RoutineField(label: "Attachment", text: $profile.machineSetup.attachment)
+                        RoutineField(label: "Incline", text: $profile.machineSetup.incline)
+                        RoutineField(label: "Handle", text: $profile.machineSetup.handle)
                     }
-                    TextField("Variation or machine name", text: $profile.variation).disabled(identityLocked)
                 }
-                Section("Setup and technique") {
-                    TextField("Setup instructions", text: $profile.setup, axis: .vertical)
-                    TextField("Technique cues", text: $profile.cues, axis: .vertical)
-                }
-                Section("Muscles") {
-                    muscleOptions("Primary muscles", primary: true)
-                    muscleOptions("Secondary muscles", primary: false)
-                }
-                Section("Machine or equipment setup") {
-                    TextField("Seat position", text: $profile.machineSetup.seat)
-                    TextField("Attachment", text: $profile.machineSetup.attachment)
-                    TextField("Incline", text: $profile.machineSetup.incline)
-                    TextField("Handle", text: $profile.machineSetup.handle)
-                }
-                if let error = model.storageError { Section { Text(error).foregroundStyle(Palette.red) } }
-            }
-            .navigationTitle(editing ? "Edit exercise" : "New custom exercise")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        exercise.name = exercise.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        exercise.profile = profile
-                        if model.saveExercise(exercise, editing: editing) { dismiss() }
-                    }
+                .panel()
+                RoutineProblem(text: problem)
+                Button("Save exercise", action: save).buttonStyle(PrimaryButton(fullWidth: true))
                     .disabled(exercise.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .interactiveDismissDisabled()
+    }
+
+    private var muscles: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MiniMuscleMap(involvement: MuscleInvolvement([profile]), height: 150).frame(maxWidth: .infinity)
+            DisclosureGroup("Primary muscles · \(profile.primary.count)") { options(primary: true) }
+            DisclosureGroup("Secondary muscles · \(profile.secondary.count)") { options(primary: false) }
+        }
+        .panel()
+    }
+
+    private func options(primary: Bool) -> some View {
+        FlowLayout {
+            ForEach(MuscleGroup.allCases) { muscle in
+                let on = (primary ? profile.primary : profile.secondary).contains(muscle)
+                RoutineChip(label: muscle.label, on: on, tint: primary ? Palette.action : Color(hex: 0xB04A62)) {
+                    profile.primary.removeAll { $0 == muscle }
+                    profile.secondary.removeAll { $0 == muscle }
+                    if !on { if primary { profile.primary.append(muscle) } else { profile.secondary.append(muscle) } }
                 }
             }
-            .tint(Palette.purple)
         }
     }
 
-    private func muscleOptions(_ label: String, primary: Bool) -> some View {
-        DisclosureGroup(label) {
-            ForEach(MuscleGroup.allCases) { muscle in
-                Toggle(muscle.label, isOn: Binding(get: {
-                    (primary ? profile.primary : profile.secondary).contains(muscle)
-                }, set: { selected in
-                    if primary {
-                        profile.primary.removeAll { $0 == muscle }
-                        if selected {
-                            profile.primary.append(muscle)
-                            profile.secondary.removeAll { $0 == muscle }
-                        }
-                    } else {
-                        profile.secondary.removeAll { $0 == muscle }
-                        if selected {
-                            profile.secondary.append(muscle)
-                            profile.primary.removeAll { $0 == muscle }
-                        }
-                    }
-                }))
-            }
-        }
+    private func save() {
+        exercise.name = exercise.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        exercise.profile = profile
+        problem = model.routineProblem(unless: model.saveExercise(exercise, editing: editing))
+        if problem == nil { dismiss() }
     }
 }
 
@@ -312,34 +347,40 @@ private struct SubstitutionScreen: View {
     @State private var available: Set<LibraryEquipment> = []
 
     var body: some View {
-        List {
-            Section("Available equipment") {
-                ForEach(LibraryEquipment.choices) { equipment in
-                    Toggle(equipment.label, isOn: Binding(get: { available.contains(equipment) }, set: { selected in
-                        if selected { available.insert(equipment) }
-                        else { available.remove(equipment) }
-                    }))
-                }
-            }
-            Section("Exercises with shared muscles") {
-                let candidates = ExerciseLibraryQuery.substitutions(for: source, in: model.library, available: available,
-                                                                     preferences: model.records.exercisePreferences ?? [:])
-                if available.isEmpty { Text("Select the equipment you have available.").foregroundStyle(Palette.muted) }
-                else if candidates.isEmpty { Text("No matches for this equipment and muscle selection.").foregroundStyle(Palette.muted) }
-                ForEach(candidates) { exercise in
-                    NavigationLink { ExerciseDetails(model: model, id: exercise.id) } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            ExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id))
-                            if let original = source.profile, let candidate = exercise.profile {
-                                let overlap = MuscleGroup.allCases.filter { original.muscles.contains($0) && candidate.muscles.contains($0) }
-                                Text(overlap.map(\.label).joined(separator: " · ")).font(.caption).foregroundStyle(Palette.muted)
-                            }
-                        }
+        RoutinePage(title: "Substitutions") {
+            PageHeading(title: "Substitutions", subtitle: source.name)
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeading(title: "Available equipment")
+                FlowLayout {
+                    ForEach(LibraryEquipment.choices) { equipment in
+                        let on = available.contains(equipment)
+                        RoutineChip(label: equipment.label, on: on) { if on { available.remove(equipment) } else { available.insert(equipment) } }
                     }
                 }
             }
+            .panel()
+            let candidates = ExerciseLibraryQuery.substitutions(for: source, in: model.library, available: available,
+                                                                 preferences: model.records.exercisePreferences ?? [:])
+            if candidates.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    CardHeading(title: available.isEmpty ? "Select available equipment" : "No matching substitutions")
+                    if !available.isEmpty { Hint("Try another equipment option.") }
+                }
+                .panel()
+            }
+            LazyVStack(spacing: 8) {
+                ForEach(candidates) { exercise in
+                    NavigationLink { ExerciseDetails(model: model, id: exercise.id) } label: {
+                        RoutineExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id), shared: overlap(exercise))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
-        .navigationTitle("Substitutions")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func overlap(_ exercise: Exercise) -> String? {
+        guard let original = source.profile, let candidate = exercise.profile else { return nil }
+        return MuscleGroup.allCases.filter { original.muscles.contains($0) && candidate.muscles.contains($0) }.map(\.label).joined(separator: " · ")
     }
 }

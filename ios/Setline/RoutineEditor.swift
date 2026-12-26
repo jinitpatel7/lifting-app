@@ -11,103 +11,139 @@ struct RoutineEditor: View {
     @State private var categoryID: UUID?
     @State private var rows: [ExercisePlanDraft]
     @State private var groups: [RoutineGroup]
-    @State private var exercisePath: [UUID]
+    @State private var expanded: Set<UUID>
     @State private var picking = false
-    @State private var advanced = false
+    @State private var dropTarget: UUID?
     @State private var categoryName = ""
     @State private var error: String?
+    private let focused: UUID?
 
     init(model: TrainingModel, unit: WeightUnit, original: RoutineVersion? = nil, sessionID: UUID? = nil, focusedExerciseID: UUID? = nil) {
         self.model = model
         self.unit = unit
         self.original = original
         self.sessionID = sessionID
+        var focused = focusedExerciseID
+        #if DEBUG
+        if focused == nil, UserDefaults.standard.bool(forKey: "routineExpanded") { focused = original?.exercises.first?.id }
+        #endif
+        self.focused = focused
         _routineID = State(initialValue: original?.routineID ?? UUID())
         _name = State(initialValue: original?.name ?? "")
         _categoryID = State(initialValue: original?.categoryID)
         _rows = State(initialValue: original?.exercises.map { ExercisePlanDraft($0, unit: unit) } ?? [])
         _groups = State(initialValue: original?.groups ?? [])
-        _exercisePath = State(initialValue: focusedExerciseID.map { [$0] } ?? [])
+        _expanded = State(initialValue: focused.map { [$0] } ?? [])
     }
 
     var body: some View {
-        NavigationStack(path: $exercisePath) {
-            List {
-                Section {
-                    TextField("Routine name", text: $name).frame(minHeight: 44)
-                    if sessionID == nil {
-                        Picker("Category", selection: $categoryID) {
-                            Text("Uncategorized").tag(nil as UUID?)
-                            ForEach(model.records.routineCategories ?? []) { Text($0.name).tag(Optional($0.id)) }
-                        }
+        NavigationStack {
+            ScrollViewReader { proxy in
+                RoutinePage(title: sessionID != nil ? "Edit this workout" : original == nil ? "New routine" : "Edit routine") {
+                    details
+                    HStack(alignment: .firstTextBaseline) {
+                        CardHeading(title: "Exercises")
+                        Spacer(minLength: 8)
+                        Text("\(rows.count) planned").font(.footnote).foregroundStyle(Palette.muted)
                     }
-                } footer: {
-                    if sessionID != nil { Text("Changes apply to this workout only.") }
-                    else if original != nil { Text("Saving creates a routine version for future workouts.") }
+                    .padding(.top, 4)
+                    ForEach(rows) { row in card(row).id(row.id) }
+                    Button { picking = true } label: { Label("Add exercise", systemImage: "plus") }.buttonStyle(SecondaryButton(fullWidth: true))
+                    advanced
                 }
-                Section("Exercises") {
-                    ForEach($rows) { $row in
-                        NavigationLink {
-                            ExercisePlanEditor(model: model, unit: unit, row: $row)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(row.exercise.name)
-                                Text(row.label).font(.caption).foregroundStyle(Palette.muted)
-                            }
-                            .frame(minHeight: 44)
-                        }
-                    }
-                    .onMove { from, to in rows.move(fromOffsets: from, toOffset: to) }
-                    .onDelete(perform: remove)
-                    Button { picking = true } label: { Label("Add exercise", systemImage: "plus") }.frame(minHeight: 44)
-                }
-                Section {
-                    DisclosureGroup("Advanced routine options", isExpanded: $advanced) {
-                        if sessionID == nil {
-                            TextField("New category", text: $categoryName)
-                            Button("Create category", action: createCategory).disabled(categoryName.trimmed.isEmpty)
-                        }
-                        ForEach($groups) { $group in
-                            NavigationLink("\(group.kind.rawValue) · \(group.exerciseIDs.count) exercises") {
-                                RoutineGroupEditor(group: $group, rows: rows, otherGroups: groups.filter { $0.id != group.id })
-                            }
-                        }
-                        .onDelete { groups.remove(atOffsets: $0) }
-                        Button("Add superset") { addGroup(.superset) }
-                        Button("Add circuit") { addGroup(.circuit) }
-                        if !groups.isEmpty { Text("Group members run in routine order. Drag to keep members together.").font(.caption) }
-                    }
-                }
-                if let issue = error ?? model.storageError {
-                    Section { Text(issue).foregroundStyle(Palette.red) }
-                }
+                .onAppear { if let focused, rows.first?.id != focused { proxy.scrollTo(focused, anchor: .top) } }
             }
-            .navigationTitle(sessionID != nil ? "Edit this workout" : original == nil ? "New routine" : "Edit routine")
-            .navigationDestination(for: UUID.self) { id in
-                if let index = rows.firstIndex(where: { $0.id == id }) {
-                    ExercisePlanEditor(model: model, unit: unit, row: $rows[index])
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    EditButton()
-                    Button(sessionID == nil ? "Save routine" : "Save this workout", action: save)
-                        .disabled(name.trimmed.isEmpty || rows.isEmpty)
-                }
-            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(isPresented: $picking) {
-                RoutineExercisePicker(model: model) { rows.append(ExercisePlanDraft(exercise: $0)) }
+                RoutineExercisePicker(model: model) { exercise in
+                    let row = ExercisePlanDraft(exercise: exercise)
+                    rows.append(row)
+                    expanded.insert(row.id)
+                }
             }
-            .tint(Palette.purple)
+        }
+        .interactiveDismissDisabled()
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    RoutineField(label: "Routine name", text: $name)
+                    if sessionID == nil {
+                        RoutineChoice(label: "Category", selection: $categoryID,
+                                      options: [(nil, "Uncategorized")] + (model.records.routineCategories ?? []).map { (Optional($0.id), $0.name) })
+                    }
+                }
+                if !rows.isEmpty { MiniMuscleMap(involvement: involvement, height: sessionID == nil ? 130 : 92) }
+            }
+            if sessionID != nil { Hint("Changes apply to this workout only.") }
+            else if original != nil { Hint("Saving creates a routine version for future workouts.") }
+        }
+        .panel()
+    }
+
+    private var involvement: MuscleInvolvement { MuscleInvolvement(rows.compactMap { $0.exercise.profile ?? model.profile($0.exercise.id) }) }
+
+    private func card(_ row: ExercisePlanDraft) -> some View {
+        let index = rows.firstIndex { $0.id == row.id } ?? 0
+        return RoutineExerciseCard(model: model, unit: unit, row: $rows.routineElement(row), isExpanded: Binding(get: { expanded.contains(row.id) }, set: { open in
+            if open { expanded.insert(row.id) } else { expanded.remove(row.id) }
+        }), first: index == 0, last: index + 1 == rows.count, shift: { move(row.id, to: index + $0) }, remove: { remove(row.id) })
+        .overlay { if dropTarget == row.id { RoundedRectangle(cornerRadius: panelRadius).strokeBorder(Palette.accent, lineWidth: 2).allowsHitTesting(false) } }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first.flatMap(UUID.init(uuidString:)), rows.contains(where: { $0.id == id }) else { return false }
+            move(id, to: index)
+            return true
+        } isTargeted: { over in
+            if over { dropTarget = row.id } else if dropTarget == row.id { dropTarget = nil }
         }
     }
 
-    private func remove(_ offsets: IndexSet) {
-        let removed = Set(offsets.map { rows[$0].id })
-        rows.remove(atOffsets: offsets)
-        for index in groups.indices { groups[index].exerciseIDs.removeAll(where: removed.contains) }
+    private var advanced: some View {
+        DisclosureGroup("Advanced routine options") {
+            VStack(alignment: .leading, spacing: 12) {
+                if sessionID == nil {
+                    RoutineField(label: "New category", text: $categoryName)
+                    Button("Create category", action: createCategory).buttonStyle(SecondaryButton()).disabled(categoryName.trimmed.isEmpty)
+                }
+                ForEach(groups) { group in
+                    RoutineGroupCard(group: $groups.routineElement(group), rows: rows, otherGroups: groups.filter { $0.id != group.id }) {
+                        groups.removeAll { $0.id == group.id }
+                    }
+                }
+                FlowLayout {
+                    Button("Add superset") { addGroup(.superset) }.buttonStyle(SecondaryButton())
+                    Button("Add circuit") { addGroup(.circuit) }.buttonStyle(SecondaryButton())
+                }
+            }
+        }
+        .panel()
+    }
+
+    private var saveBar: some View {
+        VStack(spacing: 8) {
+            RoutineProblem(text: error).frame(maxWidth: .infinity, alignment: .leading)
+            Button(sessionID == nil ? "Save routine" : "Save this workout", action: save)
+                .buttonStyle(PrimaryButton(fullWidth: true)).disabled(name.trimmed.isEmpty || rows.isEmpty)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: 590).frame(maxWidth: .infinity)
+        .background(Palette.background.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { RoutineRule() }
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    private func move(_ id: UUID, to target: Int) {
+        guard let from = rows.firstIndex(where: { $0.id == id }), rows.indices.contains(target), from != target else { return }
+        withAnimation(calm ? nil : .easeOut(duration: 0.2)) { rows.insert(rows.remove(at: from), at: target) }
+    }
+
+    private func remove(_ id: UUID) {
+        rows.removeAll { $0.id == id }
+        expanded.remove(id)
+        for index in groups.indices { groups[index].exerciseIDs.removeAll { $0 == id } }
         groups.removeAll { $0.exerciseIDs.count < 2 }
     }
 
@@ -117,24 +153,23 @@ struct RoutineEditor: View {
 
     private func createCategory() {
         let category = RoutineCategory(name: categoryName.trimmed)
-        if model.addRoutineCategory(category) {
+        error = model.routineProblem(unless: model.addRoutineCategory(category))
+        if error == nil {
             categoryID = category.id
             categoryName = ""
-            error = nil
         }
     }
 
     private func save() {
-        error = nil
         do {
             let exercises = try rows.map { try $0.planned(unit: unit, allowsUntargetedReps: sessionID != nil) }
-            let saved: Bool
-            if let sessionID {
-                saved = model.editSessionPlan(sessionID, name: name.trimmed, exercises: exercises, groups: groups)
+            let saved = if let sessionID {
+                model.editSessionPlan(sessionID, name: name.trimmed, exercises: exercises, groups: groups)
             } else {
-                saved = model.saveRoutine(id: routineID, name: name.trimmed, exercises: exercises, categoryID: categoryID,
-                                          groups: groups, expectedVersionID: original?.id)
+                model.saveRoutine(id: routineID, name: name.trimmed, exercises: exercises, categoryID: categoryID,
+                                  groups: groups, expectedVersionID: original?.id)
             }
+            error = model.routineProblem(unless: saved)
             if saved { dismiss() }
         } catch { self.error = error.localizedDescription }
     }
@@ -144,61 +179,67 @@ private struct RoutineExercisePicker: View {
     let model: TrainingModel
     let pick: (Exercise) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var query = ExerciseLibraryQuery()
 
     var body: some View {
         NavigationStack {
-            List {
-                let results = ExerciseLibraryQuery(name: name).results(catalog: model.catalog, custom: model.records.exercises,
-                                                                      preferences: model.records.exercisePreferences ?? [:])
-                if results.isEmpty { ContentUnavailableView("No matching exercises", systemImage: "magnifyingglass") }
-                ForEach(results) { exercise in
-                    Button {
-                        pick(exercise)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(exercise.name)
-                            if let profile = exercise.profile {
-                                Text([LibraryEquipment(profile.equipmentKind).label, profile.variation].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(Palette.muted)
-                            }
-                        }
-                        .frame(minHeight: 44)
+            RoutinePage(title: "Add exercise") {
+                RoutineColumns {
+                    RoutineField(label: "Search by name", text: $query.name, prompt: "Bench press")
+                    RoutineChoice(label: "Muscle group", selection: $query.muscle, options: [(nil, "All muscles")] + MuscleGroup.allCases.map { (Optional($0), $0.label) })
+                }
+                .panel()
+                let results = query.results(catalog: model.catalog, custom: model.records.exercises, preferences: model.records.exercisePreferences ?? [:])
+                if results.isEmpty { VStack { CardHeading(title: "No matching exercises") }.panel() }
+                LazyVStack(spacing: 8) {
+                    ForEach(results) { exercise in
+                        Button {
+                            pick(exercise)
+                            dismiss()
+                        } label: { RoutineExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id), symbol: "plus") }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            .searchable(text: $name, prompt: "Search exercises")
-            .navigationTitle("Add exercise")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }
 
-private struct RoutineGroupEditor: View {
+private struct RoutineGroupCard: View {
     @Binding var group: RoutineGroup
     let rows: [ExercisePlanDraft]
     let otherGroups: [RoutineGroup]
+    let remove: () -> Void
+    @State private var open = true
 
     var body: some View {
-        Form {
-            Section("Rounds and rest") {
-                Stepper("Rounds: \(group.rounds)", value: $group.rounds, in: 1...Int.max)
-                LabeledContent("Rest between exercises (sec)") { TextField("0", value: $group.restBetweenExercises, format: .number).keyboardType(.numberPad) }
-                LabeledContent("Rest between rounds (sec)") { TextField("0", value: $group.restBetweenRounds, format: .number).keyboardType(.numberPad) }
-            }
-            Section("Consecutive exercises") {
-                ForEach(rows.indices, id: \.self) { index in
-                    let row = rows[index]
-                    Toggle("\(index + 1). \(row.exercise.name)", isOn: Binding(get: { group.exerciseIDs.contains(row.id) }, set: { included in
-                        if included { group.exerciseIDs.append(row.id) }
-                        else { group.exerciseIDs.removeAll { $0 == row.id } }
-                    }))
-                    .disabled(otherGroups.contains { $0.exerciseIDs.contains(row.id) })
+        DisclosureGroup("\(group.kind.rawValue) · \(group.exerciseIDs.count) exercises", isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 10) {
+                RoutineStepper(label: "Rounds", value: $group.rounds, range: 1...99)
+                RoutineColumns {
+                    RoutineField(label: "Rest between exercises (s)", text: seconds($group.restBetweenExercises), keyboard: .numberPad)
+                    RoutineField(label: "Rest between rounds (s)", text: seconds($group.restBetweenRounds), keyboard: .numberPad)
                 }
+                Text("Consecutive exercises").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                FlowLayout {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        let on = group.exerciseIDs.contains(row.id)
+                        let taken = otherGroups.contains { $0.exerciseIDs.contains(row.id) }
+                        RoutineChip(label: "\(index + 1). \(row.exercise.name)", on: on) {
+                            if on { group.exerciseIDs.removeAll { $0 == row.id } } else { group.exerciseIDs.append(row.id) }
+                        }
+                        .disabled(taken).opacity(taken ? 0.45 : 1)
+                    }
+                }
+                Button("Remove group", action: remove).buttonStyle(RoutineQuietButton())
             }
         }
-        .navigationTitle(group.kind.rawValue)
+        .padding(10).overlay { RoundedRectangle(cornerRadius: panelRadius).strokeBorder(Palette.border).allowsHitTesting(false) }
+    }
+
+    private func seconds(_ value: Binding<Int>) -> Binding<String> {
+        Binding(get: { String(value.wrappedValue) }, set: { value.wrappedValue = Int($0.filter(\.isNumber)) ?? 0 })
     }
 }
 
@@ -268,7 +309,7 @@ private struct ExercisePlanDraft: Identifiable {
     var warmUps: [SetPlanDraft] = []
     var work: [SetPlanDraft] = [SetPlanDraft()]
 
-    var label: String { "\(warmUps.count + work.count) set blocks · \(choice.rawValue)" }
+    var label: String { "\(work.count) working \(work.count == 1 ? "block" : "blocks")" + (warmUps.isEmpty ? "" : " · \(warmUps.count) warm-up") }
 
     init(exercise: Exercise) {
         self.exercise = exercise
@@ -324,7 +365,7 @@ private struct SetPlanDraft: Identifiable {
     private var originalAmount = ""
     private var progressionFloor: Int?
 
-    init(warmUp: Bool = false) { if warmUp { count = "1" } }
+    init() {}
 
     init(_ prescription: SetPrescription, unit: WeightUnit) {
         count = String(prescription.sets)
@@ -418,28 +459,31 @@ struct ProgressionTargetEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Suggested working targets") {
-                    ForEach($draft.work) { $block in SetBlockEditor(block: $block, choice: draft.choice, unit: unit) }
-                    if let error = error ?? model.storageError { Text(error).foregroundStyle(Palette.red) }
-                }
-                Section {
-                    Button("Apply edited targets once") { save(.once) }
-                    if model.records.currentRoutines.contains(where: { $0.id == version.id }) {
-                        Button("Update routine with edits") { save(.routine) }
+            RoutinePage(title: "Edit recommendation") {
+                VStack(alignment: .leading, spacing: 12) {
+                    CardHeading(title: "Suggested working targets")
+                    ForEach(Array(draft.work.enumerated()), id: \.element.id) { index, block in
+                        RoutineSetBlock(block: $draft.work.routineElement(block), title: "Working block \(index + 1)", choice: draft.choice, unit: unit)
                     }
                 }
+                .panel()
+                RoutineProblem(text: error)
+                Button("Apply edited targets once") { save(.once) }.buttonStyle(PrimaryButton(fullWidth: true))
+                if model.records.currentRoutines.contains(where: { $0.id == version.id }) {
+                    Button("Update routine with edits") { save(.routine) }.buttonStyle(SecondaryButton(fullWidth: true))
+                }
             }
-            .navigationTitle("Edit recommendation")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 
     private func save(_ scope: ProgressionScope) {
         do {
-            error = nil
             let edited = try draft.planned(unit: unit, allowsUntargetedReps: false)
-            if model.updateUserData({ try $0.acceptProgression(suggestion, versionID: version.id, rowID: row.id, scope: scope, edited: edited) }) {
+            error = model.routineProblem(unless: model.updateUserData {
+                try $0.acceptProgression(suggestion, versionID: version.id, rowID: row.id, scope: scope, edited: edited)
+            })
+            if error == nil {
                 accepted(scope)
                 dismiss()
             }
@@ -447,68 +491,75 @@ struct ProgressionTargetEditor: View {
     }
 }
 
-private struct ExercisePlanEditor: View {
+/// One exercise in the plan. Drag the handle or use the arrows to reorder.
+private struct RoutineExerciseCard: View {
     let model: TrainingModel
     let unit: WeightUnit
     @Binding var row: ExercisePlanDraft
-    @State private var equipmentName = ""
-    @State private var equipmentKind: EquipmentKind = .machine
+    @Binding var isExpanded: Bool
+    let first: Bool
+    let last: Bool
+    let shift: (Int) -> Void
+    let remove: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        Form {
-            Section("Measurement") {
-                Picker("Track by", selection: $row.choice) { ForEach(MeasurementChoice.allCases) { Text($0.rawValue).tag($0) } }
-                    .onChange(of: row.choice) { clearTargets() }
-                DisclosureGroup("Equipment and rep convention") {
-                    Picker("Equipment", selection: Binding(get: { row.equipment?.id }, set: { id in
-                        row.equipment = model.records.equipment.first { $0.id == id }
-                    })) {
-                        Text("Unspecified").tag(nil as UUID?)
-                        ForEach(model.records.equipment) { Text($0.name).tag(Optional($0.id)) }
-                    }
-                    .onChange(of: row.equipment?.id) { if row.choice == .setting { clearTargets() } }
-                    if row.choice == .weight {
-                        Picker("Load convention", selection: $row.basis) {
-                            Text("Total load").tag(LoadBasis.total)
-                            Text("Per dumbbell").tag(LoadBasis.perDumbbell)
-                        }
-                        .onChange(of: row.basis) { clearTargets() }
-                    }
-                    if row.choice.hasReps {
-                        Picker("Rep counting", selection: $row.counting) {
-                            Text("Total reps").tag(RepCounting.total)
-                            Text("Per side").tag(RepCounting.perSide)
-                            Text("Separate sides").tag(RepCounting.separateSides)
-                        }
-                    }
-                    TextField("New equipment name", text: $equipmentName)
-                    Picker("Equipment type", selection: $equipmentKind) {
-                        ForEach(EquipmentKind.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-                    }
-                    Button("Add equipment") {
-                        let equipment = Equipment(name: equipmentName.trimmed, kind: equipmentKind)
-                        if model.addEquipment(equipment) { row.equipment = equipment; equipmentName = "" }
-                    }
-                    .disabled(equipmentName.trimmed.isEmpty)
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                Image(systemName: "line.3.horizontal").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.muted)
+                    .frame(width: 38, height: 44).contentShape(Rectangle())
+                    .draggable(row.id.uuidString) { Text(row.exercise.name).font(.headline).padding(12).background(Palette.lavender) }
+                    .accessibilityHidden(true)
+                Button { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { isExpanded.toggle() } } label: { title }
+                    .buttonStyle(.plain).accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                arrow("arrow.up", "Move \(row.exercise.name) up", by: -1).disabled(first).opacity(first ? 0.3 : 1)
+                arrow("arrow.down", "Move \(row.exercise.name) down", by: 1).disabled(last).opacity(last ? 0.3 : 1)
             }
-            Section("Working sets") {
-                ForEach($row.work) { $block in SetBlockEditor(block: $block, choice: row.choice, unit: unit) }
-                    .onDelete { if row.work.count > $0.count { row.work.remove(atOffsets: $0) } }
-                Button("Add working set block") { row.work.append(SetPlanDraft()) }
-            }
-            Section {
-                DisclosureGroup("Warm-up sets") {
-                    ForEach($row.warmUps) { $block in SetBlockEditor(block: $block, choice: row.choice, unit: unit) }
-                        .onDelete { row.warmUps.remove(atOffsets: $0) }
-                    Button("Add warm-up set block") { row.warmUps.append(SetPlanDraft(warmUp: true)) }
-                }
-            }
-            if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
+            if isExpanded { fields.padding(.horizontal, 14).padding(.bottom, 6) }
         }
-        .navigationTitle(row.exercise.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditButton() }
+        .padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).surface()
+    }
+
+    private var title: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.exercise.name).font(.headline).foregroundStyle(Palette.ink)
+                Text(row.label).font(.caption).foregroundStyle(Palette.muted)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
+                .rotationEffect(.degrees(isExpanded ? 180 : 0)).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+    }
+
+    private func arrow(_ symbol: String, _ label: String, by offset: Int) -> some View {
+        Button { shift(offset) } label: { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.borderless).tint(Palette.purple).accessibilityLabel(label)
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RoutineChoice(label: "Track by", selection: $row.choice, options: MeasurementChoice.allCases.map { ($0, $0.rawValue) })
+                .onChange(of: row.choice) { clearTargets() }
+            RoutineEquipmentFields(model: model, row: $row, clearTargets: clearTargets)
+            ForEach(Array(row.work.enumerated()), id: \.element.id) { index, block in
+                RoutineSetBlock(block: $row.work.routineElement(block), title: "Working block \(index + 1)", choice: row.choice, unit: unit,
+                                remove: row.work.count > 1 ? { row.work.removeAll { $0.id == block.id } } : nil)
+            }
+            Button("Add working set block") { row.work.append(SetPlanDraft()) }.buttonStyle(SecondaryButton())
+            DisclosureGroup("Warm-up sets") {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(row.warmUps.enumerated()), id: \.element.id) { index, block in
+                        RoutineSetBlock(block: $row.warmUps.routineElement(block), title: "Warm-up block \(index + 1)", choice: row.choice, unit: unit,
+                                        remove: { row.warmUps.removeAll { $0.id == block.id } })
+                    }
+                    Button("Add warm-up set block") { row.warmUps.append(SetPlanDraft()) }.buttonStyle(SecondaryButton())
+                }
+            }
+            Button("Remove exercise", action: remove).buttonStyle(RoutineQuietButton())
+        }
     }
 
     private func clearTargets() {
@@ -517,39 +568,92 @@ private struct ExercisePlanEditor: View {
     }
 }
 
-private struct SetBlockEditor: View {
-    @Binding var block: SetPlanDraft
-    let choice: MeasurementChoice
-    let unit: WeightUnit
+private struct RoutineEquipmentFields: View {
+    let model: TrainingModel
+    @Binding var row: ExercisePlanDraft
+    let clearTargets: () -> Void
+    @State private var name = ""
+    @State private var kind: EquipmentKind = .machine
+    @State private var problem: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            field("Sets", value: $block.count)
-            if choice.hasReps {
-                field("Minimum reps", value: $block.minReps)
-                field("Maximum reps", value: $block.maxReps)
+        DisclosureGroup("Equipment and rep convention") {
+            VStack(alignment: .leading, spacing: 10) {
+                RoutineChoice(label: "Equipment", selection: Binding(get: { row.equipment?.id }, set: { id in
+                    row.equipment = model.records.equipment.first { $0.id == id }
+                    if row.choice == .setting { clearTargets() }
+                }), options: [(nil, "Unspecified")] + model.records.equipment.map { (Optional($0.id), $0.name) })
+                RoutineColumns {
+                    if row.choice == .weight {
+                        RoutineChoice(label: "Load convention", selection: $row.basis, options: [(.total, "Total load"), (.perDumbbell, "Per dumbbell")])
+                            .onChange(of: row.basis) { clearTargets() }
+                    }
+                    if row.choice.hasReps {
+                        RoutineChoice(label: "Rep counting", selection: $row.counting, options: [(.total, "Total reps"), (.perSide, "Per side"), (.separateSides, "Separate sides")])
+                    }
+                }
+                RoutineRule()
+                RoutineColumns {
+                    RoutineField(label: "New equipment name", text: $name)
+                    RoutineChoice(label: "Equipment type", selection: $kind, options: EquipmentKind.allCases.map { ($0, $0.rawValue.capitalized) })
+                }
+                Button("Add equipment", action: add).buttonStyle(SecondaryButton()).disabled(name.trimmed.isEmpty)
+                RoutineProblem(text: problem)
             }
-            if choice != .bodyweight {
-                LabeledContent(choice.targetLabel(unit)) {
-                    TextField("Optional", text: $block.amount).keyboardType(choice == .setting ? .default : .decimalPad)
+        }
+    }
+
+    private func add() {
+        let equipment = Equipment(name: name.trimmed, kind: kind)
+        problem = model.routineProblem(unless: model.addEquipment(equipment))
+        guard problem == nil else { return }
+        row.equipment = equipment
+        name = ""
+        if row.choice == .setting { clearTargets() }
+    }
+}
+
+private struct RoutineSetBlock: View {
+    @Binding var block: SetPlanDraft
+    let title: String
+    let choice: MeasurementChoice
+    let unit: WeightUnit
+    var remove: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple)
+                Spacer(minLength: 8)
+                if let remove { Button("Remove", action: remove).buttonStyle(RoutineQuietButton()).accessibilityLabel("Remove \(title.lowercased())") }
+            }
+            RoutineColumns(count: 3) {
+                RoutineField(label: "Sets", text: $block.count, keyboard: .numberPad)
+                if choice.hasReps {
+                    RoutineField(label: "Min reps", text: $block.minReps, spoken: "Minimum reps", keyboard: .numberPad)
+                    RoutineField(label: "Max reps", text: $block.maxReps, spoken: "Maximum reps", keyboard: .numberPad)
                 }
             }
-            field("Rest (seconds)", value: $block.rest)
+            RoutineColumns {
+                if choice != .bodyweight {
+                    RoutineField(label: choice.targetLabel(unit), text: $block.amount, prompt: "Optional", keyboard: choice == .setting ? .default : .decimalPad)
+                }
+                RoutineField(label: "Rest (seconds)", text: $block.rest, prompt: "Optional", keyboard: .numberPad)
+            }
             DisclosureGroup("Set structure and effort") {
-                Picker("Set structure", selection: $block.structure) { ForEach(SetStructure.allCases) { Text($0.rawValue).tag($0) } }
-                if choice.hasReps { Toggle("AMRAP", isOn: $block.amrap) }
-                Picker("Target effort", selection: $block.effortChoice) { ForEach(EffortChoice.allCases) { Text($0.rawValue).tag($0) } }
-                if block.effortChoice == .rir || block.effortChoice == .rpe {
-                    LabeledContent(block.effortChoice.rawValue) { TextField("Target", text: $block.effortValue).keyboardType(.decimalPad) }
+                VStack(alignment: .leading, spacing: 10) {
+                    RoutineColumns {
+                        RoutineChoice(label: "Set structure", selection: $block.structure, options: SetStructure.allCases.map { ($0, $0.rawValue) })
+                        RoutineChoice(label: "Target effort", selection: $block.effortChoice, options: EffortChoice.allCases.map { ($0, $0.rawValue) })
+                    }
+                    if block.effortChoice == .rir || block.effortChoice == .rpe {
+                        RoutineField(label: block.effortChoice.rawValue, text: $block.effortValue, spoken: "Target \(block.effortChoice.rawValue)", keyboard: .decimalPad)
+                    }
+                    if choice.hasReps { Toggle("AMRAP", isOn: $block.amrap).font(.subheadline).frame(minHeight: 44).accessibilityLabel("As many reps as possible") }
                 }
             }
         }
-        .textFieldStyle(.roundedBorder)
-        .padding(.vertical, 5)
-    }
-
-    private func field(_ title: String, value: Binding<String>) -> some View {
-        LabeledContent(title) { TextField(title, text: value).keyboardType(.numberPad) }
+        .padding(10).overlay { RoundedRectangle(cornerRadius: panelRadius).strokeBorder(Palette.border).allowsHitTesting(false) }
     }
 }
 
