@@ -31,7 +31,7 @@ struct AccountSummary: Equatable {
 
     init(_ records: TrainingRecords?) {
         workouts = records?.sessions.count ?? 0
-        routines = records?.routines.count ?? 0
+        routines = records?.currentRoutines.count ?? 0
         latest = records?.sessions.map(\.localDate).max()
     }
 

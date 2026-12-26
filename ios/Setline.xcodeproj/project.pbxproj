@@ -148,6 +148,8 @@
 		100000000000000000009030 /* Outfit.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009029 /* Outfit.ttf */; };
 		100000000000000000009032 /* MainHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009031 /* MainHeader.swift */; };
 		100000000000000000009034 /* MainTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009033 /* MainTabBar.swift */; };
+		100000000000000000009036 /* StarterPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009035 /* StarterPlans.swift */; };
+		100000000000000000009038 /* StarterPlansScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009037 /* StarterPlansScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -286,6 +288,8 @@
 		100000000000000000009029 /* Outfit.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Outfit.ttf"; sourceTree = "<group>"; };
 		100000000000000000009031 /* MainHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainHeader.swift"; sourceTree = "<group>"; };
 		100000000000000000009033 /* MainTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainTabBar.swift"; sourceTree = "<group>"; };
+		100000000000000000009035 /* StarterPlans.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/StarterPlans.swift"; sourceTree = "<group>"; };
+		100000000000000000009037 /* StarterPlansScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StarterPlansScreen.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -308,6 +312,8 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009037 /* StarterPlansScreen.swift */,
+				100000000000000000009035 /* StarterPlans.swift */,
 				100000000000000000009033 /* MainTabBar.swift */,
 				100000000000000000009031 /* MainHeader.swift */,
 				100000000000000000009021 /* BodyMapArt.swift */,
@@ -515,6 +521,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009038 /* StarterPlansScreen.swift in Sources */,
+				100000000000000000009036 /* StarterPlans.swift in Sources */,
 				100000000000000000009034 /* MainTabBar.swift in Sources */,
 				100000000000000000009032 /* MainHeader.swift in Sources */,
 				100000000000000000009022 /* BodyMapArt.swift in Sources */,

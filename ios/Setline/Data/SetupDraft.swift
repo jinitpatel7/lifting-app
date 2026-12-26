@@ -17,6 +17,10 @@ struct SetupDraft: Equatable {
     private(set) var liftID: UUID?
     private(set) var liftName: String?
     var liftTarget = 0.0
+    var plan: Plan?
+
+    /// A starter plan's ID, or the person's own workouts.
+    enum Plan: Equatable { case starter(String), own }
 
     static let weightStep = 0.5
     static func weights(_ unit: WeightUnit) -> ClosedRange<Double> { unit == .lb ? 50...800 : 25...360 }
@@ -63,6 +67,7 @@ struct SetupDraft: Equatable {
         case .experience: experience != nil
         case .focus: focus != nil
         case .lift: liftID != nil
+        case .plan: plan != nil
         default: true
         }
     }
@@ -73,6 +78,9 @@ struct SetupDraft: Equatable {
         let records = store.records, saved = Self(records: records, unit: unit), profile = records.profile
         switch step {
         case .units, .summary: break
+        case .plan:
+            guard case .starter(let id) = plan, let choice = StarterPlan.all.first(where: { $0.id == id }) else { return }
+            try store.addStarterPlan(choice, weekdays: records.hasSchedule ? nil : StarterPlan.weekdays(for: choice.days), today: today)
         case .name: try store.updateProfile(on: today) { $0.name = name }
         case .sex: try store.updateProfile(on: today) { $0.sex = sex; $0.chosenFigure = sex == .unspecified ? figure : nil }
         case .birthDate: try store.updateProfile(on: today) { $0.birthDate = birthDate }
@@ -121,7 +129,7 @@ struct SetupDraft: Equatable {
             case .bodyFat: profile.bodyFatPercent = nil
             case .experience: profile.experience = nil
             case .focus: profile.focus = nil
-            case .units, .weight, .targetWeight, .weekly, .lift, .summary: break
+            case .units, .weight, .targetWeight, .weekly, .lift, .plan, .summary: break
             }
         }
     }

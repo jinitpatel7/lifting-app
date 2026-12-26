@@ -29,7 +29,13 @@ struct TrainingRecords: Codable, Equatable {
 
     var activeSession: WorkoutSession? { sessions.first { $0.completedAt == nil } }
     var currentRoutines: [RoutineVersion] {
-        routines.compactMap { version($0.currentVersionID) }
+        routines.compactMap { $0.deletedAt == nil ? version($0.currentVersionID) : nil }
+    }
+
+    /// Every version a person can still choose, newest first. Deleted routines are left out.
+    var availableVersions: [RoutineVersion] {
+        let deleted = Set(routines.compactMap { $0.deletedAt == nil ? nil : $0.id })
+        return routineVersions.reversed().filter { !deleted.contains($0.routineID) }
     }
 
     func version(_ id: UUID) -> RoutineVersion? { routineVersions.first { $0.id == id } }
@@ -149,7 +155,7 @@ struct TrainingFiles {
 @MainActor
 final class TrainingRepository {
     private let files: TrainingFiles
-    private let catalog: [Exercise]
+    let catalog: [Exercise]
     private(set) var records: TrainingRecords
 
     init(files: TrainingFiles, catalog: [Exercise] = []) throws {

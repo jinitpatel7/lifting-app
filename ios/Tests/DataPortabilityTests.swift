@@ -63,6 +63,53 @@ final class DataPortabilityTests: XCTestCase {
         }
     }
 
+    @MainActor func testSpreadsheetForOtherApps() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SetlineCSV-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try TrainingRepository(files: TrainingFiles(directory: directory), catalog: shippedCatalog.map(\.exercise))
+        let gear = Equipment(name: "Dumbbells", kind: .dumbbell)
+        try store.addEquipment(gear)
+        func row(_ name: String, _ prescription: SetPrescription, warmUps: [SetPrescription]? = nil) -> PlannedExercise {
+            PlannedExercise(variant: store.catalog.first { $0.name == name }!.usualVariant(equipment: [gear]), prescription: prescription, warmUps: warmUps)
+        }
+        let reps = SetPrescription(sets: 1, reps: RepRange(minimum: 5, maximum: 8))
+        let rows = [row("Barbell Bench Press", SetPrescription(sets: 2, reps: RepRange(minimum: 5, maximum: 8)), warmUps: [reps]), row("One-Arm Dumbbell Row", reps), row("Pull-Up", reps),
+                    row("Assisted Pull-Up", reps), row("Plank", SetPrescription(sets: 1)), row("Rowing Machine", SetPrescription(sets: 1))]
+        let version = try store.saveRoutine(name: "Push, \"heavy\"", exercises: rows)
+        let start = try Date("2026-11-20T18:30:00Z", strategy: .iso8601)
+        let session = try store.startSession(versionID: version.id, at: start, timeZone: .gmt)
+        try store.prepareWorkoutLog(session.id)
+        let log = try XCTUnwrap(store.records.activeSession?.workoutLog)
+        func save(_ exercise: Int, _ set: Int, _ repetitions: Repetitions?, _ amount: SetAmount?, rir: Int? = nil) throws {
+            let logged = log.exercises[exercise].rows[set]
+            try store.saveSet(PerformedSet(id: logged.id, plannedExerciseID: rows[exercise].id, order: set + 1, repetitions: repetitions, amount: amount,
+                recordedAt: start.addingTimeInterval(60), purpose: logged.purpose, actualRIR: rir), in: session.id)
+        }
+        try save(0, 0, .total(8), .weight(Mass(45, unit: .lb)!))
+        try save(0, 1, .total(6), .weight(Mass(185, unit: .lb)!), rir: 2)
+        try save(1, 0, .perSide(8), .weight(Mass(60, unit: .lb)!))
+        try save(2, 0, .total(7), nil)
+        try save(3, 0, .total(5), .assistance(Mass(40, unit: .lb)!))
+        try save(4, 0, nil, .durationSeconds(45))
+        try save(5, 0, nil, .distanceMeters(1609.344))
+        try store.finishSession(session.id, early: true, at: start.addingTimeInterval(65 * 60))
+        _ = try store.startSession(versionID: version.id, at: start.addingTimeInterval(86400), timeZone: .gmt)
+
+        let lines = TrainingCSV.portable(store.records, unit: .lb, options: ShareOptions(effort: true), warmUps: false).components(separatedBy: "\r\n").filter { !$0.isEmpty }
+        let head = "\"2026-11-20 18:30:00\",\"Push, \"\"heavy\"\"\",\"1h 5m\","
+        XCTAssertEqual(lines, ["\"Date\",\"Workout Name\",\"Duration\",\"Exercise Name\",\"Set Order\",\"Weight\",\"Reps\",\"Distance\",\"Seconds\",\"Notes\",\"Workout Notes\",\"RPE\"",
+            head + "\"Barbell Bench Press\",\"1\",\"185\",\"6\",\"\",\"\",\"\",\"\",\"8\"",
+            head + "\"One-Arm Dumbbell Row\",\"1\",\"60\",\"8\",\"\",\"\",\"Each side\",\"\",\"\"",
+            head + "\"Pull-Up\",\"1\",\"0\",\"7\",\"\",\"\",\"\",\"\",\"\"",
+            head + "\"Assisted Pull-Up\",\"1\",\"\",\"5\",\"\",\"\",\"Assisted 40 lb\",\"\",\"\"",
+            head + "\"Plank\",\"1\",\"\",\"\",\"\",\"45\",\"\",\"\",\"\"",
+            head + "\"Rowing Machine\",\"1\",\"\",\"\",\"1\",\"\",\"\",\"\",\"\""])
+        let metric = TrainingCSV.portable(store.records, unit: .kg, options: ShareOptions(), warmUps: true)
+        XCTAssertTrue(metric.contains("\"W\",\"20.41\",\"8\"")); XCTAssertTrue(metric.contains("\"83.91\"")); XCTAssertTrue(metric.contains("\"1.61\""))
+        try store.saveBodyweight(try XCTUnwrap(Mass(175.5, unit: .lb)), on: try XCTUnwrap(WorkoutDate("2026-11-20")))
+        XCTAssertEqual(TrainingCSV.weighIns(store.records, unit: .lb), "\"Date\",\"Weight (lb)\"\r\n\"2026-11-20\",\"175.5\"\r\n")
+    }
+
     func testPortableRoutineKeepsTypedTargetsAndRejectsAnEquivalentSecondImport() throws {
         let exercise = Exercise(name: "Press", profile: ExerciseProfile(equipmentKind: .dumbbell, setup: "Private setup"))
         let equipment = Equipment(name: "Dumbbell rack", kind: .dumbbell)

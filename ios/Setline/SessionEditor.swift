@@ -62,7 +62,7 @@ struct SessionEditor: View {
     @ViewBuilder private var details: some View {
         Picker("Routine template", selection: $draft.versionID) {
             Text("Standalone workout").tag(nil as UUID?)
-            ForEach(model.records.routineVersions.reversed()) { version in
+            ForEach(model.records.availableVersions) { version in
                 Text("\(version.name) · v\(version.revision)").tag(Optional(version.id))
             }
         }.onChange(of: draft.versionID) { selectTemplate() }

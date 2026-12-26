@@ -36,7 +36,7 @@ private struct ScheduleVersionPicker: View {
 
     var body: some View {
         RoutineChoice(label: "Routine version", selection: $selection, options: [(nil, "Choose")]
-            + records.routineVersions.reversed().map { (Optional($0.id), "\($0.name) · v\($0.revision)") })
+            + records.availableVersions.map { (Optional($0.id), "\($0.name) · v\($0.revision)") })
     }
 }
 

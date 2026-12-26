@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Signing in, recovering and managing an account. Opened from Settings and from the landing screen.
 struct AccountSheet: View {
-    enum Step: Equatable { case home, email(create: Bool), confirm(String), recover, recoverCode(RecoveryTarget), newPassword, phone, phoneCode(String) }
+    enum Step: Equatable { case home, email(create: Bool), confirm(String), recover, recoverCode(String), newPassword }
 
     let account: AccountModel
     var start: Step = .home
@@ -55,27 +55,18 @@ struct AccountSheet: View {
         return switch step {
         case .home: "Account"
         case .email(let create): create ? "Create account" : "Sign in"
-        case .confirm, .recoverCode, .phoneCode: "Enter code"
+        case .confirm, .recoverCode: "Enter code"
         case .recover: "Reset password"
         case .newPassword: "New password"
-        case .phone: "Recovery phone"
         }
     }
 
     @ViewBuilder private var content: some View {
         if account.user != nil {
-            switch step {
-            case .phone: AccountPhoneStep(account: account, form: form, sent: { go(.phoneCode($0)) })
-            case .phoneCode(let phone):
-                AccountCodeStep(target: phone, form: form, resend: { try await account.client?.sendPhoneCode(phone) }) { code in
-                    if let user = try await account.client?.confirmPhone(phone, code: code) { account.updated(user) }
-                    path = []
-                }
-            default: AccountDetails(account: account, form: form, addPhone: { go(.phone) }, removed: { dismiss(); removed() })
-            }
+            AccountDetails(account: account, form: form, removed: { dismiss(); removed() })
         } else {
             switch step {
-            case .home, .phone, .phoneCode: AccountProviderButtons(account: account, form: form, email: { go(.email(create: $0)) }).panel()
+            case .home: AccountProviderButtons(account: account, form: form, email: { go(.email(create: $0)) }).panel()
             case .email(let create):
                 AccountEmailStep(account: account, form: form, create: create, confirm: { go(.confirm($0)) }, recover: { go(.recover) },
                                  swap: { if path.isEmpty { path = [.email(create: !create)] } else { path[path.count - 1] = .email(create: !create) } })
@@ -84,9 +75,9 @@ struct AccountSheet: View {
                     if let user = try await account.client?.confirm(email: email, code: code) { await account.signedIn(user) }
                 }
             case .recover: AccountRecoverStep(account: account, form: form, sent: { go(.recoverCode($0)) })
-            case .recoverCode(let target):
-                AccountCodeStep(target: target.label, conditional: true, form: form, resend: { try await account.client?.sendRecovery(to: target) }) { code in
-                    try await account.client?.verifyRecovery(target, code: code)
+            case .recoverCode(let email):
+                AccountCodeStep(target: email, conditional: true, form: form, resend: { try await account.client?.sendRecovery(to: email) }) { code in
+                    try await account.client?.verifyRecovery(email, code: code)
                     path = [.newPassword]
                 }
             case .newPassword: AccountNewPasswordStep(account: account, form: form)
@@ -107,9 +98,8 @@ struct AccountSheet: View {
         case "email": path = [.email(create: false)]
         case "code": path = [.confirm("lifter@example.com")]
         case "recover": path = [.recover]
-        case "recoverCode": path = [.recoverCode(.phone("+15555550123"))]
+        case "recoverCode": path = [.recoverCode("lifter@example.com")]
         case "password": path = [.newPassword]
-        case "phone": path = [.phone]
         default: break
         }
     }
@@ -228,7 +218,7 @@ private struct AccountEmailStep: View {
     @State private var email = ""
     @State private var password = ""
 
-    private var valid: Bool { RecoveryTarget.email(from: email) != nil && (create ? password.count >= Self.minimum : !password.isEmpty) }
+    private var valid: Bool { AccountEmail.read(email) != nil && (create ? password.count >= Self.minimum : !password.isEmpty) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -246,7 +236,7 @@ private struct AccountEmailStep: View {
     }
 
     private func submit() {
-        guard valid, let email = RecoveryTarget.email(from: email), let client = account.client else { return }
+        guard valid, let email = AccountEmail.read(email), let client = account.client else { return }
         form.run {
             if create {
                 if let user = try await client.signUp(email: email, password: password) { await account.signedIn(user) } else { confirm(email) }
@@ -304,34 +294,22 @@ private struct AccountCodeStep: View {
 }
 
 private struct AccountRecoverStep: View {
-    private enum Way: String, CaseIterable, Identifiable { case email = "Email", phone = "Phone"; var id: Self { self } }
     let account: AccountModel
     let form: AccountForm
-    let sent: (RecoveryTarget) -> Void
-    @State private var way = Way.email
+    let sent: (String) -> Void
     @State private var email = ""
-    @State private var phone = "+"
-
-    private var target: RecoveryTarget? {
-        way == .email ? RecoveryTarget.email(from: email).map(RecoveryTarget.email) : RecoveryTarget.phone(from: phone).map(RecoveryTarget.phone)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SelectionControl(label: "Send the code by", selection: $way, options: Way.allCases, title: \.rawValue)
-            if way == .email { AccountField(label: "Email", text: $email, content: .username, keyboard: .emailAddress, submit: submit) }
-            else {
-                AccountField(label: "Recovery phone", text: $phone, content: .telephoneNumber, keyboard: .phonePad)
-                Hint("Start with + and the country code")
-            }
-            Button("Send code", action: submit).buttonStyle(PrimaryButton(fullWidth: true)).disabled(target == nil)
+            AccountField(label: "Email", text: $email, content: .username, keyboard: .emailAddress, submit: submit)
+            Button("Send code", action: submit).buttonStyle(PrimaryButton(fullWidth: true)).disabled(AccountEmail.read(email) == nil)
         }
         .panel()
     }
 
     private func submit() {
-        guard let target, let client = account.client else { return }
-        form.run { try await client.sendRecovery(to: target); sent(target) }
+        guard let email = AccountEmail.read(email), let client = account.client else { return }
+        form.run { try await client.sendRecovery(to: email); sent(email) }
     }
 }
 
@@ -354,25 +332,5 @@ private struct AccountNewPasswordStep: View {
     private func submit() {
         guard valid, let client = account.client else { return }
         form.run { await account.signedIn(try await client.setRecoveredPassword(password)) }
-    }
-}
-
-private struct AccountPhoneStep: View {
-    let account: AccountModel
-    let form: AccountForm
-    let sent: (String) -> Void
-    @State private var phone = "+"
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            AccountField(label: "Phone", text: $phone, content: .telephoneNumber, keyboard: .phonePad)
-            Hint("Start with + and the country code. Only used to get back into your account.")
-            Button("Text me a code") {
-                guard let number = RecoveryTarget.phone(from: phone), let client = account.client else { return }
-                form.run { try await client.sendPhoneCode(number); sent(number) }
-            }
-            .buttonStyle(PrimaryButton(fullWidth: true)).disabled(RecoveryTarget.phone(from: phone) == nil)
-        }
-        .panel()
     }
 }

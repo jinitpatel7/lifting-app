@@ -57,7 +57,7 @@ struct RoutineEditor: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(isPresented: $picking) {
                 RoutineExercisePicker(model: model) { exercise in
-                    let row = ExercisePlanDraft(exercise: exercise)
+                    let row = ExercisePlanDraft(exercise: exercise, equipment: model.records.equipment)
                     rows.append(row)
                     expanded.insert(row.id)
                 }
@@ -187,6 +187,8 @@ private struct RoutineExercisePicker: View {
                 RoutineColumns {
                     RoutineField(label: "Search by name", text: $query.name, prompt: "Bench press")
                     RoutineChoice(label: "Muscle group", selection: $query.muscle, options: [(nil, "All muscles")] + MuscleGroup.allCases.map { (Optional($0), $0.label) })
+                    RoutineChoice(label: "Equipment", selection: $query.equipment, options: [(nil, "All equipment")] + LibraryEquipment.choices.map { (Optional($0), $0.label) })
+                    RoutineChoice(label: "Collection", selection: $query.collection, options: [ExerciseCollection.all, .favorites, .custom].map { ($0, $0.rawValue) })
                 }
                 .panel()
                 let results = query.results(catalog: model.catalog, custom: model.records.exercises, preferences: model.records.exercisePreferences ?? [:])
@@ -311,9 +313,13 @@ private struct ExercisePlanDraft: Identifiable {
 
     var label: String { "\(work.count) working \(work.count == 1 ? "block" : "blocks")" + (warmUps.isEmpty ? "" : " · \(warmUps.count) warm-up") }
 
-    init(exercise: Exercise) {
+    init(exercise: Exercise, equipment: [Equipment]) {
+        let usual = exercise.usualVariant(equipment: equipment)
         self.exercise = exercise
-        choice = exercise.profile != nil && exercise.profile?.equipmentKind == nil ? .bodyweight : .weight
+        self.equipment = usual.equipment
+        choice = MeasurementChoice(usual.measurement)
+        if case .weightReps(let loadBasis, _) = usual.measurement { basis = loadBasis }
+        counting = usual.measurement.repCounting ?? .total
     }
 
     init(_ entry: PlannedExercise, unit: WeightUnit) {

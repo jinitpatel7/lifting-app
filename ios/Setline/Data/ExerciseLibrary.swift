@@ -18,8 +18,8 @@ enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
 }
 
 enum MovementPattern: String, Codable, CaseIterable, Identifiable {
-    case horizontalPush, verticalPush, horizontalPull, verticalPull, squat, hinge
-    case elbowFlexion, elbowExtension, kneeFlexion, ankleExtension, carry, core, other
+    case horizontalPush, verticalPush, horizontalPull, verticalPull, squat, hinge, lunge
+    case chestFly, shoulderRaise, shrug, elbowFlexion, elbowExtension, kneeFlexion, kneeExtension, ankleExtension, hipSide, carry, core, other
 
     var id: Self { self }
     var label: String {
@@ -28,6 +28,10 @@ enum MovementPattern: String, Codable, CaseIterable, Identifiable {
         case .verticalPush: "Vertical push"
         case .horizontalPull: "Horizontal pull"
         case .verticalPull: "Vertical pull"
+        case .chestFly: "Chest fly"
+        case .shoulderRaise: "Shoulder raise"
+        case .hipSide: "Hip abduction and adduction"
+        case .kneeExtension: "Knee extension"
         case .elbowFlexion: "Elbow flexion"
         case .elbowExtension: "Elbow extension"
         case .kneeFlexion: "Knee flexion"
@@ -36,6 +40,9 @@ enum MovementPattern: String, Codable, CaseIterable, Identifiable {
         }
     }
 }
+
+/// How an exercise is logged when it is not weight or bodyweight for reps.
+enum ExerciseTracking: String, Codable { case duration, distance, assistance }
 
 struct CatalogExercise: Decodable {
     let id: UUID
@@ -46,6 +53,8 @@ struct CatalogExercise: Decodable {
     let variation: String?
     let primary: [MuscleGroup]
     let secondary: [MuscleGroup]
+    let tracking: ExerciseTracking?
+    let perSide: Bool?
     let setup: String
     let cues: String
     let machineSetup: MachineSetup?
@@ -55,7 +64,8 @@ struct CatalogExercise: Decodable {
         Exercise(id: id, name: name, createdAt: Date(timeIntervalSince1970: 0),
                  profile: ExerciseProfile(pattern: pattern, equipmentKind: equipment, variation: variation ?? "",
                                           primary: primary, secondary: secondary, setup: setup, cues: cues,
-                                          machineSetup: machineSetup ?? MachineSetup(), demonstration: demonstration))
+                                          machineSetup: machineSetup ?? MachineSetup(), demonstration: demonstration,
+                                          tracking: tracking, perSide: perSide))
     }
 
     static func load(from bundle: Bundle = .main) -> [Self] {
@@ -111,8 +121,26 @@ struct ExerciseProfile: Codable, Equatable {
     var cues: String = ""
     var machineSetup: MachineSetup = MachineSetup()
     var demonstration: ExerciseDemonstration? = nil
+    var tracking: ExerciseTracking? = nil
+    /// Whether reps are counted for each arm or leg.
+    var perSide: Bool? = nil
 
     var muscles: Set<MuscleGroup> { Set(primary + secondary) }
+}
+
+extension Exercise {
+    /// How this exercise is logged until the person chooses otherwise. A saved set of dumbbells means loads are per dumbbell.
+    func usualVariant(equipment: [Equipment]) -> ExerciseVariant {
+        let gear = profile?.equipmentKind == .dumbbell ? equipment.first { $0.kind == .dumbbell } : nil
+        let reps: RepCounting = profile?.perSide == true ? .perSide : .total
+        let measurement: Measurement = switch profile?.tracking {
+        case .duration: .duration
+        case .distance: .distance
+        case .assistance: .assistance(reps: reps)
+        case nil: profile != nil && profile?.equipmentKind == nil ? .bodyweight(reps: reps) : .weightReps(basis: gear == nil ? .total : .perDumbbell, reps: reps)
+        }
+        return ExerciseVariant(exercise: self, equipment: gear, measurement: measurement)
+    }
 }
 
 struct ExercisePreference: Codable, Equatable {
@@ -125,6 +153,13 @@ enum ExerciseCollection: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+private extension Exercise {
+    /// Matches a typed word in the name, the variation or the equipment, so "dumbbell bench" finds a dumbbell press on a bench.
+    func answers(to word: Substring) -> Bool {
+        [name, profile?.variation ?? "", profile.map { LibraryEquipment($0.equipmentKind).label } ?? ""].contains { $0.localizedStandardContains(word) }
+    }
+}
+
 struct ExerciseLibraryQuery {
     var name = ""
     var muscle: MuscleGroup? = nil
@@ -134,14 +169,14 @@ struct ExerciseLibraryQuery {
 
     func results(catalog: [Exercise], custom: [Exercise], preferences: [String: ExercisePreference]) -> [Exercise] {
         let customIDs = Set(custom.map(\.id))
-        let keyword = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = name.split(whereSeparator: \.isWhitespace)
         return (catalog + custom).filter { exercise in
             let preference = preferences[exercise.id.uuidString] ?? ExercisePreference()
             let visible = collection == .excluded ? preference.excluded : !preference.excluded
             return visible
                 && (collection != .favorites || preference.favorite)
                 && (collection != .custom || customIDs.contains(exercise.id))
-                && (keyword.isEmpty || exercise.name.localizedStandardContains(keyword))
+                && words.allSatisfy { exercise.answers(to: $0) }
                 && (muscle.map { exercise.profile?.muscles.contains($0) == true } ?? true)
                 && (equipment == nil || exercise.profile.map { LibraryEquipment($0.equipmentKind) } == equipment)
                 && (pattern == nil || exercise.profile?.pattern == pattern)
@@ -159,6 +194,8 @@ struct ExerciseLibraryQuery {
             let left = Set(lhs.profile?.primary ?? []).intersection(profile.primary).count
             let right = Set(rhs.profile?.primary ?? []).intersection(profile.primary).count
             if left != right { return left > right }
+            let sameMove = lhs.profile?.pattern == profile.pattern
+            if sameMove != (rhs.profile?.pattern == profile.pattern) { return sameMove }
             return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
     }

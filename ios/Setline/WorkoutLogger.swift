@@ -240,7 +240,7 @@ struct WorkoutLogger: View {
                 FlowLayout(spacing: 8) {
                     Button("Add exercise") { sheet = .add }
                     Button("Edit this workout") { sheet = .plan }
-                    if model.records.routines.contains(where: { $0.id == session.plan.routineID }) { Button("Update routine") { confirm = .routine } }
+                    if model.records.currentRoutines.contains(where: { $0.routineID == session.plan.routineID }) { Button("Update routine") { confirm = .routine } }
                     Button("End early") { confirm = .early }
                 }
                 .buttonStyle(SecondaryButton())

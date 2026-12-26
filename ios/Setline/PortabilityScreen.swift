@@ -21,6 +21,29 @@ private struct ShareableRoutine: Transferable {
     }
 }
 
+/// A spreadsheet that is only written once the person picks where it goes.
+private struct TrainingSpreadsheet: Transferable {
+    enum Kind: String { case workouts = "setline-workouts", bodyweight = "setline-bodyweight", detail = "setline-all-sets" }
+    let kind: Kind
+    let records: TrainingRecords
+    let unit: WeightUnit
+    let options: ShareOptions
+    let warmUps: Bool
+
+    private var data: Data {
+        let text = switch kind {
+        case .workouts: TrainingCSV.portable(records, unit: unit, options: options, warmUps: warmUps)
+        case .bodyweight: TrainingCSV.weighIns(records, unit: unit)
+        case .detail: TrainingCSV.workouts(records, options: options)
+        }
+        return Data(text.utf8)
+    }
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .commaSeparatedText) { $0.data }.suggestedFileName { "\($0.kind.rawValue).csv" }
+    }
+}
+
 struct PortabilitySheet: View {
     private enum Review {
         case backup(SetlineBackup), routine(RoutineExchange)
@@ -31,7 +54,9 @@ struct PortabilitySheet: View {
     @Binding var unit: WeightUnit
     @Environment(\.dismiss) private var dismiss
     @State private var options = BackupOptions()
-    @State private var csvOptions = ShareOptions()
+    @State private var csvOptions = ShareOptions(notes: true, effort: true)
+    @State private var csvUnit: WeightUnit = .standard
+    @State private var warmUps = false
     @State private var review: Review?
     @State private var importing = false
     @State private var exporting = false
@@ -49,7 +74,8 @@ struct PortabilitySheet: View {
                 if let status { Text(status).font(.subheadline).foregroundStyle(failed ? Palette.red : Palette.muted) }
             }
             .panelForm()
-            .navigationTitle("Data portability")
+            .navigationTitle("Your data")
+            .onAppear { csvUnit = unit }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Close", systemImage: "xmark") } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in safely { try prepareFile(result.get()) } }
             .fileExporter(isPresented: $exporting, document: output, contentType: contentType, defaultFilename: filename) { result in
@@ -61,19 +87,30 @@ struct PortabilitySheet: View {
 
     private var files: some View {
         Group {
-            Section("Full backup options") {
-                privacyOptions
+            Section("Use in another app") {
+                Picker("Weights in", selection: $csvUnit) { ForEach(WeightUnit.allCases) { Text($0.name).tag($0) } }
+                Toggle("Include notes", isOn: $csvOptions.notes)
+                Toggle("Include effort", isOn: $csvOptions.effort)
+                Toggle("Include warm-up sets", isOn: $warmUps)
+                spreadsheet(.workouts, "Export workouts", icon: "dumbbell").disabled(!model.records.sessions.contains { $0.completedAt != nil })
+                spreadsheet(.bodyweight, "Export bodyweight", icon: "scalemass").disabled(model.records.bodyweightEntries.isEmpty)
+                Text("CSV files for spreadsheets and other training apps.").font(.caption)
+            }
+            Section("Full backup") {
+                DisclosureGroup("What to include") { privacyOptions }
                 Button("Export full backup") { safely { export(try backup().data, type: .json, name: "setline-backup") } }
             }
-            Section("CSV export") {
-                Toggle("Include personal notes", isOn: $csvOptions.notes)
-                Toggle("Include actual effort", isOn: $csvOptions.effort)
-                Button("Export workout CSV") { export(Data(TrainingCSV.workouts(model.records, options: csvOptions).utf8), type: .commaSeparatedText, name: "setline-workouts") }
-                Button("Export bodyweight CSV") { export(Data(TrainingCSV.bodyweight(model.records).utf8), type: .commaSeparatedText, name: "setline-bodyweight") }
-                Text("CSV uses kilograms, seconds, and meters. Bodyweight exports to a separate file.").font(.caption)
+            Section("Every recorded detail") {
+                spreadsheet(.detail, "Export all set data", icon: "tablecells")
+                Text("Includes skipped sets, each side, and machine settings, in kilograms, seconds and meters.").font(.caption)
             }
-            Section { Button("Choose backup or routine file") { importing = true } }
+            Section("Restore") { Button("Choose backup or routine file") { importing = true } }
         }
+    }
+
+    private func spreadsheet(_ kind: TrainingSpreadsheet.Kind, _ title: String, icon: String) -> some View {
+        ShareLink(item: TrainingSpreadsheet(kind: kind, records: model.records, unit: csvUnit, options: csvOptions, warmUps: warmUps),
+                  preview: SharePreview("\(kind.rawValue).csv", icon: Image(systemName: icon))) { Label(title, systemImage: icon) }
     }
 
     private var privacyOptions: some View {
@@ -125,7 +162,7 @@ struct PortabilitySheet: View {
 
     private func counts(_ backup: SetlineBackup) -> String {
         let records = backup.payload.records
-        return "\(records.routines.count) routines · \(records.sessions.count) workouts · \(records.bodyweightEntries.count) weigh-ins · \(records.photos.count) photo references"
+        return "\(records.currentRoutines.count) routines · \(records.sessions.count) workouts · \(records.bodyweightEntries.count) weigh-ins · \(records.photos.count) photo references"
     }
     private func prescription(_ block: RoutineExchange.Block) -> String {
         var text = "\(block.sets) sets"

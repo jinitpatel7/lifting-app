@@ -47,6 +47,7 @@ struct ExerciseLibraryScreen: View {
             }
             .panel()
         }
+        else { Text("\(found.count) \(found.count == 1 ? "exercise" : "exercises")").font(.footnote).foregroundStyle(Palette.muted).contentTransition(.numericText()) }
         LazyVStack(spacing: 8) {
             ForEach(found) { exercise in
                 NavigationLink(value: exercise.id) { RoutineExerciseRow(exercise: exercise, preference: model.exercisePreference(exercise.id)) }.buttonStyle(.plain)
@@ -78,21 +79,24 @@ private struct RoutineLibraryFilters: View {
         VStack(alignment: .leading, spacing: 12) {
             RoutineField(label: "Search by name", text: $query.name, prompt: "Bench press")
             SelectionControl(label: "Collection", selection: $query.collection, options: ExerciseCollection.allCases, title: \.rawValue)
-            HStack(alignment: .center, spacing: 14) {
-                HStack(spacing: 6) {
-                    ForEach(BodySide.allCases) { side in
-                        MuscleFigure(side: side, selection: query.muscle, select: { query.muscle = query.muscle == $0 ? nil : $0 }) { $0 == query.muscle ? Palette.mark : nil }
+            // Typing needs the room for results above the keyboard.
+            if query.name.isEmpty {
+                HStack(alignment: .center, spacing: 14) {
+                    HStack(spacing: 6) {
+                        ForEach(BodySide.allCases) { side in
+                            MuscleFigure(side: side, selection: query.muscle, select: { query.muscle = query.muscle == $0 ? nil : $0 }) { $0 == query.muscle ? Palette.mark : nil }
+                        }
+                    }
+                    .frame(height: 150).fixedSize().accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 10) {
+                        RoutineChoice(label: "Muscle group", selection: $query.muscle, options: [(nil, "All muscles")] + MuscleGroup.allCases.map { (Optional($0), $0.label) })
+                        if query.muscle != nil { Button("Show all") { query.muscle = nil }.buttonStyle(SecondaryButton()).accessibilityLabel("Show all muscles") }
                     }
                 }
-                .frame(height: 150).fixedSize().accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 10) {
-                    RoutineChoice(label: "Muscle group", selection: $query.muscle, options: [(nil, "All muscles")] + MuscleGroup.allCases.map { (Optional($0), $0.label) })
-                    if query.muscle != nil { Button("Show all") { query.muscle = nil }.buttonStyle(SecondaryButton()).accessibilityLabel("Show all muscles") }
+                RoutineColumns {
+                    RoutineChoice(label: "Equipment", selection: $query.equipment, options: [(nil, "All equipment")] + LibraryEquipment.choices.map { (Optional($0), $0.label) })
+                    RoutineChoice(label: "Movement pattern", selection: $query.pattern, options: [(nil, "All patterns")] + MovementPattern.allCases.map { (Optional($0), $0.label) })
                 }
-            }
-            RoutineColumns {
-                RoutineChoice(label: "Equipment", selection: $query.equipment, options: [(nil, "All equipment")] + LibraryEquipment.choices.map { (Optional($0), $0.label) })
-                RoutineChoice(label: "Movement pattern", selection: $query.pattern, options: [(nil, "All patterns")] + MovementPattern.allCases.map { (Optional($0), $0.label) })
             }
         }
         .panel()

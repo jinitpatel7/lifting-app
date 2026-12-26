@@ -2,19 +2,21 @@ import Foundation
 
 /// The questions asked once after the landing page, in order.
 enum SetupStep: String, CaseIterable, Identifiable {
-    case units, name, sex, birthDate, height, weight, bodyFat, experience, focus, targetWeight, weekly, lift, summary
+    case units, name, sex, birthDate, height, weight, bodyFat, experience, focus, targetWeight, weekly, lift, plan, summary
     var id: Self { self }
 
-    /// The lift goal is only asked of someone training for strength.
-    static func path(focus: TrainerProfile.Focus?) -> [Self] { allCases.filter { $0 != .lift || focus == .strength } }
+    /// The lift goal is only asked of someone training for strength, and a plan is only offered to someone with no routines.
+    static func path(focus: TrainerProfile.Focus?, hasRoutines: Bool = false) -> [Self] {
+        allCases.filter { ($0 != .lift || focus == .strength) && ($0 != .plan || !hasRoutines) }
+    }
 
-    func next(focus: TrainerProfile.Focus?) -> Self? {
-        let path = Self.path(focus: focus)
+    func next(focus: TrainerProfile.Focus?, hasRoutines: Bool = false) -> Self? {
+        let path = Self.path(focus: focus, hasRoutines: hasRoutines)
         return Self.allCases.drop { $0 != self }.dropFirst().first(where: path.contains)
     }
 
-    func previous(focus: TrainerProfile.Focus?) -> Self? {
-        let path = Self.path(focus: focus)
+    func previous(focus: TrainerProfile.Focus?, hasRoutines: Bool = false) -> Self? {
+        let path = Self.path(focus: focus, hasRoutines: hasRoutines)
         return Self.allCases.prefix { $0 != self }.last(where: path.contains)
     }
 }

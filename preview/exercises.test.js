@@ -12,7 +12,7 @@ const empty = { custom: [], preferences: {} };
 
 test('combines name, muscle, equipment and movement filters', () => {
   const results = filterExercises(catalog, empty, { ...search, name: 'BENCH press', muscle: 'chest', equipment: 'dumbbell', pattern: 'horizontalPush' });
-  assert.deepEqual(results.map(exercise => exercise.name), ['Dumbbell Bench Press']);
+  assert.deepEqual(results.map(exercise => exercise.name), ['Decline Dumbbell Bench Press', 'Dumbbell Bench Press', 'Incline Dumbbell Bench Press']);
   assert.match(renderSearchResults([], empty, search), /Your exercise library is empty/);
   assert.match(renderSearchResults(catalog, empty, { ...search, collection: 'custom' }), /No custom exercises yet/);
 });
@@ -40,8 +40,10 @@ test('browses shared-muscle alternatives with only selected equipment and skips 
   const press = catalog.find(exercise => exercise.sampleID === 'bench-press');
   const available = new Set(['dumbbell', 'bodyweight']);
   const row = catalog.find(exercise => exercise.name === 'One-Arm Dumbbell Row');
-  const results = substitutions(press, catalog, available, { [row.id]: { excluded: true } });
-  assert.deepEqual(results.map(exercise => exercise.name), ['Dumbbell Bench Press', 'Push-Up']);
+  const choices = ['Barbell Bench Press', 'Dumbbell Bench Press', 'Push-Up', 'Dumbbell Fly', 'Machine Chest Press', 'One-Arm Dumbbell Row'];
+  const results = substitutions(press, catalog.filter(exercise => choices.includes(exercise.name)), available, { [row.id]: { excluded: true } });
+  // The same movement comes before another exercise for the same muscle.
+  assert.deepEqual(results.map(exercise => exercise.name), ['Dumbbell Bench Press', 'Push-Up', 'Dumbbell Fly']);
   assert.deepEqual(substitutions(press, catalog, new Set(), {}), []);
 });
 

@@ -159,6 +159,7 @@ struct SetlineRoot: View {
         case .routineEditor(let version): RoutineEditor(model: model, unit: unit, original: version)
         case .routineHistory(let id): RoutineHistorySheet(versions: model.records.versions(for: id), categories: model.records.routineCategories ?? [], unit: unit)
         case .schedule(let version): ScheduleWorkoutSheet(model: model, version: version)
+        case .starterPlans: StarterPlansSheet(model: model)
         case .schedulePlanner: TrainingScheduleSheet(model: model)
         case .moveScheduled(let slot): ScheduleMoveSheet(model: model, slot: slot)
         case .progression(let id): ProgressionSheet(model: model, unit: unit, routineID: id)
