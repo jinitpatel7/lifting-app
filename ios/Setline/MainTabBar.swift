@@ -112,14 +112,12 @@ private struct TabItem: View {
                     .matchedGeometryEffect(id: TabSpot(tab: item, part: .dot), in: space)
             }
             .padding(.bottom, 7).padding(.horizontal, 1)
-            .frame(maxWidth: .infinity, minHeight: DomeMetrics.row + (raised ? DomeMetrics.rise : 0), alignment: .bottom)
+            .frame(maxWidth: .infinity, minHeight: DomeMetrics.row + DomeMetrics.rise, alignment: .bottom)
             .foregroundStyle(selected ? Palette.purple : raised ? Palette.ink : Palette.text)
-            .contentShape(TabTarget(raised: raised))
+            .contentShape(.interaction, TabTarget(raised: raised)).contentShape(.accessibility, Rectangle())
         }
         .buttonStyle(TabPress())
         .accessibilityLabel(item.rawValue)
-        // Read left to right: Today sits higher, so it would otherwise come first.
-        .accessibilitySortPriority(-Double(MainTab.allCases.firstIndex(of: item) ?? 0))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(item.rawValue, systemImage: item.icon) }
     }
@@ -150,9 +148,9 @@ private struct TabTarget: Shape {
     let raised: Bool
 
     func path(in rect: CGRect) -> Path {
-        guard raised else { return Path(rect) }
+        // Every tab is as tall as Today, so VoiceOver reads them left to right; touches stay on the visible glass.
         var path = Path(CGRect(x: rect.minX, y: rect.minY + DomeMetrics.rise, width: rect.width, height: rect.height - DomeMetrics.rise))
-        path.addEllipse(in: CGRect(x: rect.midX - DomeMetrics.radius, y: rect.minY, width: DomeMetrics.radius * 2, height: DomeMetrics.radius * 2))
+        if raised { path.addEllipse(in: CGRect(x: rect.midX - DomeMetrics.radius, y: rect.minY, width: DomeMetrics.radius * 2, height: DomeMetrics.radius * 2)) }
         return path
     }
 }

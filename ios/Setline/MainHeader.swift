@@ -84,11 +84,3 @@ private struct HeaderGlass: View {
             }
     }
 }
-
-struct BarBackground: View {
-    let solid: Bool
-
-    var body: some View {
-        Rectangle().fill(Palette.background.opacity(solid ? 1 : 0.75)).background { if !solid { Rectangle().fill(.ultraThinMaterial) } }
-    }
-}
