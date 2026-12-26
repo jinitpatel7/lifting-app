@@ -111,6 +111,9 @@
 		100000000000000000002069 /* GoalForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002068 /* GoalForm.swift */; };
 		100000000000000000002071 /* MilestoneHeatMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002070 /* MilestoneHeatMap.swift */; };
 		100000000000000000002073 /* OverviewReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002072 /* OverviewReplay.swift */; };
+		100000000000000000002075 /* RoutineCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002074 /* RoutineCards.swift */; };
+		100000000000000000002077 /* RoutineControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002076 /* RoutineControls.swift */; };
+		100000000000000000002079 /* ScheduleOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002078 /* ScheduleOverview.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -211,6 +214,9 @@
 		100000000000000000002068 /* GoalForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GoalForm.swift"; sourceTree = "<group>"; };
 		100000000000000000002070 /* MilestoneHeatMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MilestoneHeatMap.swift"; sourceTree = "<group>"; };
 		100000000000000000002072 /* OverviewReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OverviewReplay.swift"; sourceTree = "<group>"; };
+		100000000000000000002074 /* RoutineCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutineCards.swift"; sourceTree = "<group>"; };
+		100000000000000000002076 /* RoutineControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RoutineControls.swift"; sourceTree = "<group>"; };
+		100000000000000000002078 /* ScheduleOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScheduleOverview.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -233,6 +239,9 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002078 /* ScheduleOverview.swift */,
+				100000000000000000002076 /* RoutineControls.swift */,
+				100000000000000000002074 /* RoutineCards.swift */,
 				100000000000000000002072 /* OverviewReplay.swift */,
 				100000000000000000002070 /* MilestoneHeatMap.swift */,
 				100000000000000000002068 /* GoalForm.swift */,
@@ -399,6 +408,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002079 /* ScheduleOverview.swift in Sources */,
+				100000000000000000002077 /* RoutineControls.swift in Sources */,
+				100000000000000000002075 /* RoutineCards.swift in Sources */,
 				100000000000000000002073 /* OverviewReplay.swift in Sources */,
 				100000000000000000002071 /* MilestoneHeatMap.swift in Sources */,
 				100000000000000000002069 /* GoalForm.swift in Sources */,

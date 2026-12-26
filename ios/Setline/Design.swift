@@ -19,7 +19,6 @@ enum Palette {
     static let mark = adaptive(light: 0x6A3DF0, dark: 0x7C52F4)
     static let markSoft = adaptive(light: 0xBCAAF6, dark: 0x46387E)
     static let mapIdle = adaptive(light: 0xD3DCD5, dark: 0x28332D)
-    static let mapSecondary = Color(hex: 0xE4788D)
     static let mapOlder = adaptive(light: 0x8FA79A, dark: 0x5C7468)
     static let good = adaptive(light: 0x2B7A55, dark: 0x5FAE87)
     static let red = adaptive(light: 0xA32A3F, dark: 0xFF9AA8)
@@ -147,7 +146,7 @@ struct PrimaryButton: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.bold))
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 48)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 48 : 44)
             .foregroundStyle(.white)
             .background(Palette.action.opacity(configuration.isPressed ? 0.8 : enabled ? 1 : 0.4), in: RoundedRectangle(cornerRadius: panelRadius))
             .contentShape(Rectangle())
@@ -192,7 +191,7 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
             ForEach(options) { option in
                 let selected = option == selection
                 Button { selection = option } label: {
-                    Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
                         .padding(.horizontal, options.count > 4 ? 6 : 10)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? Palette.ink : Palette.muted)

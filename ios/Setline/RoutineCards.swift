@@ -8,7 +8,7 @@ struct RoutineFigure: View {
     var body: some View {
         VStack(spacing: 6) {
             ForEach(BodySide.allCases) { side in
-                MuscleFigure(side: side) { involvement.primary.contains($0) ? Palette.mark : involvement.secondary.contains($0) ? Palette.mapSecondary : nil }
+                MuscleFigure(side: side) { involvement.primary.contains($0) ? Palette.mark : involvement.secondary.contains($0) ? Palette.markSoft : nil }
                     .frame(height: height)
             }
         }
@@ -106,20 +106,7 @@ struct RoutineList: View {
                 Hint("Build one from the exercise library, then put it on your schedule.")
             }
             .panel()
-        } else { balance(plans) }
-    }
-
-    @ViewBuilder private func balance(_ plans: [RoutineVersion]) -> some View {
-        let sets = plans.flatMap(\.exercises).reduce(into: [MovementGroup: Int]()) { result, row in
-            let profile = row.variant.exercise.profile ?? model.profile(row.variant.exercise.id)
-            result[MovementGroup(profile?.pattern), default: 0] += row.plannedSets
         }
-        let total = max(1, sets.values.reduce(0, +))
-        RowPlot(title: "Planned push, pull and legs", rows: MovementGroup.allCases.filter { $0 != .other || sets[.other] != nil }.map { group in
-            let count = sets[group] ?? 0
-            return RowPlot.Row(label: group.rawValue, value: Double(count), text: "\(Int((100 * Double(count) / Double(total)).rounded()))%")
-        })
-        .panel()
     }
 }
 
