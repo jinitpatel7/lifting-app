@@ -44,8 +44,9 @@ final class TrainingModel {
         let model = TrainingModel(files: files, isSample: true)
         let current = (try? String(contentsOf: marker, encoding: .utf8)) == today && !model.records.sessions.isEmpty
         if current || model.records.activeSession != nil { return model }
-        guard let fresh = try? SampleProfile.records(catalog: model.catalog, now: now, unit: unit),
-              model.updateUserData({ try $0.commit { $0 = fresh } }) else { return nil }
+        guard var fresh = try? SampleProfile.records(catalog: model.catalog, now: now, unit: unit) else { return nil }
+        fresh.profile = TrainerProfile(sex: .male, birthDate: WorkoutDate("1994-05-12"), heightCentimeters: 180, bodyFatPercent: 16, experience: .building, focus: .strength)
+        guard model.updateUserData({ try $0.commit { [fresh] in $0 = fresh } }) else { return nil }
         try? today.write(to: marker, atomically: true, encoding: .utf8)
         return model
     }
@@ -67,6 +68,12 @@ final class TrainingModel {
 
     func saveGoal(_ goal: TrainingGoal) -> Bool { updateUserData { try $0.saveGoal(goal) } }
     func removeGoal(_ id: UUID) -> Bool { updateUserData { try $0.removeGoal(id) } }
+
+    func saveSetup(_ draft: SetupDraft, step: SetupStep, unit: WeightUnit) -> Bool {
+        let best = step == .lift ? summary().lifts.first { $0.id == draft.liftID }?.points.map(\.value).max() : nil
+        return updateUserData { try draft.save(step, unit: unit, today: WorkoutDate(Date()), liftStart: best, in: $0) }
+    }
+    func clearSetup(_ step: SetupStep) -> Bool { updateUserData { try SetupDraft.clear(step, today: WorkoutDate(Date()), in: $0) } }
 
     /// False when local storage could not be opened. The records are empty then, and must not be treated as the person's data.
     var isReady: Bool { repository != nil }

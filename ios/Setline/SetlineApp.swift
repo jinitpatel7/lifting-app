@@ -25,6 +25,7 @@ struct SetlineRoot: View {
     @AppStorage("weightUnit") private var unit: WeightUnit = .standard
     @AppStorage("showsSample") private var showsSample = false
     @AppStorage("welcomed") private var welcomed = false
+    @AppStorage("setupState") private var setup = SetupState.none
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.colorScheme) private var colorScheme
@@ -39,9 +40,16 @@ struct SetlineRoot: View {
 
     var body: some View {
         ZStack {
-            if welcomed || personal.records != TrainingRecords() || showsSample { app }
+            if setupShown {
+                SetupFlow(model: personal, account: account, state: $setup, unit: $unit) {
+                    withAnimation(calm ? nil : .easeOut(duration: 0.3)) { welcomed = true; setup = .done }
+                }
+                .transition(.opacity)
+            } else if welcomed || personal.records != TrainingRecords() || showsSample { app }
             else {
-                LandingScreen(account: account, finish: { welcomed = true }, explore: { welcomed = true; setSample(true) })
+                LandingScreen(account: account, finish: enter, explore: { welcomed = true; setup = .ready; setSample(true) })
+                    // Signing in can fill this iPhone before the landing page closes itself, so setup is lined up first.
+                    .onAppear { setup = .account }
             }
             if loading { LoadingScreen { withAnimation(calm ? nil : .easeOut(duration: 0.3)) { loading = false } }.transition(.opacity).zIndex(1) }
         }
@@ -68,10 +76,24 @@ struct SetlineRoot: View {
         .onChange(of: unit) { PhoneWorkoutDevices.shared.requestRefresh() }
         .onChange(of: personal.records) { reminders.refresh(records: personal.records); account.recordsChanged() }
         .onChange(of: account.question?.id) { if account.question != nil, welcomed || personal.records != TrainingRecords(), !showsSample, router.sheet == nil, !router.workoutOpen { router.sheet = .account } }
+        .onChange(of: account.user?.id) { if account.user != nil, setup == .ready { setup = .account } }
+        .onChange(of: personal.records.profile != nil, initial: true) { setup = setup.settled(hasProfile: personal.records.profile != nil) }
         .onChange(of: reminders.preferences) { reminders.refresh(records: personal.records) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             reminders.refresh(records: personal.records, force: true)
         }
+    }
+
+    private var setupShown: Bool {
+        personal.isReady && setup.isShown(hasProfile: personal.records.profile != nil, signedIn: account.user != nil,
+            synced: account.settled && account.activity == .idle && account.question == nil, isSample: showsSample,
+            busy: router.sheet != nil || router.workoutOpen || personal.records.activeSession != nil)
+    }
+
+    /// Leaves the landing page. With an account, setup waits for its data in case it already has a profile.
+    private func enter() {
+        welcomed = true
+        if account.user == nil { setup = .ready }
     }
 
     private var app: some View {
@@ -118,7 +140,8 @@ struct SetlineRoot: View {
         case .dashboard: DashboardScreen(model: model, unit: unit)
         case .routines: RoutinesScreen(model: model, unit: unit)
         case .history: HistoryScreen(model: model, unit: unit)
-        case .settings: SettingsScreen(model: model, appearance: $appearance, opaque: $opaque, unit: $unit, reminders: reminders)
+        case .settings: SettingsScreen(model: model, appearance: $appearance, opaque: $opaque, unit: $unit, reminders: reminders,
+                                       startSetup: { setup = .step(.units) })
         }
     }
 

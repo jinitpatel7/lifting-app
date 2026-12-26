@@ -25,6 +25,7 @@ struct TrainingRecords: Codable, Equatable {
     var scoreWeights: WorkoutScoreWeights? = nil
     var companionCursor: WorkoutCompanionCursor? = nil
     var goals: [TrainingGoal]? = nil
+    var profile: TrainerProfile? = nil
 
     var activeSession: WorkoutSession? { sessions.first { $0.completedAt == nil } }
     var currentRoutines: [RoutineVersion] {
