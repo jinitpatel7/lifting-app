@@ -24,7 +24,9 @@ extension WeightUnit {
     func display(_ kilograms: Double) -> String {
         let value = kilograms / kilogramsPerUnit
         let nearest = self == .kg ? (value * 4).rounded() / 4 : (value * 2).rounded() / 2
-        return (abs(nearest - value) < 0.02 ? nearest : value).formatted(.number.precision(.fractionLength(0...(self == .kg ? 1 : 0))))
+        // Real plate loads keep their halves and quarters; estimates are rounded.
+        let exact = abs(nearest - value) < 0.02
+        return (exact ? nearest : value).formatted(.number.precision(.fractionLength(0...(exact ? 2 : self == .kg ? 1 : 0))))
     }
 }
 
@@ -106,7 +108,7 @@ struct ColumnPlot: View {
     @State private var selected: Int?
 
     var body: some View {
-        let every = max(1, Int((Double(items.count) / 6).rounded(.up)))
+        let every = max(1, Int((Double(items.count) / (items.count > 12 ? 4 : 6)).rounded(.up)))
         let labelled = items.enumerated().filter { (items.count - 1 - $0.offset) % every == 0 }.map { String($0.element.id) }
         VStack(alignment: .leading, spacing: 10) {
             PlotHeading(title: title, readout: items.first { $0.id == selected }?.tip ?? readout)

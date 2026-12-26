@@ -121,6 +121,11 @@
 		100000000000000000002089 /* LoggerSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002088 /* LoggerSheets.swift */; };
 		100000000000000000002091 /* LoggerSuggestionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002090 /* LoggerSuggestionCard.swift */; };
 		100000000000000000002093 /* LoggerText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002092 /* LoggerText.swift */; };
+		100000000000000000002095 /* LiftText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002094 /* LiftText.swift */; };
+		100000000000000000002097 /* SessionCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002096 /* SessionCalendar.swift */; };
+		100000000000000000002099 /* SessionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002098 /* SessionCard.swift */; };
+		100000000000000000002101 /* SessionComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002100 /* SessionComparison.swift */; };
+		100000000000000000002103 /* SessionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002102 /* SessionEditor.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -231,6 +236,11 @@
 		100000000000000000002088 /* LoggerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerSheets.swift"; sourceTree = "<group>"; };
 		100000000000000000002090 /* LoggerSuggestionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerSuggestionCard.swift"; sourceTree = "<group>"; };
 		100000000000000000002092 /* LoggerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoggerText.swift"; sourceTree = "<group>"; };
+		100000000000000000002094 /* LiftText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LiftText.swift"; sourceTree = "<group>"; };
+		100000000000000000002096 /* SessionCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionCalendar.swift"; sourceTree = "<group>"; };
+		100000000000000000002098 /* SessionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionCard.swift"; sourceTree = "<group>"; };
+		100000000000000000002100 /* SessionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionComparison.swift"; sourceTree = "<group>"; };
+		100000000000000000002102 /* SessionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionEditor.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -253,6 +263,11 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002102 /* SessionEditor.swift */,
+				100000000000000000002100 /* SessionComparison.swift */,
+				100000000000000000002098 /* SessionCard.swift */,
+				100000000000000000002096 /* SessionCalendar.swift */,
+				100000000000000000002094 /* LiftText.swift */,
 				100000000000000000002092 /* LoggerText.swift */,
 				100000000000000000002090 /* LoggerSuggestionCard.swift */,
 				100000000000000000002088 /* LoggerSheets.swift */,
@@ -429,6 +444,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002103 /* SessionEditor.swift in Sources */,
+				100000000000000000002101 /* SessionComparison.swift in Sources */,
+				100000000000000000002099 /* SessionCard.swift in Sources */,
+				100000000000000000002097 /* SessionCalendar.swift in Sources */,
+				100000000000000000002095 /* LiftText.swift in Sources */,
 				100000000000000000002093 /* LoggerText.swift in Sources */,
 				100000000000000000002091 /* LoggerSuggestionCard.swift in Sources */,
 				100000000000000000002089 /* LoggerSheets.swift in Sources */,
