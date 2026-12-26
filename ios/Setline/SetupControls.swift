@@ -136,7 +136,7 @@ private struct SetupRulerFace: View, Animatable {
             if tall, label.y < size.height - 9 {
                 var text = context
                 text.opacity = 0.2 + 0.8 * share
-                text.draw(Text(tick(value)).font(.custom("Chakra Petch", fixedSize: 14)).fontWeight(.semibold).foregroundStyle(Palette.muted), at: label)
+                text.draw(Text(tick(value)).font(.custom("Outfit", fixedSize: 14)).fontWeight(.medium).foregroundStyle(Palette.muted), at: label)
             }
         }
         if let mark {
@@ -217,15 +217,18 @@ struct SetupTile<Art: View>: View {
     private var layout: AnyLayout { horizontal ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10)) }
 }
 
-/// The body on the sex question. One place to swap in the muscle maps.
+/// The front of a figure, cropped so `size` is head to foot.
 struct SetupBody: View {
     let figure: BodyFigure
     let selected: Bool
     var size: CGFloat = 120
 
     var body: some View {
-        Image(systemName: figure == .male ? "figure.stand" : "figure.stand.dress").resizable().scaledToFit().frame(height: size)
-            .foregroundStyle(selected ? Palette.accent : Palette.line)
+        let unit = size / 800
+        MuscleFigure(side: .front) { _ in selected ? Palette.mark : Palette.mapOlder }
+            .environment(\.bodyFigure, figure)
+            .frame(height: BodyMapArt.size.height * unit)
+            .padding(.top, -18 * unit).padding(.bottom, -12 * unit)
     }
 }
 

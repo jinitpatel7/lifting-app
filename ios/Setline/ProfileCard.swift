@@ -50,7 +50,7 @@ struct ProfileCard: View {
             HStack(spacing: 8) {
                 Text(label).foregroundStyle(Palette.muted)
                 Spacer(minLength: 8)
-                Text(value ?? "Add").fontWeight(.semibold).foregroundStyle(value == nil ? Palette.purple : Palette.ink).multilineTextAlignment(.trailing)
+                Text(value ?? "Add").fontWeight(.medium).foregroundStyle(value == nil ? Palette.purple : Palette.ink).multilineTextAlignment(.trailing)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
             }
             .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())

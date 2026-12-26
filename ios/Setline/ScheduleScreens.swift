@@ -106,9 +106,9 @@ private struct ScheduleWeekdayCard: View {
 
     private func row(_ rule: WeekdayAssignment) -> some View {
         HStack(spacing: 10) {
-            Text(rule.weekday.label.prefix(3)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).frame(minWidth: 38, alignment: .leading)
+            Text(rule.weekday.label.prefix(3)).font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).frame(minWidth: 38, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.records.version(rule.versionID)?.name ?? "Routine").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(model.records.version(rule.versionID)?.name ?? "Routine").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text("From \(rule.start.short)").font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 4)
@@ -167,7 +167,7 @@ private struct ScheduleRotationCard: View {
     private func summary(_ rotation: RoutineRotation) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text(rotation.versionIDs.compactMap { model.records.version($0)?.name }.joined(separator: " → ")).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(rotation.versionIDs.compactMap { model.records.version($0)?.name }.joined(separator: " → ")).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text("\(rotation.interval == 1 ? "Every day" : "Every \(rotation.interval) days") from \(rotation.start.short)").font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 4)
@@ -183,8 +183,8 @@ private struct ScheduleRotationCard: View {
     private func row(_ step: Step, at index: Int) -> some View {
         let name = model.records.version(step.versionID)?.name ?? "Routine"
         return HStack(spacing: 0) {
-            Text("\(index + 1)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).frame(minWidth: 24, alignment: .leading)
-            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+            Text("\(index + 1)").font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).frame(minWidth: 24, alignment: .leading)
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
             Spacer(minLength: 4)
             icon("arrow.up", "Move \(name) up") { steps.swapAt(index, index - 1) }.disabled(index == 0).opacity(index == 0 ? 0.3 : 1)
             icon("arrow.down", "Move \(name) down") { steps.swapAt(index, index + 1) }.disabled(index + 1 == steps.count).opacity(index + 1 == steps.count ? 0.3 : 1)
@@ -233,7 +233,7 @@ private struct ScheduleProgramsCard: View {
     private func row(_ block: ProgramBlock) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text(block.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(block.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text("\(block.firstDay.short) – \(block.lastDay.short)").font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 4)
@@ -310,7 +310,7 @@ struct ScheduleProgramScreen: View {
         HStack(spacing: 10) {
             Image(systemName: status.symbol).foregroundStyle(status.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(version.name) · v\(version.revision)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("\(version.name) · v\(version.revision)").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text("\(entry.localDate.short) · \(status.rawValue)").font(.caption).foregroundStyle(Palette.muted)
             }
         }

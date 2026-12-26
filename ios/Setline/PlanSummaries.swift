@@ -7,10 +7,10 @@ struct RoutinePlanRows: View {
     var body: some View {
         ForEach(version.exercises) { entry in
             if let group = version.groups?.first(where: { $0.exerciseIDs.first == entry.id }) {
-                Text(group.summary).font(.caption.weight(.semibold)).foregroundStyle(Palette.purple)
+                Text(group.summary).font(.caption.weight(.medium)).foregroundStyle(Palette.purple)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(entry.variant.exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 if let variation = entry.variant.exercise.profile?.variation, !variation.isEmpty {
                     Text(variation).font(.caption).foregroundStyle(Palette.muted)
                 }

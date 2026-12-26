@@ -97,7 +97,7 @@ Setline helps experienced lifters follow their own routines, record performance,
 
 ## Artwork
 
-Built-in ImageGen supplied the bench press photo. The bench press thumbnail reuses it, and the other sample thumbnails use symbols. The interactive figures use original schematic geometry shared by SwiftUI and the browser. The supplied references informed the anatomy. [Muscle map geometry](ios/Setline/Resources/MuscleRegions.json)
+Built-in ImageGen supplied the bench press photo. The bench press thumbnail reuses it, and the other sample thumbnails use symbols. The iPhone muscle maps use male and female figures adapted from react-native-body-highlighter (MIT); see [the artwork notes](ios/BodyMapTools/README.md). The browser keeps the original schematic [geometry](ios/Setline/Resources/MuscleRegions.json), which also names the muscles in each region for both.
 
 <details>
 <summary>Hero photo prompt</summary>

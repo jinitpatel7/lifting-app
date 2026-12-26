@@ -50,32 +50,35 @@ extension Color {
     init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
 }
 
-/// Chakra Petch at the system text sizes. These shadow SwiftUI's own styles inside this app, so `.font(.headline)` already uses it.
+/// Chakra Petch for headings and readouts, Outfit for smaller text, at the system text sizes.
+/// These shadow SwiftUI's own styles inside this app, so `.font(.headline)` already uses them.
 extension Font {
     static func panel(_ size: CGFloat, relativeTo style: TextStyle = .body) -> Font { .custom("Chakra Petch", size: size, relativeTo: style) }
+    static func small(_ size: CGFloat, relativeTo style: TextStyle = .body) -> Font { .custom("Outfit", size: size, relativeTo: style) }
 
     static var largeTitle: Font { panel(34, relativeTo: .largeTitle) }
     static var title: Font { panel(28, relativeTo: .title) }
     static var title2: Font { panel(22, relativeTo: .title2) }
     static var title3: Font { panel(20, relativeTo: .title3) }
     static var headline: Font { panel(17, relativeTo: .headline).weight(.semibold) }
-    static var body: Font { panel(17, relativeTo: .body) }
-    static var callout: Font { panel(16, relativeTo: .callout) }
-    static var subheadline: Font { panel(15, relativeTo: .subheadline) }
-    static var footnote: Font { panel(13, relativeTo: .footnote) }
-    static var caption: Font { panel(13, relativeTo: .caption) }
-    static var caption2: Font { panel(12, relativeTo: .caption2) }
+    static var body: Font { small(17, relativeTo: .body) }
+    static var callout: Font { small(16, relativeTo: .callout) }
+    static var subheadline: Font { small(15, relativeTo: .subheadline) }
+    static var footnote: Font { small(13, relativeTo: .footnote) }
+    static var caption: Font { small(13, relativeTo: .caption) }
+    static var caption2: Font { small(12, relativeTo: .caption2) }
 }
 
 @MainActor
 enum PanelAppearance {
     static func apply() {
-        func font(_ name: String, _ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
-            UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(name: name, size: size) ?? .preferredFont(forTextStyle: style))
+        func font(_ family: String, _ weight: UIFont.Weight, _ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
+            let descriptor = UIFontDescriptor(fontAttributes: [.family: family, .traits: [UIFontDescriptor.TraitKey.weight: weight]])
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
         }
-        UINavigationBar.appearance().titleTextAttributes = [.font: font("ChakraPetch-SemiBold", 17, .headline)]
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font("ChakraPetch-Bold", 34, .largeTitle)]
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: font("ChakraPetch-SemiBold", 13, .footnote)], for: .normal)
+        UINavigationBar.appearance().titleTextAttributes = [.font: font("Chakra Petch", .semibold, 17, .headline)]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font("Chakra Petch", .bold, 34, .largeTitle)]
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: font("Outfit", .medium, 13, .footnote)], for: .normal)
     }
 }
 
@@ -144,7 +147,7 @@ struct PrimaryButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.bold))
+            .font(.subheadline.weight(.medium))
             .padding(.horizontal, 16).padding(.vertical, 10)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 48 : 44)
             .foregroundStyle(.white)
@@ -159,7 +162,7 @@ struct SecondaryButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(.subheadline.weight(.medium))
             .padding(.horizontal, 12).padding(.vertical, 8)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 44)
             .foregroundStyle(Palette.purple)
@@ -191,7 +194,7 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
             ForEach(options) { option in
                 let selected = option == selection
                 Button { selection = option } label: {
-                    Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                    Text(option[keyPath: title]).font(.subheadline.weight(.medium)).lineLimit(1).fixedSize()
                         .padding(.horizontal, options.count > 4 ? 6 : 10)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? Palette.ink : Palette.muted)

@@ -58,7 +58,7 @@ struct LiftDisclosure<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
                 HStack {
-                    Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                    Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
                 }

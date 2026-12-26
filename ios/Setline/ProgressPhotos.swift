@@ -416,7 +416,7 @@ private struct PhotoComparisonColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(day.formatted(.dateTime.month(.abbreviated).day().year())).font(.subheadline.weight(.semibold))
+            Text(day.formatted(.dateTime.month(.abbreviated).day().year())).font(.subheadline.weight(.medium))
             if let photo = photos.first(where: { $0.id == selection }) ?? photos.first {
                 if photos.count > 1 {
                     Picker("Photo for \(day.key)", selection: Binding(get: { photo.id }, set: { selection = $0 })) {

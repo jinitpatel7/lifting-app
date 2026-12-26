@@ -54,7 +54,7 @@ struct TodayWorkoutCard: View {
     private func state(_ text: String, live: Bool = false) -> some View {
         HStack(spacing: 6) {
             if live { Circle().fill(Palette.accent).frame(width: 6, height: 6).accessibilityHidden(true) }
-            Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Palette.purple)
+            Text(text).font(.footnote.weight(.medium)).foregroundStyle(Palette.purple)
         }
     }
 

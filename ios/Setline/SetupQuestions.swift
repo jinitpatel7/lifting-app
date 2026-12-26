@@ -75,11 +75,11 @@ struct SetupQuestion: View {
 
     private var map: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Muscle map").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted)
+            Text("Muscle map").font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted)
             HStack(spacing: 10) {
                 ForEach(BodyFigure.allCases) { figure in
                     SetupTile(title: figure.label, selected: draft.figure == figure, horizontal: true) { draft.figure = figure } art: {
-                        SetupBody(figure: figure, selected: draft.figure == figure, size: 30)
+                        SetupBody(figure: figure, selected: draft.figure == figure, size: 64)
                     }
                 }
             }

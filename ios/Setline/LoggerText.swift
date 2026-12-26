@@ -58,7 +58,7 @@ struct LoggerDisclosure<Content: View>: View {
             Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).rotationEffect(.degrees(open ? 90 : 0))
-                    Text(title).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading)
+                    Text(title).font(.footnote.weight(.medium)).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(Palette.purple).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())

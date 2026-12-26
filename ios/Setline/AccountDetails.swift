@@ -130,7 +130,7 @@ struct AccountDetails: View {
                     Button("Remove data from this iPhone", role: .destructive) { remove(force: false) }
                 } message: { Text("Your account keeps its saved copy.") }
             Button("Delete account", role: .destructive) { deleting = true }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.red).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                .font(.subheadline.weight(.medium)).foregroundStyle(Palette.red).buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 .confirmationDialog("Delete your account?", isPresented: $deleting, titleVisibility: .visible) {
                     Button("Delete account, keep data here", role: .destructive) { form.run { try await account.deleteAccount(removingData: false) } }
                     Button("Delete account and data here", role: .destructive) { form.run { try await account.deleteAccount(removingData: true); removed() } }

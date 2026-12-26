@@ -55,6 +55,7 @@ struct SetlineRoot: View {
         }
         .environment(router)
         .environment(account)
+        .environment(\.bodyFigure, personal.records.profile?.figure ?? model.records.profile?.figure ?? .male)
         .font(.body)
         .tint(Palette.accent)
         .preferredColorScheme(appearance.colorScheme)
@@ -199,7 +200,7 @@ struct SetlineRoot: View {
                     Circle().fill(showsSample ? Palette.accent : Palette.line).frame(width: 6, height: 6)
                     Text(showsSample ? "Leave sample" : "Sample data").lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
-                .font(.caption.weight(.semibold)).foregroundStyle(Palette.purple)
+                .font(.caption.weight(.medium)).foregroundStyle(Palette.purple)
                 .padding(.horizontal, 10).frame(minHeight: 32).background(Palette.lavender, in: Capsule())
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
@@ -229,7 +230,7 @@ struct SetlineRoot: View {
                     Button { router.tab = tab } label: {
                         VStack(spacing: 3) {
                             Image(systemName: tab.icon).font(.system(size: 18, weight: .medium)).frame(height: 22).accessibilityHidden(true)
-                            Text(tab.rawValue).font(.caption2.weight(selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(tab.rawValue).font(.caption2.weight(selected ? .medium : .regular)).lineLimit(1).minimumScaleFactor(0.7)
                                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         }
                         .frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(selected ? Palette.purple : Palette.muted)
@@ -259,13 +260,13 @@ private struct ActiveWorkoutBar: View {
         Button(action: resume) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(session.plan.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(session.plan.name).font(.subheadline.weight(.medium)).lineLimit(1)
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(status(at: context.date, done: done, total: rows.count)).font(.caption).monospacedDigit().opacity(0.85)
                     }
                 }
                 Spacer(minLength: 6)
-                Label("Resume", systemImage: "chevron.up").font(.footnote.weight(.semibold))
+                Label("Resume", systemImage: "chevron.up").font(.footnote.weight(.medium))
             }
             .padding(.horizontal, 16).frame(maxWidth: 590, minHeight: 52).frame(maxWidth: .infinity)
             .foregroundStyle(.white).background(Palette.action)

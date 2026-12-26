@@ -132,7 +132,7 @@ struct WorkoutLogger: View {
                 LoggerSuggestionCard(model: model, session: session, version: version, entry: entry, exercise: exercise, unit: unit, why: disclosure("why"))
             }
             if let group = session.plan.groups?.first(where: { $0.exerciseIDs.contains(exercise.id) }) {
-                Label(groupText(group, except: exercise.id, in: session), systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Palette.purple)
+                Label(groupText(group, except: exercise.id, in: session), systemImage: "link").font(.footnote.weight(.medium)).foregroundStyle(Palette.purple)
             }
             if !exercise.notes.isEmpty { Text(exercise.notes).font(.footnote).foregroundStyle(Palette.text) }
             tabs(session, exercise: exercise, current: focus.row?.id)

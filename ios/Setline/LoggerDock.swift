@@ -83,7 +83,7 @@ struct LoggerRest: View {
             Circle().stroke(Palette.strong, lineWidth: 4)
             Circle().trim(from: 0, to: min(1, Double(left) / total)).stroke(Palette.accent, lineWidth: 4).rotationEffect(.degrees(-90))
                 .animation(.linear(duration: 0.5), value: left)
-            Text(left == 0 ? "Ready" : workoutClockText(left)).font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+            Text(left == 0 ? "Ready" : workoutClockText(left)).font(.footnote.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit()
                 .minimumScaleFactor(0.6).padding(6)
         }
         .frame(width: 58, height: 58).padding(2)

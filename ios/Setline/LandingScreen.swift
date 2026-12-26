@@ -65,7 +65,7 @@ struct LandingScreen: View {
 
 private struct LandingChoice: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple)
+        configuration.label.font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple)
             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

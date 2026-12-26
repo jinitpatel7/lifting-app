@@ -153,7 +153,7 @@ private struct ScheduleCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Image(systemName: slot.status.symbol).font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-                        Text(stateLine).font(.footnote.weight(.semibold))
+                        Text(stateLine).font(.footnote.weight(.medium))
                     }
                     .foregroundStyle(slot.status.tint)
                     Text(version.name).font(.title2.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)

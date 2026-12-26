@@ -165,11 +165,11 @@ struct AccountProviderButtons: View {
                 .buttonStyle(AccountEmailButton())
             if account.isConfigured {
                 Button { email(false) } label: {
-                    Text("Have an account? ").foregroundStyle(Palette.muted) + Text("Sign in").foregroundStyle(Palette.purple).fontWeight(.semibold)
+                    Text("Have an account? ").foregroundStyle(Palette.muted) + Text("Sign in").foregroundStyle(Palette.purple).fontWeight(.medium)
                 }
                 .font(.subheadline).buttonStyle(.plain).frame(minHeight: 44).contentShape(Rectangle())
             } else {
-                Label("Sign-in is not set up yet", systemImage: "wrench.and.screwdriver").font(.footnote.weight(.semibold))
+                Label("Sign-in is not set up yet", systemImage: "wrench.and.screwdriver").font(.footnote.weight(.medium))
                     .foregroundStyle(nudged ? Palette.red : Palette.muted).frame(minHeight: 32)
             }
         }
@@ -240,7 +240,7 @@ private struct AccountEmailStep: View {
                 Button(create ? "I have an account" : "Create account", action: swap)
                 Button("Forgot password?", action: recover)
             }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).buttonStyle(AccountTextButton())
+            .font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).buttonStyle(AccountTextButton())
         }
         .panel()
     }
@@ -295,7 +295,7 @@ private struct AccountCodeStep: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let wait = Int(next.timeIntervalSince(context.date).rounded(.up))
                 Button(wait > 0 ? "Send again in \(wait) s" : "Send again") { form.run { try await resend(); next = Date().addingTimeInterval(60) } }
-                    .font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(wait > 0 ? Palette.muted : Palette.purple)
+                    .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(wait > 0 ? Palette.muted : Palette.purple)
                     .buttonStyle(AccountTextButton()).disabled(wait > 0)
             }
         }

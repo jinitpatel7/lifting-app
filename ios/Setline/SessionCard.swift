@@ -47,7 +47,7 @@ struct SessionCard: View {
             HStack(alignment: .firstTextBaseline) {
                 CardHeading(title: session.plan.name)
                 Spacer(minLength: 8)
-                Text(status.rawValue).font(.footnote.weight(.semibold)).foregroundStyle(status == .completed ? Palette.muted : Palette.accent)
+                Text(status.rawValue).font(.footnote.weight(.medium)).foregroundStyle(status == .completed ? Palette.muted : Palette.accent)
             }
             SessionTiles(items: tiles)
             if let notes = session.workoutLog?.notes, !notes.isEmpty { SessionNote(notes) }
@@ -107,7 +107,7 @@ struct SessionExercise: View {
             Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text(row.variant.exercise.name).font(.callout.weight(.semibold)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+                        Text(row.variant.exercise.name).font(.callout.weight(.medium)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
                         Spacer(minLength: 6)
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted).rotationEffect(.degrees(open ? 180 : 0))
                     }
@@ -236,7 +236,7 @@ private struct SessionMore: View {
             }
             WorkoutEnergySummary(session: session, records: model.records) { act(.energy) }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Progress photos").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("Progress photos").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 ProgressPhotoCollection(photos: model.records.photos.filter { $0.subject == .session(session.id) })
                 Button("Link workout photos") { act(.photos) }.buttonStyle(SecondaryButton())
             }
@@ -260,7 +260,7 @@ private struct SessionScore: View {
         case .unavailable(let reason): Hint(reason)
         case .available(let score):
             VStack(alignment: .leading, spacing: 10) {
-                Text("Workout score \(score) / 100").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("Workout score \(score) / 100").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 ForEach(assessment.components.filter { $0.points != nil }) { part in
                     let points = part.points ?? 0
                     VStack(alignment: .leading, spacing: 4) {

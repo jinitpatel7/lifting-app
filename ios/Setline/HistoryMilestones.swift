@@ -93,7 +93,7 @@ private struct MilestoneGoal: View {
         .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
     }
 
-    private var title: some View { Text(goal.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text) }
+    private var title: some View { Text(goal.title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text) }
     private var basis: some View {
         Text(goal.kind == .strength ? "Estimated 1RM" : goal.kind == .weekly ? "Sets your streak" : "Seven-day average").font(.footnote).foregroundStyle(Palette.muted)
     }
@@ -189,7 +189,7 @@ private struct MilestoneRecords: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(record.date.formatted(.dateTime.month(.abbreviated).day().year())).font(.caption).foregroundStyle(Palette.muted)
-                    Text(record.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                    Text(record.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
                     Text("\(record.kind), up from \(record.text(record.previous, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
                 }
                 .multilineTextAlignment(.leading)

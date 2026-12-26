@@ -167,7 +167,7 @@ struct WorkoutConvenienceSettings: View {
     @ViewBuilder private var reminderDetails: some View {
         SettingsRule()
         DatePicker(selection: time, displayedComponents: .hourAndMinute) {
-            Text("Reminder time").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Reminder time").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.calendar, pickerCalendar)
         .environment(\.timeZone, pickerCalendar.timeZone)

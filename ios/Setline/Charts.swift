@@ -60,7 +60,7 @@ struct PlotHeading: View {
 
     @ViewBuilder private var reading: some View {
         if let readout {
-            Text(readout).font(.footnote.weight(.semibold)).foregroundStyle(Palette.text).monospacedDigit().contentTransition(.numericText())
+            Text(readout).font(.footnote.weight(.medium)).foregroundStyle(Palette.text).monospacedDigit().contentTransition(.numericText())
         }
     }
 }
@@ -262,7 +262,7 @@ struct RowPlot: View {
                                 .background(Palette.soft)
                             }
                             .frame(height: 12)
-                            Text(row.text).font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit().gridColumnAlignment(.trailing)
+                            Text(row.text).font(.footnote.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit().gridColumnAlignment(.trailing)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(row.label), \(row.text)")
@@ -352,7 +352,7 @@ struct RadarPlot: View {
                 ForEach(Array(axes.enumerated()), id: \.element.id) { index, axis in
                     let point = Self.point(index, of: axes.count, share: 1, in: rect)
                     let side = abs(point.x - rect.midX) < 6 ? 0.0 : point.x > rect.midX ? 1 : -1
-                    (Text(axis.label + " ").foregroundStyle(Palette.muted) + Text(compact(axis.value)).foregroundStyle(Palette.ink).fontWeight(.semibold))
+                    (Text(axis.label + " ").foregroundStyle(Palette.muted) + Text(compact(axis.value)).foregroundStyle(Palette.ink).fontWeight(.medium))
                         .font(.caption).fixedSize()
                         .position(x: point.x + side * 46, y: point.y + (side == 0 ? (point.y < rect.midY ? -13 : 13) : 0))
                 }
@@ -570,7 +570,7 @@ struct BarbellView: View {
                         let plate = drawn[index]
                         ForEach([-1.0, 1], id: \.self) { side in
                             RoundedRectangle(cornerRadius: 2 * scale).fill(Palette.mark)
-                                .overlay { if scale > 0.6 { Text(LiftingTools.text(plate.weight)).font(.custom("Chakra Petch", fixedSize: 8 * scale)).fontWeight(.semibold).foregroundStyle(.white).fixedSize().rotationEffect(.degrees(-90)) } }
+                                .overlay { if scale > 0.6 { Text(LiftingTools.text(plate.weight)).font(.custom("Outfit", fixedSize: 8 * scale)).fontWeight(.semibold).foregroundStyle(.white).fixedSize().rotationEffect(.degrees(-90)) } }
                                 .frame(width: plate.width * scale, height: plate.height * scale)
                                 .position(x: (160 + side * (52 + plate.inset + plate.width / 2 + (1 - progress) * 60)) * scale, y: 42 * scale)
                                 .opacity(progress)
@@ -664,7 +664,7 @@ struct RecordList: View {
             ForEach(records.prefix(limit)) { record in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(single ? record.kind : record.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                        Text(single ? record.kind : record.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
                         Text("\(record.date.short) · up from \(record.text(record.previous, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
                     }
                     Spacer(minLength: 6)

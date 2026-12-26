@@ -10,7 +10,7 @@ struct WorkoutEnergySummary: View {
         if session.completedAt != nil && !session.performedSets.isEmpty {
             HStack(spacing: 10) {
                 if let estimate {
-                    Text("About \(estimate.kilocalories.formatted(.number.precision(.fractionLength(0)))) kcal").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text("About \(estimate.kilocalories.formatted(.number.precision(.fractionLength(0)))) kcal").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 }
                 Button(estimate == nil ? "Estimate calories" : "Edit calories", action: edit).buttonStyle(SecondaryButton())
             }
@@ -51,7 +51,7 @@ struct WorkoutEnergyEditor: View {
                         }
                         Hint("Enter minutes for the selected activity. Leave out unrelated activity and extended idle time.")
                         Text(WorkoutEnergyEstimate.workout(session, records: model.records)?.label ?? "Calories unavailable")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.medium))
                         if session.energyInput != nil { Button("Clear inputs") { save(nil) } }
                         if let error = validation ?? model.storageError { Text(error).foregroundStyle(Palette.red) }
                     }

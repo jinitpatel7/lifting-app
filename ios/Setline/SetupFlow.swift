@@ -73,7 +73,7 @@ struct SetupFlow: View {
             .buttonStyle(.plain).foregroundStyle(Palette.purple).accessibilityLabel("Back")
             .opacity(step == .units ? 0 : 1).disabled(step == .units).accessibilityHidden(step == .units)
             SetupTrack(steps: SetupStep.path(focus: focus), step: step)
-            Button("Skip all", action: done).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).buttonStyle(.plain)
+            Button("Skip all", action: done).font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).buttonStyle(.plain)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge).fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 .opacity(step == .summary ? 0 : 1).disabled(step == .summary).accessibilityHidden(step == .summary)
         }

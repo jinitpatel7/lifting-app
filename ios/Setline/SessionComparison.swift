@@ -62,7 +62,7 @@ struct SessionComparison: View {
     private func side(_ session: WorkoutSession, title: String, scope: HistoryScope) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 Hint("\(session.localDate.short), \(session.plan.name)")
             }
             VStack(spacing: 0) {
