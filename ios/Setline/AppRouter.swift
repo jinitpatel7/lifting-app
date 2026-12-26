@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 enum MainTab: String, CaseIterable, Identifiable {
-    case today = "Today", dashboard = "Dashboard", routines = "Routines", history = "History", settings = "Settings"
+    case routines = "Routines", dashboard = "Dashboard", today = "Today", history = "History", settings = "Settings"
 
     var id: Self { self }
     var icon: String {

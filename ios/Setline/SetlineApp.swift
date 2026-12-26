@@ -113,8 +113,13 @@ struct SetlineRoot: View {
             .onChange(of: showsSample) { proxy.scrollTo("top", anchor: .top) }
         }
         .onChange(of: router.sampleRequested) { if router.sampleRequested { router.sampleRequested = false; setSample(true) } }
-        .safeAreaInset(edge: .top, spacing: 0) { header }
-        .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            MainHeader(tab: router.tab, isSample: showsSample, solid: opaque || systemOpaque, toggleSample: { setSample(!showsSample) },
+                       toggleAppearance: { appearance = colorScheme == .dark ? .light : .dark })
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            MainTabBar(tab: $router.tab, session: model.records.activeSession, solid: opaque || systemOpaque, resume: { router.workoutOpen = true })
+        }
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(Palette.text)
         .sheet(item: $router.sheet) { sheet($0).environment(router).environment(account).font(.body).preferredColorScheme(appearance.colorScheme) }
@@ -187,105 +192,5 @@ struct SetlineRoot: View {
             router.scheduleDay = date
             router.showRoutines(.schedule)
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).background(Palette.action, in: RoundedRectangle(cornerRadius: panelRadius)).accessibilityHidden(true)
-            Text("Setline").font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.ink)
-            Spacer(minLength: 0)
-            Button { setSample(!showsSample) } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(showsSample ? Palette.accent : Palette.line).frame(width: 6, height: 6)
-                    Text(showsSample ? "Leave sample" : "Sample data").lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                }
-                .font(.caption.weight(.medium)).foregroundStyle(Palette.purple)
-                .padding(.horizontal, 10).frame(minHeight: 32).background(Palette.lavender, in: Capsule())
-                .frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityLabel(showsSample ? "Leave sample data" : "View sample data")
-            Button { appearance = colorScheme == .dark ? .light : .dark } label: {
-                Image(systemName: colorScheme == .dark ? "sun.max" : "moon").font(.system(size: 16, weight: .medium))
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityLabel(colorScheme == .dark ? "Switch to light appearance" : "Switch to dark appearance")
-        }
-        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 3)
-        .frame(maxWidth: 590).frame(maxWidth: .infinity)
-        .background { bar.ignoresSafeArea(edges: .top) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Palette.border).frame(height: 1) }
-    }
-
-    private var bar: some View {
-        Rectangle().fill(Palette.background.opacity(opaque || systemOpaque ? 1 : 0.75)).background { if !(opaque || systemOpaque) { Rectangle().fill(.ultraThinMaterial) } }
-    }
-
-    private var dock: some View {
-        VStack(spacing: 0) {
-            if let session = model.records.activeSession { ActiveWorkoutBar(session: session) { router.workoutOpen = true } }
-            HStack(spacing: 0) {
-                ForEach(MainTab.allCases) { tab in
-                    let selected = tab == router.tab
-                    Button { router.tab = tab } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: tab.icon).font(.system(size: 18, weight: .medium)).frame(height: 22).accessibilityHidden(true)
-                            Text(tab.rawValue).font(.caption2.weight(selected ? .medium : .regular)).lineLimit(1).minimumScaleFactor(0.7)
-                                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(selected ? Palette.purple : Palette.muted)
-                        .overlay(alignment: .top) { Rectangle().fill(selected ? Palette.accent : .clear).frame(height: 2) }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .frame(maxWidth: 590)
-            .accessibilityElement(children: .contain).accessibilityLabel("Main navigation")
-        }
-        .frame(maxWidth: .infinity)
-        .background { bar.ignoresSafeArea(edges: .bottom) }
-        .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
-    }
-}
-
-/// The minimized workout above the tabs.
-private struct ActiveWorkoutBar: View {
-    let session: WorkoutSession
-    let resume: () -> Void
-
-    var body: some View {
-        let rows = session.workoutLog?.exercises.flatMap(\.rows) ?? []
-        let done = rows.filter { $0.status == .completed }.count
-        Button(action: resume) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(session.plan.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(status(at: context.date, done: done, total: rows.count)).font(.caption).monospacedDigit().opacity(0.85)
-                    }
-                }
-                Spacer(minLength: 6)
-                Label("Resume", systemImage: "chevron.up").font(.footnote.weight(.medium))
-            }
-            .padding(.horizontal, 16).frame(maxWidth: 590, minHeight: 52).frame(maxWidth: .infinity)
-            .foregroundStyle(.white).background(Palette.action)
-            .overlay(alignment: .bottomLeading) {
-                GeometryReader { Rectangle().fill(.white.opacity(0.85)).frame(width: rows.isEmpty ? 0 : $0.size.width * Double(done) / Double(rows.count)) }.frame(height: 3)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).accessibilityHint("Resume workout")
-    }
-
-    private func status(at date: Date, done: Int, total: Int) -> String {
-        let log = session.workoutLog, times = session.workoutTimes(at: date, clock: log?.clock)
-        let sets = "\(done) of \(total) sets"
-        if log?.clock?.pausedAt != nil { return "Paused · \(sets)" }
-        if let rest = log?.rest {
-            let left = rest.remaining(active: times.active)
-            return (left == 0 ? "Rest done" : "Rest \(workoutClockText(left))") + " · \(sets)"
-        }
-        return "\(workoutClockText(Int(times.active))) · \(sets)"
     }
 }
