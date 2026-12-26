@@ -7,10 +7,12 @@ struct WorkoutEnergySummary: View {
 
     var body: some View {
         let estimate = WorkoutEnergyEstimate.workout(session, records: records)
-        VStack(alignment: .leading, spacing: 4) {
-            Text(estimate?.label ?? "Calories unavailable").font(.subheadline.weight(.semibold))
-            if session.completedAt != nil && !session.performedSets.isEmpty {
-                Button("Calorie inputs", action: edit).buttonStyle(.borderless).frame(minHeight: 44)
+        if session.completedAt != nil && !session.performedSets.isEmpty {
+            HStack(spacing: 10) {
+                if let estimate {
+                    Text("About \(estimate.kilocalories.formatted(.number.precision(.fractionLength(0)))) kcal").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                }
+                Button(estimate == nil ? "Estimate calories" : "Edit calories", action: edit).buttonStyle(SecondaryButton())
             }
         }
     }
@@ -33,7 +35,7 @@ struct WorkoutEnergyEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 if let session = model.records.sessions.first(where: { $0.id == sessionID }) {
                     let weight = model.records.bodyweight(on: session.localDate)?.mass.kilograms
                     Section(session.localDate.formatted(.dateTime.month(.wide).day().year())) {
@@ -43,10 +45,11 @@ struct WorkoutEnergyEditor: View {
                             ForEach(WorkoutEnergyActivity.allCases) { value in
                                 Text("\(value.title) · \(value.compendium.met.formatted()) MET").tag(Optional(value))
                             }
+                        }.pickerStyle(.navigationLink)
+                        LabeledContent("Activity minutes") {
+                            TextField("0", text: $minutes).keyboardType(.decimalPad).multilineTextAlignment(.trailing).accessibilityLabel("Activity minutes")
                         }
-                        TextField("Activity minutes", text: $minutes).keyboardType(.decimalPad)
-                        Text("Enter minutes for the selected activity. Leave out unrelated activity and extended idle time.")
-                            .font(.caption).foregroundStyle(Palette.muted)
+                        Hint("Enter minutes for the selected activity. Leave out unrelated activity and extended idle time.")
                         Text(WorkoutEnergyEstimate.workout(session, records: model.records)?.label ?? "Calories unavailable")
                             .font(.subheadline.weight(.semibold))
                         if session.energyInput != nil { Button("Clear inputs") { save(nil) } }
@@ -61,8 +64,8 @@ struct WorkoutEnergyEditor: View {
                         }.font(.subheadline)
                     }
                 }
-            }
-            .navigationTitle("Workout calories")
+            }.listRowBackground(Palette.surface) }
+            .navigationTitle("Workout calories").navigationBarTitleDisplayMode(.inline).panelForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { validate() } }

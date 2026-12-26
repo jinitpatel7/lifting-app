@@ -1,20 +1,15 @@
 import SwiftUI
 
-
-
 private enum HistorySheet: Identifiable {
-    case add(WorkoutDate), edit(UUID), compare(UUID), weight(WorkoutDate)
-    case photos(WorkoutDate, UUID?), comparePhotos(WorkoutDate), progression, energy(UUID), share(UUID)
+    case add(WorkoutDate, UUID?), edit(UUID), compare(UUID), photos(WorkoutDate, UUID?), comparePhotos(WorkoutDate), energy(UUID), share(UUID)
 
     var id: String {
         switch self {
-        case .add(let day): "add-\(day.key)"
+        case .add(let day, let version): "add-\(day.key)-\(version?.uuidString ?? "")"
         case .edit(let id): "edit-\(id.uuidString)"
         case .compare(let id): "compare-\(id.uuidString)"
-        case .weight(let day): "weight-\(day.key)"
         case .photos(let day, let session): "photos-\(day.key)-\(session?.uuidString ?? "date")"
         case .comparePhotos(let day): "compare-photos-\(day.key)"
-        case .progression: "progression"
         case .energy(let id): "energy-\(id.uuidString)"
         case .share(let id): "share-\(id.uuidString)"
         }
@@ -24,287 +19,141 @@ private enum HistorySheet: Identifiable {
 struct HistorySessions: View {
     let model: TrainingModel
     let unit: WeightUnit
+    @Binding var filter: HistoryFilter
     @Environment(AppRouter.self) private var router
-    @State private var layout = HistoryLayout.list
     @State private var day = WorkoutDate(Date())
     @State private var month = WorkoutDate(Date())
-    @Binding var filter: HistoryFilter
+    @State private var opened = false
     @State private var presented: HistorySheet?
 
-    private enum HistoryLayout: String, CaseIterable, Identifiable {
-        case list = "Chronological list", calendar = "Calendar"
-        var id: Self { self }
-    }
-
     var body: some View {
-        VStack(spacing: 14) {
-            sessions
-        }
-        .onAppear { focusDate(router.historyDay) }
-        .onChange(of: router.historyDay) { focusDate(router.historyDay) }
-        .sheet(item: $presented) { sheet in
-            switch sheet {
-            case .add(let date):
-                HistoryEditor(model: model, date: date, unit: unit) { saved in
-                    if layout == .calendar { month = saved; day = saved }
-                }
-            case .edit(let id):
-                if let session = model.records.sessions.first(where: { $0.id == id }) {
-                    HistoryEditor(model: model, session: session, date: session.localDate, unit: unit)
-                }
-            case .compare(let id):
-                if let session = model.records.sessions.first(where: { $0.id == id }) {
-                    HistoryComparisonSheet(session: session, sessions: model.records.sessions, unit: unit)
-                }
-            case .weight(let date):
-                WeightSheet(model: model, day: date, unit: unit)
-            case .photos(let date, let session):
-                ProgressPhotosSheet(model: model, day: date, sessionID: session)
-            case .comparePhotos(let date):
-                ProgressPhotoComparisonSheet(model: model, selected: date)
-            case .progression:
-                ProgressionSheet(model: model, unit: unit)
-            case .energy(let id):
-                if let workout = model.records.sessions.first(where: { $0.id == id }) {
-                    WorkoutEnergyEditor(model: model, session: workout)
-                }
-            case .share(let id):
-                if let workout = model.records.sessions.first(where: { $0.id == id && $0.completedAt != nil }) {
-                    WorkoutSharePreview(session: workout, records: model.records, unit: unit)
-                }
+        let entries = WorkoutHistory.filtered(model.records.sessions, by: filter)
+        let missed = SessionMissed.list(model.records, month: month, today: WorkoutDate(Date()))
+        VStack(spacing: 12) {
+            if !model.records.sessions.isEmpty { HistoryFilters(model: model, filter: $filter) }
+            SessionCalendar(month: $month, selected: $day, sessions: entries, photoDates: Set(model.records.progressPhotoDates),
+                weightDates: Set(model.records.bodyweightEntries.map(\.localDate)), missed: Set(missed.map(\.date)))
+            dayCard(entries.filter { $0.localDate == day }, missed: missed.filter { $0.date == day })
+            ForEach(entries.filter { $0.localDate == day }) { session in
+                SessionCard(model: model, session: session, unit: unit) { act($0, session) }
             }
         }
+        .onAppear(perform: open)
+        .onChange(of: router.historyDay) { focus(router.historyDay) }
+        .sheet(item: $presented) { sheet($0) }
     }
 
-    private func focusDate(_ target: WorkoutDate?) {
+    /// Opens on the latest workout instead of an empty day.
+    private func open() {
+        if router.historyDay != nil { focus(router.historyDay) }
+        else if !opened, !model.records.sessions.contains(where: { $0.localDate == day }),
+                let latest = model.records.sessions.filter({ $0.completedAt != nil }).map(\.localDate).max() { show(latest) }
+        opened = true
+        #if DEBUG
+        // Screenshots: -historyDay 2026-01-31
+        if let key = UserDefaults.standard.string(forKey: "historyDay").flatMap({ WorkoutDate($0) }) { show(key) }
+        #endif
+    }
+
+    private func focus(_ target: WorkoutDate?) {
         guard let target else { return }
-        layout = .calendar
-        month = target
-        day = target
+        show(target)
         filter = HistoryFilter()
         router.historyDay = nil
     }
 
-    @ViewBuilder private var sessions: some View {
-        let entries = WorkoutHistory.filtered(model.records.sessions, by: filter)
-        Picker("Workout history layout", selection: $layout) {
-            ForEach(HistoryLayout.allCases) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.segmented)
-        Button("Add missed workout") { presented = .add(layout == .calendar ? min(day, WorkoutDate(Date())) : WorkoutDate(Date())) }
-            .buttonStyle(SecondaryButton())
-        if layout == .calendar {
-            HistoryCalendar(month: $month, selected: $day, sessions: entries,
-                photoDates: Set(model.records.progressPhotoDates), weightDates: Set(model.records.bodyweightEntries.map(\.localDate)))
-            Text(day.formatted(.dateTime.year().month(.wide).day())).font(.headline)
-            dateDetails
-        }
-        let visible = layout == .calendar ? entries.filter { $0.localDate == day } : entries
-        if visible.isEmpty {
-            PersonalStatus(title: layout == .calendar ? "No workouts on this date" : "No matching workouts", symbol: "calendar") {
-                Text("Recorded workouts appear here.").font(.subheadline).foregroundStyle(Palette.muted)
-            }
-        }
-        ForEach(visible) { session in
-            PersonalStatus(title: session.plan.name, symbol: session.historyStatus == .completed ? "checkmark.circle" : "dumbbell") {
-                HistorySessionDetails(session: session, unit: unit)
-                if session.completedAt != nil {
-                    WorkoutScoreBreakdown(assessment: PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()))
-                    WorkoutEnergySummary(session: session, records: model.records) { presented = .energy(session.id) }
-                }
-                WorkoutForecastArchive(session: session, unit: unit)
-                Text("Progress photos").font(.subheadline.weight(.semibold))
-                ProgressPhotoCollection(photos: model.records.photos.filter { $0.subject == .session(session.id) })
-                if session.completedAt != nil {
-                    Button("Link workout photos") { presented = .photos(session.localDate, session.id) }.buttonStyle(SecondaryButton())
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack { actions(session) }
-                    VStack(alignment: .leading) { actions(session) }
+    private func show(_ target: WorkoutDate) { month = target; day = target }
+
+    private func dayCard(_ sessions: [WorkoutSession], missed: [SessionMissed]) -> some View {
+        let past = day <= WorkoutDate(Date())
+        return VStack(alignment: .leading, spacing: 10) {
+            CardHeading(title: day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+            ForEach(missed) { entry in
+                HStack(spacing: 8) {
+                    Rectangle().strokeBorder(Palette.muted, style: StrokeStyle(lineWidth: 1, dash: [3, 2])).frame(width: 13, height: 13).accessibilityHidden(true)
+                    (Text("Missed ").foregroundStyle(Palette.muted) + Text(entry.version.name).foregroundStyle(Palette.ink).fontWeight(.semibold)).font(.subheadline)
+                    Spacer(minLength: 6)
+                    Button("Log it") { presented = .add(day, entry.version.id) }.buttonStyle(SecondaryButton()).accessibilityLabel("Log \(entry.version.name)")
                 }
             }
-        }
-    }
-
-    private var dateDetails: some View {
-        PersonalStatus(title: "Date details", symbol: "calendar") {
-            let weight = model.records.bodyweight(on: day)
-            if let weight {
-                Text("Bodyweight · \(unit.display(weight.mass.kilograms, fractionDigits: 1...2)) \(unit.rawValue)").font(.subheadline)
-            } else {
-                Text("No bodyweight reading").font(.caption).foregroundStyle(Palette.muted)
+            if sessions.isEmpty && missed.isEmpty { Hint(filtering ? "No matching workouts on this date." : "No workout on this date.") }
+            if past {
+                if sessions.isEmpty { Button("Add missed workout") { presented = .add(day, nil) }.buttonStyle(PrimaryButton(fullWidth: true)) }
+                else { Button("Add missed workout") { presented = .add(day, nil) }.buttonStyle(SecondaryButton(fullWidth: true)) }
             }
-            if day <= WorkoutDate(Date()) {
-                Button(weight == nil ? "Log bodyweight" : "Edit bodyweight") { presented = .weight(day) }.buttonStyle(SecondaryButton())
-            }
-            Text("Date progress photos").font(.subheadline.weight(.semibold))
-            ProgressPhotoCollection(photos: model.records.progressPhotos(on: day).filter { $0.subject == nil })
-            if day <= WorkoutDate(Date()) {
-                Button("Link date photos") { presented = .photos(day, nil) }.buttonStyle(SecondaryButton())
-            }
+            LiftDisclosure(title: "Bodyweight and photos") { dayExtras(past: past) }
         }
+        .panel()
     }
 
-    @ViewBuilder private func actions(_ session: WorkoutSession) -> some View {
-        if session.completedAt != nil {
-            Button("Edit workout") { presented = .edit(session.id) }.buttonStyle(SecondaryButton())
-            Button("Share workout summary") { presented = .share(session.id) }.buttonStyle(SecondaryButton())
-            Button("Compare sessions") { presented = .compare(session.id) }.buttonStyle(SecondaryButton())
-            Button("Repeat workout") { router.startAgain(model, sessionID: session.id) }.buttonStyle(SecondaryButton()).disabled(model.records.activeSession != nil)
-        } else {
-            Button("Resume workout", action: { router.workoutOpen = true }).buttonStyle(SecondaryButton())
-        }
-    }
-}
-
-private struct HistoryCalendar: View {
-    @Binding var month: WorkoutDate
-    @Binding var selected: WorkoutDate
-    let sessions: [WorkoutSession]
-    let photoDates: Set<WorkoutDate>
-    let weightDates: Set<WorkoutDate>
-
-    private var calendar: Calendar {
-        var result = Calendar(identifier: .gregorian)
-        result.timeZone = .gmt
-        return result
-    }
-    private var first: WorkoutDate {
-        WorkoutDate(String(month.key.prefix(7)) + "-01") ?? month
-    }
-    private var cells: [WorkoutDate?] {
-        let offset = (first.weekday.rawValue + 5) % 7
-        let days = calendar.range(of: .day, in: .month, for: first.calendarDate)?.count ?? 30
-        return Array(repeating: nil, count: offset) + (0..<days).map { first.offset($0) as WorkoutDate? }
+    private var filtering: Bool {
+        filter.routineID != nil || filter.exerciseID != nil || !filter.equipment.isEmpty || filter.from != nil || filter.to != nil
     }
 
-    var body: some View {
-        PersonalStatus(title: month.formatted(.dateTime.year().month(.wide)), symbol: "calendar") {
+    private func dayExtras(past: Bool) -> some View {
+        let weight = model.bodyweight(on: day)
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("Previous month")
-                Spacer()
-                Button { shift(1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("Next month")
+                Text(weight.map { "Bodyweight \(unit.bodyText($0))" } ?? "No bodyweight reading").font(.subheadline)
+                Spacer(minLength: 8)
+                if past { Button(weight == nil ? "Log" : "Edit") { router.sheet = .bodyweight(day) }.buttonStyle(SecondaryButton()).accessibilityLabel(weight == nil ? "Log bodyweight" : "Edit bodyweight") }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 3) {
-                let symbols = calendar.shortWeekdaySymbols
-                ForEach(0..<7) { index in Text(symbols[(index + 1) % 7]).font(.caption2).lineLimit(1) }
-                let dates = cells
-                ForEach(dates.indices, id: \.self) { index in
-                    if let date = dates[index] { dateCell(date) }
-                    else { Color.clear.frame(height: 44).accessibilityHidden(true) }
-                }
+            ProgressPhotoCollection(photos: model.records.progressPhotos(on: day).filter { $0.subject == nil })
+            FlowLayout {
+                if past { Button("Link date photos") { presented = .photos(day, nil) }.buttonStyle(SecondaryButton()) }
+                if model.records.progressPhotoDates.count > 1 { Button("Compare photos") { presented = .comparePhotos(day) }.buttonStyle(SecondaryButton()) }
             }
         }
     }
 
-    private func shift(_ number: Int) {
-        guard let date = calendar.date(byAdding: .month, value: number, to: first.calendarDate) else { return }
-        month = WorkoutDate(date, timeZone: .gmt)
-        selected = month
-    }
-
-    private func dateCell(_ date: WorkoutDate) -> some View {
-        let workouts = sessions.filter { $0.localDate == date }
-        let completed = workouts.filter { $0.historyStatus == .completed }.count
-        let incomplete = workouts.count - completed
-        let short = date.formatted(.dateTime.day())
-        return Button { selected = date } label: {
-            VStack(spacing: 4) {
-                Text(short).font(.subheadline.weight(.semibold))
-                HStack(spacing: 3) {
-                    if completed > 0 { Circle().fill(selected == date ? .white : .green).frame(width: 5, height: 5) }
-                    if incomplete > 0 { Rectangle().fill(selected == date ? .white : Palette.red).frame(width: 5, height: 5) }
-                    if photoDates.contains(date) { Image(systemName: "photo").font(.system(size: 7)) }
-                    if weightDates.contains(date) { Image(systemName: "scalemass").font(.system(size: 7)) }
-                }.frame(height: 5)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(date == selected ? .white : .primary)
-            .background(date == selected ? Palette.action : Palette.soft, in: RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(short) · \(date.formatted(.dateTime.month(.wide).day())), \(workouts.isEmpty ? "no workouts" : "\(completed) completed and \(incomplete) incomplete")"
-            + (photoDates.contains(date) ? ", progress photos" : "") + (weightDates.contains(date) ? ", bodyweight reading" : ""))
-        .accessibilityAddTraits(date == selected ? .isSelected : [])
-    }
-}
-
-private struct HistorySessionDetails: View {
-    let session: WorkoutSession
-    let unit: WeightUnit
-
-    var body: some View {
-        let revision = session.routineSnapshot.revision
-        Text(session.historyStatus.rawValue + (revision > 0 ? " · Version \(revision)" : " · Standalone workout"))
-            .font(.caption.weight(.semibold)).foregroundStyle(Palette.purple)
-        Text(session.localDate.formatted(.dateTime.year().month(.abbreviated).day())).font(.caption).foregroundStyle(Palette.muted)
-        if let ended = session.completedAt, session.manualDurationKnown != false {
-            Text(session.workoutTimeSummary(at: ended)).font(.caption).foregroundStyle(Palette.muted)
-        }
-        HistoryPlanTally(session: session)
-        if let notes = session.workoutLog?.notes, !notes.isEmpty { Text(notes).font(.subheadline) }
-        HistoryExercises(session: session, unit: unit)
-        if revision > 0 {
-            DisclosureGroup("Original routine prescription") { RoutinePlanRows(version: session.routineSnapshot, unit: unit) }
-                .font(.subheadline)
+    private func act(_ action: SessionAction, _ session: WorkoutSession) {
+        switch action {
+        case .edit: presented = .edit(session.id)
+        case .compare: presented = .compare(session.id)
+        case .repeat: router.startAgain(model, sessionID: session.id)
+        case .resume: router.workoutOpen = true
+        case .energy: presented = .energy(session.id)
+        case .photos: presented = .photos(session.localDate, session.id)
+        case .share: presented = .share(session.id)
         }
     }
-}
 
-private struct HistoryPlanTally: View {
-    let session: WorkoutSession
-    var exerciseID: UUID? = nil
-
-    var body: some View {
-        let filter = HistoryFilter(exerciseID: exerciseID)
-        let planned = WorkoutAnalytics.plannedCounts(session.routineSnapshot, filter: filter)
-        let performed = WorkoutAnalytics.completedCounts(session, filter: filter)
-        Text("Working sets · \(performed.working) completed · \(planned.working) originally planned").font(.caption).foregroundStyle(Palette.muted)
-        Text("Warm-ups · \(performed.warmUp) completed · \(planned.warmUp) originally planned").font(.caption).foregroundStyle(Palette.muted)
-    }
-}
-
-private struct HistoryExercises: View {
-    let session: WorkoutSession
-    let unit: WeightUnit
-    var exerciseID: UUID? = nil
-    var showPlans = true
-
-    var body: some View {
-        ForEach(session.plan.exercises.filter { exerciseID == nil || $0.variant.exercise.id == exerciseID }) { entry in
-            VStack(alignment: .leading, spacing: 5) {
-                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold))
-                Text(entry.historyEquipmentName).font(.caption).foregroundStyle(Palette.muted)
-                if let notes = session.workoutLog?.exercises.first(where: { $0.id == entry.id })?.notes, !notes.isEmpty {
-                    Text(notes).font(.caption)
-                }
-                let sets = session.historyRows(for: entry)
-                if sets.isEmpty { Text("No performed sets").font(.caption).foregroundStyle(Palette.muted) }
-                ForEach(sets) { set in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(set.purpose == .warmUp ? "Warm-up \(set.order)" : "Set \(set.order)").font(.caption.weight(.semibold))
-                        if showPlans, let prescription = set.prescription {
-                            let single = singleSet(prescription)
-                            Text("Prescription · \(entry.summary(single, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
-                        }
-                        if let result = set.result {
-                            Text("Performed · \(result.summary(unit: unit, measurement: entry.variant.measurement))").font(.caption)
-                            if let rest = result.restSummary { Text(rest).font(.caption).foregroundStyle(Palette.muted) }
-                        } else {
-                            Text(set.status == .skipped ? "Skipped" : "Unfinished").font(.caption).foregroundStyle(Palette.muted)
-                        }
-                    }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder private func sheet(_ sheet: HistorySheet) -> some View {
+        switch sheet {
+        case .add(let date, let version):
+            SessionEditor(model: model, date: date, versionID: version, unit: unit) { show($0) }
+        case .edit(let id):
+            if let session = find(id) { SessionEditor(model: model, session: session, date: session.localDate, unit: unit) }
+        case .compare(let id):
+            if let session = find(id) { SessionComparison(session: session, sessions: model.records.sessions, unit: unit) }
+        case .photos(let date, let session): ProgressPhotosSheet(model: model, day: date, sessionID: session)
+        case .comparePhotos(let date): ProgressPhotoComparisonSheet(model: model, selected: date)
+        case .energy(let id):
+            if let session = find(id) { WorkoutEnergyEditor(model: model, session: session) }
+        case .share(let id):
+            if let session = find(id), session.completedAt != nil { WorkoutSharePreview(session: session, records: model.records, unit: unit) }
         }
     }
+
+    private func find(_ id: UUID) -> WorkoutSession? { model.records.sessions.first { $0.id == id } }
 }
 
-private func singleSet(_ prescription: SetPrescription) -> SetPrescription {
-    var result = prescription
-    result.sets = 1
-    return result
+/// A scheduled day that passed with nothing logged for that routine.
+struct SessionMissed: Identifiable {
+    let id: String
+    let date: WorkoutDate
+    let version: RoutineVersion
+
+    static func list(_ records: TrainingRecords, month: WorkoutDate, today: WorkoutDate) -> [SessionMissed] {
+        let days = SessionCalendar.days(in: month).filter { $0 < today }
+        guard !days.isEmpty else { return [] }
+        let done = Set(records.sessions.map { $0.localDate.key + $0.routineSnapshot.routineID.uuidString })
+        return records.scheduled(on: days, today: today).compactMap { slot in
+            guard slot.status == .missed, let version = records.version(slot.versionID),
+                  !done.contains(slot.date.key + version.routineID.uuidString) else { return nil }
+            return SessionMissed(id: slot.id + slot.date.key, date: slot.date, version: version)
+        }
+    }
 }
 
 struct HistoryMetricsRows: View {
@@ -315,232 +164,39 @@ struct HistoryMetricsRows: View {
     var body: some View {
         LabeledContent("Completed sets", value: String(metrics.sets))
         if showDuration { LabeledContent("Duration", value: metrics.duration.map { workoutClockText(Int($0)) } ?? "Unrecorded") }
-        if let volume = metrics.volume {
-            LabeledContent("Logged volume", value: "\(unit.display(volume, fractionDigits: 0...2)) \(unit.rawValue)·reps")
-        }
+        if let volume = metrics.volume { LabeledContent("Volume", value: "\(unit.total(volume)) \(unit.rawValue)") }
     }
 }
 
+/// What changed against an earlier session, as signed tiles.
 struct HistoryChanges: View {
     let comparison: HistoryComparison
     let unit: WeightUnit
     let wholeWorkout: Bool
 
     var body: some View {
-        let sets = comparison.current.sets - comparison.previous.sets
-        Text("Set count change · \(sets > 0 ? "+" : "")\(sets)")
+        VStack(alignment: .leading, spacing: 10) {
+            SessionTiles(items: tiles)
+            if !flags.isEmpty { Text(flags.joined(separator: ". ") + ".").font(.footnote.weight(.semibold)).foregroundStyle(Palette.accent) }
+        }
+    }
+
+    private var tiles: [SessionTile] {
+        var result = [SessionTile("Sets", signed(Double(comparison.current.sets - comparison.previous.sets)) { $0.formatted() })]
+        if let reps = comparison.repsChange { result.append(SessionTile("Reps", signed(reps) { $0.formatted() })) }
+        if let volume = comparison.volumeChange { result.append(SessionTile("Volume", signed(volume) { unit.total($0) }, suffix: abs(volume) < 1e-6 ? "" : unit.rawValue)) }
         if wholeWorkout, let current = comparison.current.duration, let previous = comparison.previous.duration {
-            let delta = current - previous
-            Text("Duration change · \(sign(delta))\(workoutClockText(Int(abs(delta))))")
+            result.append(SessionTile("Time", signed(current.rounded(.down) - previous.rounded(.down)) { workoutClockText(Int($0)) }))
         }
-        if let reps = comparison.repsChange {
-            Text("Comparable reps change · \(sign(reps))\(abs(reps).formatted())")
-        }
-        if let volume = comparison.volumeChange {
-            Text("Comparable volume change · \(sign(volume))\(unit.display(abs(volume), fractionDigits: 0...2)) \(unit.rawValue)·reps")
-        } else { Text("Comparable logged volume unavailable") }
-        if comparison.orderChanged { Label("Exercise order differed", systemImage: "arrow.up.arrow.down") }
-        if comparison.equipmentChanged { Label("Equipment differed", systemImage: "dumbbell") }
-        if comparison.exercisesChanged { Label("Exercise selection differed", systemImage: "list.bullet") }
+        return result
     }
 
-    private func sign(_ value: Double) -> String { value > 0 ? "+" : value < 0 ? "−" : "" }
-}
-
-private struct HistoryComparisonSheet: View {
-    let session: WorkoutSession
-    let sessions: [WorkoutSession]
-    let unit: WeightUnit
-    @State private var selected: UUID? = nil
-    @State private var scopeID = "routine"
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                let candidates = WorkoutHistory.filtered(sessions).filter { $0.id != session.id && $0.completedAt != nil && !WorkoutHistory.scopes(session, $0).isEmpty }
-                let prior = WorkoutHistory.prior(to: session, in: sessions)
-                if let other = candidates.first(where: { $0.id == (selected ?? prior?.0.id) }) ?? candidates.first {
-                    let scopes = WorkoutHistory.scopes(session, other)
-                    if let scope = scopes.first(where: { $0.id == scopeID }) ?? scopes.first {
-                        let comparison = WorkoutHistory.compare(session, other, scope: scope)
-                        VStack(alignment: .leading, spacing: 12) {
-                            Picker("Compare with", selection: Binding(get: { other.id }, set: { selected = $0; scopeID = "routine" })) {
-                                ForEach(candidates) { candidate in
-                                    Text(candidate.plan.name + " · " + candidate.localDate.key + " · " + versionLabel(candidate)).tag(candidate.id)
-                                }
-                            }
-                            Picker("Compare by", selection: Binding(get: { scope.id }, set: { scopeID = $0 })) {
-                                ForEach(scopes) { Text($0.label).tag($0.id) }
-                            }
-                            HistoryChanges(comparison: comparison, unit: unit, wholeWorkout: scope.exerciseID == nil)
-                                .font(.subheadline)
-                            HStack(alignment: .top, spacing: 8) {
-                                side(session, title: "Selected", stats: comparison.current, scope: scope)
-                                side(other, title: "Comparison", stats: comparison.previous, scope: scope)
-                            }
-                        }.padding(12)
-                    }
-                } else {
-                    Text("No other finished sessions use this routine or any of its exercises.").padding(16)
-                }
-            }
-            .navigationTitle("Compare sessions")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-        }
+    private var flags: [String] {
+        [comparison.orderChanged ? "Exercise order differed" : nil, comparison.equipmentChanged ? "Equipment differed" : nil,
+         comparison.exercisesChanged ? "Exercise selection differed" : nil].compactMap { $0 }
     }
 
-    private func versionLabel(_ session: WorkoutSession) -> String {
-        session.routineSnapshot.revision > 0 ? "Version \(session.routineSnapshot.revision)" : "Standalone"
-    }
-
-    private func side(_ session: WorkoutSession, title: String, stats: HistoryMetrics, scope: HistoryScope) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.caption.weight(.bold)).foregroundStyle(Palette.purple)
-            Text(session.plan.name).font(.subheadline.weight(.bold))
-            Text("\(session.localDate.key) · \(versionLabel(session))").font(.caption)
-            Text(session.historyStatus.rawValue).font(.caption)
-            HistoryMetricsRows(metrics: stats, unit: unit, showDuration: scope.exerciseID == nil).font(.caption)
-            HistoryPlanTally(session: session, exerciseID: scope.exerciseID)
-            HistoryExercises(session: session, unit: unit, exerciseID: scope.exerciseID, showPlans: false)
-        }.frame(maxWidth: .infinity, alignment: .topLeading).padding(8).surface()
-    }
-}
-
-private struct HistoryEditor: View {
-    let model: TrainingModel
-    let unit: WeightUnit
-    let saved: (WorkoutDate) -> Void
-    @State private var draft: HistoryEditDraft
-    @State private var addingExercise = false
-    @Environment(\.dismiss) private var dismiss
-
-    init(model: TrainingModel, session: WorkoutSession? = nil, date: WorkoutDate, unit: WeightUnit,
-         saved: @escaping (WorkoutDate) -> Void = { _ in }) {
-        self.model = model
-        self.unit = unit
-        self.saved = saved
-        let morning = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: date.localPickerDate) ?? date.localPickerDate
-        _draft = State(initialValue: HistoryEditDraft(session: session, day: date, start: min(morning, Date()), unit: unit))
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if draft.originalID == nil {
-                        Picker("Routine template", selection: $draft.versionID) {
-                            Text("Standalone workout").tag(nil as UUID?)
-                            ForEach(model.records.routineVersions.reversed()) { version in
-                                Text("\(version.name) · v\(version.revision)").tag(Optional(version.id))
-                            }
-                        }.onChange(of: draft.versionID) { selectTemplate() }
-                        if draft.versionID == nil { TextField("Workout name", text: $draft.name) }
-                        DatePicker("Workout date and start time", selection: $draft.start, in: ...Date())
-                        TextField("Duration in minutes (optional)", text: $draft.minutes).keyboardType(.decimalPad)
-                    } else {
-                        Text("Correct recorded results and notes. The original routine prescription stays with the workout.")
-                            .font(.subheadline).foregroundStyle(Palette.muted)
-                    }
-                    TextField("Workout notes", text: $draft.notes, axis: .vertical)
-                    Toggle("Mark as incomplete", isOn: $draft.incomplete)
-                }
-                ForEach($draft.exercises) { $exercise in
-                    Section(exercise.entry.variant.exercise.name) {
-                        Text(exercise.entry.historyEquipmentName).font(.caption).foregroundStyle(Palette.muted)
-                        TextField("Exercise notes", text: $exercise.notes, axis: .vertical)
-                        ForEach($exercise.sets) { $set in
-                            let setID = set.id
-                            let order = (exercise.sets.firstIndex { $0.id == setID } ?? 0) + 1
-                            HistoryEditableSet(entry: exercise.entry, order: order, set: $set) {
-                                exercise.sets.removeAll { $0.id == setID }
-                            }
-                        }
-                        Button("Add set") { exercise.sets.append(HistorySetDraft(unit: unit)) }
-                    }
-                }
-                Button("Add exercise") { addingExercise = true }
-                if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-            }
-            .navigationTitle(draft.originalID == nil ? "Add missed workout" : "Edit workout")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(draft.originalID == nil ? "Save missed workout" : "Save corrections") {
-                        if model.updateUserData({ _ = try $0.saveHistory(draft) }) {
-                            if draft.originalID == nil { saved(WorkoutDate(draft.start)) }
-                            dismiss()
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $addingExercise) {
-                LoggingExercisePicker(model: model) { exercise, measurement, equipment in
-                    guard measurement.supports(equipment) else {
-                        model.storageError = "Choose compatible equipment for this measurement."
-                        return false
-                    }
-                    draft.addExercise(exercise, equipment: equipment, measurement: measurement)
-                    model.storageError = nil
-                    return true
-                }
-            }
-        }
-    }
-
-    private func selectTemplate() {
-        let template = draft.versionID.flatMap(model.records.version)
-        draft.exercises = HistoryEditDraft(template: template, day: WorkoutDate(draft.start), start: draft.start, unit: unit).exercises
-    }
-}
-
-private struct HistoryEditableSet: View {
-    let entry: PlannedExercise
-    let order: Int
-    @Binding var set: HistorySetDraft
-    let remove: () -> Void
-
-    var body: some View {
-        let measurement = entry.variant.measurement
-        let separate = measurement.repCounting == .separateSides ||
-            (measurement.repCounting != .total && set.input.separateSides == true)
-        VStack(alignment: .leading, spacing: 5) {
-            Text(set.row.purpose == .warmUp ? "Warm-up set \(order)" : "Set \(order)").font(.subheadline.weight(.semibold))
-            if let target = set.row.prescription {
-                Text("Prescription · \(entry.summary(singleSet(target), unit: set.input.unit))")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }
-            Picker("Set status", selection: $set.row.status) {
-                Text("Unfinished").tag(WorkoutSetStatus.pending)
-                Text("Performed").tag(WorkoutSetStatus.completed)
-                Text("Skipped").tag(WorkoutSetStatus.skipped)
-            }
-            if set.row.status == .completed {
-                if let label = measurement.loggingAmountLabel(set.input.unit) {
-                    TextField(separate ? "Left " + label : label, text: $set.input.amount)
-                        .keyboardType(measurement.isMachineSetting ? .default : .decimalPad)
-                    if separate {
-                        TextField("Right " + label, text: Binding(get: { set.input.rightAmount ?? "" }, set: { set.input.rightAmount = $0 }))
-                            .keyboardType(measurement.isMachineSetting ? .default : .decimalPad)
-                    }
-                }
-                if let counting = measurement.repCounting {
-                    TextField(separate ? "Left reps" : counting == .perSide ? "Reps per side" : "Reps", text: $set.input.reps).keyboardType(.numberPad)
-                    if separate { TextField("Right reps", text: $set.input.rightReps).keyboardType(.numberPad) }
-                }
-                if measurement.repCounting == .perSide || measurement.repCounting == nil {
-                    Toggle("Log left and right", isOn: Binding(get: { set.input.separateSides == true }, set: { set.input.separateSides = $0 }))
-                }
-                DisclosureGroup("Actual effort") {
-                    TextField("Actual RIR", text: $set.input.rir).keyboardType(.numberPad)
-                    TextField("Actual RPE", text: $set.input.rpe).keyboardType(.decimalPad)
-                    Toggle("Reached failure", isOn: $set.input.failure)
-                }
-            }
-            if set.row.prescription == nil {
-                Button("Remove set", role: .destructive, action: remove).buttonStyle(.borderless)
-            }
-        }
+    private func signed(_ value: Double, _ text: (Double) -> String) -> String {
+        abs(value) < 1e-6 ? "Same" : (value > 0 ? "+" : "−") + text(abs(value))
     }
 }
