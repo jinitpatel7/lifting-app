@@ -80,6 +80,7 @@ struct PortabilitySheet: View {
         Group {
             Toggle("Include personal notes and setup details", isOn: $options.notes)
             Toggle("Include bodyweight and its target", isOn: $options.bodyweight)
+            Toggle("Include profile", isOn: $options.profile)
             Toggle("Include readiness check-ins", isOn: $options.readiness)
             Toggle("Include saved forecasts", isOn: $options.forecasts)
             Toggle("Include device photo references", isOn: $options.photos)

@@ -36,7 +36,7 @@ Use **Add progress photos** after finishing a workout, or link photos from the s
 
 Open **Settings → Data portability** to export workout CSV, bodyweight CSV, or a versioned full backup. Restore previews the file and replaces the local profile only after confirmation. Full backups restore in the client that created them. Routine files work across iPhone and browser, and equivalent imports keep a single copy. Use **Share routine** or **Share workout summary** to see what you are about to share.
 
-Full backups and account saves have optional controls for notes, bodyweight, readiness, forecasts, and device-photo references. Photo files are excluded. References are off by default and may need relinking on another device. CSV uses kilograms, seconds, and meters, with separate columns for different kinds of load and side-specific results. Exported files contain readable data, so choose a private location for personal backups.
+Full backups and account saves have optional controls for notes, bodyweight, readiness, forecasts, and device-photo references. On iPhone, the profile from setup (name, sex, birth date, height, body fat, experience and main goal) stays out of backup files unless you include it; signing in to an account always saves it. Photo files are excluded. References are off by default and may need relinking on another device. CSV uses kilograms, seconds, and meters, with separate columns for different kinds of load and side-specific results. Exported files contain readable data, so choose a private location for personal backups.
 
 ## Accounts
 
