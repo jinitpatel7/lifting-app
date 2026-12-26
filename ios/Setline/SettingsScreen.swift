@@ -19,12 +19,14 @@ struct SettingsScreen: View {
     @Binding var opaque: Bool
     @Binding var unit: WeightUnit
     let reminders: WorkoutReminderCoordinator
+    var startSetup: () -> Void = {}
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
 
     var body: some View {
         PageHeading(title: "Settings")
         AccountCard()
+        ProfileCard(model: model, unit: $unit, start: model.isSample ? nil : startSetup)
         VStack(alignment: .leading, spacing: 12) {
             SettingsHeading(title: "Appearance", icon: "sun.max")
             SelectionControl(label: "Appearance", selection: $appearance, options: Appearance.allCases, title: \.rawValue)

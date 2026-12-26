@@ -6,6 +6,10 @@ struct BackupOptions {
     var readiness = true
     var forecasts = true
     var photos = false
+    /// The name, birth date and body details from setup. Off unless the person turned it on in Settings.
+    var profile = UserDefaults.standard.bool(forKey: Self.profileKey)
+
+    static let profileKey = "backupIncludesProfile"
 }
 
 struct ShareOptions {
@@ -42,6 +46,7 @@ struct SetlineBackup: Codable {
             copy.goals?.removeAll { $0.kind == .bodyweight }
             copy.photos.removeAll { if case .bodyweight = $0.subject { true } else { false } }
         }
+        if !options.profile { copy.profile = nil }
         if !options.readiness { copy.readiness = [] }
         if !options.photos { copy.photos = [] }
         if !options.forecasts {
@@ -126,6 +131,7 @@ struct SetlineBackup: Codable {
         try require(Set(records.readiness.map(\.localDate)).count == records.readiness.count, "Readiness entries have duplicate dates.")
         try require(records.analyticsSettings?.valid != false, "Analytics settings are invalid.")
         try TrainingGoal.validate(records.goals ?? [])
+        try records.profile?.validate()
         try require(records.scoreWeights?.valid != false, "Workout score weights are invalid.")
         try require(records.sessions.filter { $0.completedAt == nil }.count <= 1, "The backup contains multiple active workouts.")
         for routine in records.routines {
