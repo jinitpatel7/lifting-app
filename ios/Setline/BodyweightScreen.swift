@@ -1,88 +1,103 @@
-import Charts
 import SwiftUI
 
 struct BodyweightProgressCard: View {
     let model: TrainingModel
     let unit: WeightUnit
     let edit: (WorkoutDate) -> Void
+    @SceneStorage("bodyRange") private var range = LiftRange.quarter
     @State private var selectedDate = Date()
     @State private var targetOpen = false
 
     var body: some View {
-        let today = WorkoutDate(Date())
-        let readings = BodyweightTrend.points(model.records.bodyweightEntries, through: today)
-        let recent = readings.last.map { last in
-            readings.filter { $0.entry.localDate >= last.entry.localDate.offset(-89) }
-        } ?? []
-        PersonalStatus(title: "Bodyweight history", symbol: "scalemass") {
-            if recent.isEmpty {
-                Text("No readings yet").foregroundStyle(Palette.muted)
+        let readings = BodyweightTrend.points(model.records.bodyweightEntries, through: WorkoutDate(Date()))
+        VStack(alignment: .leading, spacing: 14) {
+            if let latest = readings.last {
+                let start = range.start(before: latest.entry.localDate)
+                BodyweightHistoryChart(points: readings.filter { point in start.map { point.entry.localDate > $0 } ?? true }, unit: unit).id(range)
+                SelectionControl(label: "Time range", selection: $range, options: LiftRange.allCases, title: \.title)
             } else {
-                BodyweightHistoryChart(points: recent, unit: unit)
-                if let newest = recent.last {
-                    Text("Latest reading · " + massText(newest.entry.mass.kilograms))
-                        .font(.subheadline.weight(.semibold))
-                    if let trend = newest.smoothedKilograms {
-                        Text("Smoothed trend on \(newest.entry.localDate.key) · " + massText(trend)).font(.subheadline)
-                    }
-                }
+                CardHeading(title: "Bodyweight")
+                Hint("No readings yet. Log one and the trend starts here.")
             }
-            Text("The smoothed trend is a trailing 7-day average of recorded readings. It appears after two readings in that window and follows historical dates.")
-                .font(.caption).foregroundStyle(Palette.muted)
-            Button("Edit target rate") { targetOpen = true }.buttonStyle(SecondaryButton())
-                .sheet(isPresented: $targetOpen) { BodyweightTargetSheet(model: model, unit: unit) }
-            if let target = model.records.bodyweightTargetKgPerWeek {
-                Text("Target rate · \(target > 0 ? "+" : "")\(unit.display(target, fractionDigits: 0...3)) \(unit.rawValue) per week")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }
-            DatePicker("Reading date", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
-            Button("Log or edit reading") { edit(WorkoutDate(selectedDate)) }.buttonStyle(SecondaryButton())
-            if !readings.isEmpty {
-                DisclosureGroup("Raw readings") {
-                    ForEach(readings.reversed()) { point in
-                        Button { edit(point.entry.localDate) } label: {
-                            LabeledContent(point.entry.localDate.key, value: massText(point.entry.mass.kilograms))
-                                .frame(minHeight: 44)
-                        }.accessibilityHint("Edit this reading")
-                    }
-                }
-            }
+            entry
+            target
+            if !readings.isEmpty { LiftDisclosure(title: "Raw readings") { rawReadings(readings) } }
+        }
+        .panel()
+        .sheet(isPresented: $targetOpen) { BodyweightTargetSheet(model: model, unit: unit) }
+    }
+
+    private var entry: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { date; Spacer(minLength: 0); log }
+            VStack(alignment: .leading, spacing: 10) { date; log }
         }
     }
 
-    private func massText(_ value: Double) -> String {
-        unit.display(value, fractionDigits: 1...2) + " " + unit.rawValue
+    private var date: some View {
+        DatePicker("Reading date", selection: $selectedDate, in: ...Date(), displayedComponents: .date).labelsHidden().frame(minHeight: 44)
+    }
+
+    private var log: some View {
+        let day = WorkoutDate(selectedDate)
+        return Button(model.bodyweight(on: day) == nil ? "Log reading" : "Edit reading") { edit(day) }.buttonStyle(PrimaryButton())
+    }
+
+    private var target: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Target rate").font(.footnote).foregroundStyle(Palette.muted)
+                if let rate = model.records.bodyweightTargetKgPerWeek {
+                    Text("\(rate > 0 ? "+" : "")\(unit.display(rate, fractionDigits: 0...3)) \(unit.rawValue) per week").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                } else { Text("Not set").font(.subheadline) }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            Button(model.records.bodyweightTargetKgPerWeek == nil ? "Set" : "Edit") { targetOpen = true }.buttonStyle(SecondaryButton()).accessibilityLabel("Edit target rate")
+        }
+        .padding(.top, 12).overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+    }
+
+    private func rawReadings(_ readings: [BodyweightTrendPoint]) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(readings.reversed()) { point in
+                Button { edit(point.entry.localDate) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(point.entry.localDate.formatted(.dateTime.month(.abbreviated).day().year())).font(.subheadline)
+                        Spacer(minLength: 6)
+                        if let smoothed = point.smoothedKilograms { Text("Average \(unit.bodyText(smoothed))").font(.caption).foregroundStyle(Palette.muted) }
+                        Text(unit.bodyText(point.entry.mass.kilograms)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityHint("Edit this reading")
+                .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+            }
+        }
     }
 }
 
+extension WeightUnit {
+    /// A scale reading: always one decimal.
+    func bodyText(_ kilograms: Double) -> String { "\(display(kilograms, fractionDigits: 1...1)) \(rawValue)" }
+}
+
+/// Single readings as dots, the trailing 7-day average as the line.
 private struct BodyweightHistoryChart: View {
     let points: [BodyweightTrendPoint]
     let unit: WeightUnit
 
     var body: some View {
-        let values = points.flatMap { point in
-            [point.entry.mass.value(in: unit)] + (point.smoothedKilograms.map { [$0 / unit.kilogramsPerUnit] } ?? [])
-        }
-        let lower = (values.min() ?? 0) - 0.4
-        let upper = (values.max() ?? 1) + 0.4
-        Chart(points) { point in
-            let date = point.entry.localDate.localPickerDate
-            PointMark(x: .value("Date", date), y: .value("Raw reading", point.entry.mass.value(in: unit)))
-                .foregroundStyle(Palette.red)
-            if let smoothed = point.smoothedKilograms {
-                LineMark(x: .value("Date", date), y: .value("Smoothed trend", smoothed / unit.kilogramsPerUnit))
-                    .foregroundStyle(Palette.purple)
-                PointMark(x: .value("Date", date), y: .value("Smoothed trend", smoothed / unit.kilogramsPerUnit))
-                    .foregroundStyle(Palette.purple).symbolSize(15)
-            }
-        }
-        .chartYScale(domain: lower...upper)
-        .chartYAxisLabel(unit.rawValue)
-        .frame(height: 150)
-        HStack {
-            Label("Raw readings", systemImage: "circle.fill").foregroundStyle(Palette.red)
-            Label("Smoothed 7-day trend", systemImage: "line.diagonal").foregroundStyle(Palette.purple)
-        }.font(.caption)
+        let smoothed = points.filter { $0.smoothedKilograms != nil }
+        let raw = points.map { mark($0, $0.entry.mass.kilograms) }
+        LinePlot(title: "Bodyweight", points: smoothed.isEmpty ? raw : smoothed.map { mark($0, $0.smoothedKilograms ?? 0) },
+            readout: points.last.map { "Latest: \(unit.bodyText($0.entry.mass.kilograms))" }, raw: smoothed.isEmpty ? [] : raw,
+            note: smoothed.isEmpty ? "The 7-day average appears after two readings within seven days." : "Line: 7-day average. Dots: single readings.", height: 240)
+    }
+
+    private func mark(_ point: BodyweightTrendPoint, _ value: Double) -> PlotPoint {
+        PlotPoint(date: point.entry.localDate, value: value / unit.kilogramsPerUnit,
+            tip: "\(point.entry.localDate.short): \(unit.bodyText(point.entry.mass.kilograms))" + (point.smoothedKilograms.map { ", average \(unit.bodyText($0))" } ?? ""))
     }
 }
 
@@ -103,14 +118,14 @@ private struct BodyweightTargetSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 TextField("Target \(unit.rawValue) per week", text: $input).keyboardType(.numbersAndPunctuation)
                 Text("Use a negative number for loss, a positive number for gain, or zero for maintenance. Leave it blank to remove the target.")
                     .font(.caption).foregroundStyle(Palette.muted)
                 if invalid { Text("Enter a valid weekly rate of change.").foregroundStyle(Palette.red) }
                 if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
-            }
-            .navigationTitle("Bodyweight target")
+            }.listRowBackground(Palette.surface) }
+            .navigationTitle("Bodyweight target").navigationBarTitleDisplayMode(.inline).panelForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
