@@ -107,6 +107,10 @@
 		100000000000000000002061 /* SettingsCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002060 /* SettingsCards.swift */; };
 		100000000000000000002063 /* ToolsBarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002062 /* ToolsBarCard.swift */; };
 		100000000000000000002065 /* ToolsRepMaxCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002064 /* ToolsRepMaxCard.swift */; };
+		100000000000000000002067 /* GoalDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002066 /* GoalDraft.swift */; };
+		100000000000000000002069 /* GoalForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002068 /* GoalForm.swift */; };
+		100000000000000000002071 /* MilestoneHeatMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002070 /* MilestoneHeatMap.swift */; };
+		100000000000000000002073 /* OverviewReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002072 /* OverviewReplay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -203,6 +207,10 @@
 		100000000000000000002060 /* SettingsCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsCards.swift"; sourceTree = "<group>"; };
 		100000000000000000002062 /* ToolsBarCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsBarCard.swift"; sourceTree = "<group>"; };
 		100000000000000000002064 /* ToolsRepMaxCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsRepMaxCard.swift"; sourceTree = "<group>"; };
+		100000000000000000002066 /* GoalDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/GoalDraft.swift"; sourceTree = "<group>"; };
+		100000000000000000002068 /* GoalForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GoalForm.swift"; sourceTree = "<group>"; };
+		100000000000000000002070 /* MilestoneHeatMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MilestoneHeatMap.swift"; sourceTree = "<group>"; };
+		100000000000000000002072 /* OverviewReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OverviewReplay.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -225,6 +233,10 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002072 /* OverviewReplay.swift */,
+				100000000000000000002070 /* MilestoneHeatMap.swift */,
+				100000000000000000002068 /* GoalForm.swift */,
+				100000000000000000002066 /* GoalDraft.swift */,
 				100000000000000000002064 /* ToolsRepMaxCard.swift */,
 				100000000000000000002062 /* ToolsBarCard.swift */,
 				100000000000000000002060 /* SettingsCards.swift */,
@@ -387,6 +399,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002073 /* OverviewReplay.swift in Sources */,
+				100000000000000000002071 /* MilestoneHeatMap.swift in Sources */,
+				100000000000000000002069 /* GoalForm.swift in Sources */,
+				100000000000000000002067 /* GoalDraft.swift in Sources */,
 				100000000000000000002065 /* ToolsRepMaxCard.swift in Sources */,
 				100000000000000000002063 /* ToolsBarCard.swift in Sources */,
 				100000000000000000002061 /* SettingsCards.swift in Sources */,

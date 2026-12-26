@@ -203,31 +203,3 @@ struct WorkoutScoreBreakdown: View {
         .accessibilityLabel("\(component.name), \(text)").accessibilityHint(component.detail)
     }
 }
-
-struct WorkoutScoreSettings: View {
-    let model: TrainingModel
-    @State private var weights = WorkoutScoreWeights()
-    @State private var saved = false
-
-    var body: some View {
-        DisclosureGroup("Workout score weights") {
-            VStack(alignment: .leading, spacing: 10) {
-                field("Prescribed work completed", value: $weights.completion)
-                field("Targets met", value: $weights.targets)
-                field("Effort alignment", value: $weights.effort)
-                Button("Save score weights") { saved = model.updateUserData { try $0.saveScoreWeights(weights) } }
-                    .buttonStyle(SecondaryButton()).disabled(!weights.valid)
-                if saved { Text("Score weights saved.").font(.caption) }
-            }.padding(.vertical, 8)
-        }.padding(14).surface()
-            .onAppear { weights = model.records.scoreWeights ?? WorkoutScoreWeights() }
-            .onChange(of: weights) { saved = false }
-    }
-
-    private func field(_ label: String, value: Binding<Double>) -> some View {
-        LabeledContent(label) {
-            TextField(label, value: value, format: .number).keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing).frame(minHeight: 44)
-        }
-    }
-}

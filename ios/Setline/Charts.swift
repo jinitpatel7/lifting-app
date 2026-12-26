@@ -127,7 +127,7 @@ struct ColumnPlot: View {
                 .chartYScale(domain: 0...max(1, (items.map(\.value).max() ?? 0) * 1.05, (target?.value ?? 0) * 1.1))
                 .chartXAxis {
                     AxisMarks(values: labelled) { mark in
-                        AxisValueLabel { if let id = mark.as(String.self), let item = items.first(where: { String($0.id) == id }) { Text(item.label).font(.caption2).foregroundStyle(Palette.muted).fixedSize() } }
+                        AxisValueLabel(anchor: items.count > 12 && mark.index == mark.count - 1 ? .topTrailing : .top) { if let id = mark.as(String.self), let item = items.first(where: { String($0.id) == id }) { Text(item.label).font(.caption2).foregroundStyle(Palette.muted).fixedSize() } }
                     }
                 }
                 .modifier(PanelAxis())
@@ -202,7 +202,7 @@ struct LinePlot: View {
                     }
                     selected = near?.id == selected ? nil : near?.id
                 }
-                .mask(alignment: .leading) { GeometryReader { Rectangle().frame(width: $0.size.width * progress) } }
+                .mask(alignment: .leading) { GeometryReader { Rectangle().frame(width: ($0.size.width + 8) * progress).padding(.vertical, -8) } }
             }
             .frame(height: height)
             if let note { Hint(note) }

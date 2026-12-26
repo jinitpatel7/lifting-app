@@ -193,7 +193,7 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
                 let selected = option == selection
                 Button { selection = option } label: {
                     Text(option[keyPath: title]).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, options.count > 4 ? 6 : 10)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? Palette.ink : Palette.muted)
                         .background(selected ? Palette.lavender : .clear)
