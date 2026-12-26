@@ -141,9 +141,9 @@ private struct OverviewWork: View {
     let unit: WeightUnit
 
     var body: some View {
-        volume.panel()
-        if report.replay.count > 1 { OverviewReplay(weeks: report.replay).panel() }
         RadarPlot(title: "Muscle balance", axes: report.areas, note: "Direct sets a week.").panel()
+        if report.replay.count > 1 { OverviewReplay(weeks: report.replay).panel() }
+        volume.panel()
         sets.panel()
         movement.panel()
         RowPlot(title: "Sets by muscle", rows: report.muscles.map {

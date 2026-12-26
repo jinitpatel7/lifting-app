@@ -2,15 +2,15 @@ import Observation
 import SwiftUI
 
 enum MainTab: String, CaseIterable, Identifiable {
-    case today = "Today", routines = "Routines", history = "History", tools = "Tools", settings = "Settings"
+    case today = "Today", dashboard = "Dashboard", routines = "Routines", history = "History", settings = "Settings"
 
     var id: Self { self }
     var icon: String {
         switch self {
         case .today: "figure.stand"
+        case .dashboard: "gauge.with.needle"
         case .routines: "square.stack"
         case .history: "chart.xyaxis.line"
-        case .tools: "dumbbell"
         case .settings: "gearshape"
         }
     }
@@ -22,7 +22,7 @@ enum HistoryTab: String, CaseIterable, Identifiable {
 }
 
 enum RoutinesTab: String, CaseIterable, Identifiable {
-    case schedule = "Schedule", routines = "Routines"
+    case schedule = "Schedule", routines = "Workouts"
     var id: Self { self }
 }
 

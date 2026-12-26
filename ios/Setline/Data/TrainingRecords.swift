@@ -3,6 +3,9 @@ import Foundation
 enum WeightUnit: String, Codable, CaseIterable, Identifiable {
     case kg, lb
 
+    /// Used until the person picks a unit.
+    static let standard = Self.lb
+
     var id: Self { self }
     var name: String { self == .kg ? "Kilograms" : "Pounds" }
     var kilogramsPerUnit: Double { self == .kg ? 1 : 0.45359237 }

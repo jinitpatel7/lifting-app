@@ -129,7 +129,7 @@ private struct WatchSetEditor: View {
         self.set = set
         self.cursor = cursor
         _input = State(initialValue: set.row.input ?? WorkoutSetInput(
-            unit: connection.outbox.state?.displayUnit ?? .kg, prescription: set.row.prescription))
+            unit: connection.outbox.state?.displayUnit ?? .standard, prescription: set.row.prescription))
     }
 
     var body: some View {

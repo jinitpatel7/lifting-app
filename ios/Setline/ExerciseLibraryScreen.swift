@@ -137,7 +137,7 @@ private extension Exercise {
 private struct ExerciseDetails: View {
     let model: TrainingModel
     let id: UUID
-    @AppStorage("weightUnit") private var unit: WeightUnit = .kg
+    @AppStorage("weightUnit") private var unit: WeightUnit = .standard
     @State private var editing = false
     @State private var duplicating = false
     @State private var problem: String?

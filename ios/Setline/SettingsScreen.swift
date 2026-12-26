@@ -39,6 +39,7 @@ struct SettingsScreen: View {
         }
         .panel()
         SettingsGoalCard(model: model)
+        SettingsWeightGoalCard(model: model, unit: unit)
         WorkoutConvenienceSettings(reminders: reminders)
         SettingsScoreCard(model: model)
         VStack(alignment: .leading, spacing: 12) {

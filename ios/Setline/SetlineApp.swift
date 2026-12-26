@@ -22,7 +22,7 @@ struct SetlineRoot: View {
     let appDelegate: WorkoutReminderAppDelegate
     @AppStorage("appearance") private var appearance: Appearance = .dark
     @AppStorage("reduceTransparency") private var opaque = false
-    @AppStorage("weightUnit") private var unit: WeightUnit = .kg
+    @AppStorage("weightUnit") private var unit: WeightUnit = .standard
     @AppStorage("showsSample") private var showsSample = false
     @AppStorage("welcomed") private var welcomed = false
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
@@ -115,9 +115,9 @@ struct SetlineRoot: View {
     @ViewBuilder private var screen: some View {
         switch router.tab {
         case .today: TodayScreen(model: model, unit: unit)
+        case .dashboard: DashboardScreen(model: model, unit: unit)
         case .routines: RoutinesScreen(model: model, unit: unit)
         case .history: HistoryScreen(model: model, unit: unit)
-        case .tools: ToolsScreen(model: model, unit: unit)
         case .settings: SettingsScreen(model: model, appearance: $appearance, opaque: $opaque, unit: $unit, reminders: reminders)
         }
     }
@@ -174,7 +174,7 @@ struct SetlineRoot: View {
             Button { setSample(!showsSample) } label: {
                 HStack(spacing: 6) {
                     Circle().fill(showsSample ? Palette.accent : Palette.line).frame(width: 6, height: 6)
-                    Text(showsSample ? "Leave sample" : "Sample data")
+                    Text(showsSample ? "Leave sample" : "Sample data").lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
                 .font(.caption.weight(.semibold)).foregroundStyle(Palette.purple)
                 .padding(.horizontal, 10).frame(minHeight: 32).background(Palette.lavender, in: Capsule())
@@ -205,7 +205,7 @@ struct SetlineRoot: View {
                     let selected = tab == router.tab
                     Button { router.tab = tab } label: {
                         VStack(spacing: 3) {
-                            Image(systemName: tab.icon).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                            Image(systemName: tab.icon).font(.system(size: 18, weight: .medium)).frame(height: 22).accessibilityHidden(true)
                             Text(tab.rawValue).font(.caption2.weight(selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
                                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         }

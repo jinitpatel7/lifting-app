@@ -16,7 +16,6 @@ struct RoutinesScreen: View {
 
     @ViewBuilder private var screen: some View {
         @Bindable var router = router
-        PageHeading(title: "Routines")
         SelectionControl(label: "Routines view", selection: $router.routines, options: RoutinesTab.allCases, title: \.rawValue)
         Button { router.sheet = .exerciseLibrary(nil) } label: { Label("Exercise library", systemImage: "dumbbell") }
             .buttonStyle(SecondaryButton()).frame(maxWidth: .infinity, alignment: .leading)

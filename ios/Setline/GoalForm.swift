@@ -9,16 +9,22 @@ struct GoalForm: View {
     @State private var problem: String?
     @FocusState private var typing: Bool
 
-    init(model: TrainingModel, unit: WeightUnit, goal: TrainingGoal?) {
+    /// The only kind of goal to offer. Nil lets the person choose.
+    private let only: TrainingGoal.Kind?
+
+    init(model: TrainingModel, unit: WeightUnit, goal: TrainingGoal?, only: TrainingGoal.Kind? = nil) {
         self.model = model
         self.unit = unit
-        _draft = State(initialValue: GoalDraft(editing: goal, unit: unit))
+        self.only = only
+        var draft = GoalDraft(editing: goal, unit: unit)
+        if goal == nil, let only { draft.kind = only }
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if draft.editing == nil { choices.listRowBackground(Palette.surface) }
+                if draft.editing == nil, only == nil { choices.listRowBackground(Palette.surface) }
                 Section {
                     HStack(spacing: 12) {
                         Text(draft.kind == .weekly ? "Workouts per week" : "Target (\(unit.rawValue))").layoutPriority(1).accessibilityHidden(true)
@@ -28,7 +34,7 @@ struct GoalForm: View {
                             .focused($typing).frame(minHeight: 44).accessibilityLabel(draft.kind == .weekly ? "Workouts per week" : "Target in \(unit.name.lowercased())")
                     }
                 } header: {
-                    if let goal = draft.editing { Text(goal.title) }
+                    if let title = draft.editing?.title ?? only?.label { Text(title) }
                 } footer: {
                     if let problem { Text(problem).font(.footnote).foregroundStyle(Palette.red) }
                 }

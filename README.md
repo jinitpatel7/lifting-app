@@ -4,7 +4,7 @@ Setline is an offline iPhone-first training log for experienced lifters who plan
 
 Open **Routines → Exercise Library** to search the built-in catalog, add custom exercises, or browse substitutions. Tap a region on the Today muscle map to identify its muscles and open a filtered library.
 
-Open **Routines → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **History → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
+Open **Routines → Workouts → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **History → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
 
 Schedule a saved routine from **Routines** and start it on **Today**, or choose **Start empty workout**. Use the workout bar to return to the active session from any tab. **Complete set** records the displayed values, and **Undo completion** returns the set to pending. **End early** saves completed results alongside skipped and unfinished rows.
 
@@ -18,7 +18,7 @@ Use **Readiness** for an optional daily check-in and **Recovery** on the Today m
 
 A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
 
-**Tools** has a bar loader with warm-up sets and a rep max table.
+**Dashboard** gathers weekly volume, your streak, the last workout score, a strength trend, and the latest records. **Today** keeps to the muscle map, the day's workout, bodyweight, and the check-in.
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 

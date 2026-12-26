@@ -79,15 +79,4 @@ final class TrainingStatsTests: XCTestCase {
         XCTAssertNil(TrainingStats.projectDate(rising, target: 90, today: today))
         XCTAssertNil(TrainingStats.projectDate(Array(rising.suffix(3)), target: 107, today: today))
     }
-
-    func testLiftingTools() async throws {
-        XCTAssertEqual(try XCTUnwrap(LiftingTools.repMax(load: 100, reps: 6)), 120, accuracy: 0.001)
-        XCTAssertEqual(LiftingTools.repMax(load: 100, reps: 1), 100)
-        XCTAssertNil(LiftingTools.repMax(load: 100, reps: 11))
-        let plates = try WorkoutLoadProfile.parsePlates(LiftingGear.standard(.kg).plates)
-        let steps = try LiftingTools.warmUp(working: 100, bar: 20, plates: plates)
-        XCTAssertEqual(steps.map(\.load), [20, 40, 55, 70, 85])
-        XCTAssertEqual(steps.last?.plates, [25, 5, 2.5])
-        XCTAssertEqual(try LiftingTools.warmUp(working: 15, bar: 20, plates: plates).count, 0)
-    }
 }

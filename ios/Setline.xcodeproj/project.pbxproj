@@ -88,7 +88,6 @@
 		100000000000000000002024 /* SampleProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002023 /* SampleProfile.swift */; };
 		100000000000000000002026 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002025 /* SettingsScreen.swift */; };
 		100000000000000000002028 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002027 /* TodayScreen.swift */; };
-		100000000000000000002030 /* ToolsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002029 /* ToolsScreen.swift */; };
 		100000000000000000002032 /* TrainingGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002031 /* TrainingGoals.swift */; };
 		100000000000000000002033 /* TrainingGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002031 /* TrainingGoals.swift */; };
 		100000000000000000002035 /* TrainingStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002034 /* TrainingStats.swift */; };
@@ -105,8 +104,6 @@
 		100000000000000000002057 /* TodayCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002056 /* TodayCards.swift */; };
 		100000000000000000002059 /* TodayMuscleMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002058 /* TodayMuscleMap.swift */; };
 		100000000000000000002061 /* SettingsCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002060 /* SettingsCards.swift */; };
-		100000000000000000002063 /* ToolsBarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002062 /* ToolsBarCard.swift */; };
-		100000000000000000002065 /* ToolsRepMaxCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002064 /* ToolsRepMaxCard.swift */; };
 		100000000000000000002067 /* GoalDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002066 /* GoalDraft.swift */; };
 		100000000000000000002069 /* GoalForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002068 /* GoalForm.swift */; };
 		100000000000000000002071 /* MilestoneHeatMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002070 /* MilestoneHeatMap.swift */; };
@@ -134,6 +131,7 @@
 		100000000000000000002115 /* AccountSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002114 /* AccountSync.swift */; };
 		100000000000000000002119 /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002118 /* SupabaseClient.swift */; };
 		100000000000000000002121 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002120 /* SupabaseConfig.swift */; };
+		100000000000000000009003 /* DashboardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009002 /* DashboardScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -212,7 +210,6 @@
 		100000000000000000002023 /* SampleProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SampleProfile.swift"; sourceTree = "<group>"; };
 		100000000000000000002025 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsScreen.swift"; sourceTree = "<group>"; };
 		100000000000000000002027 /* TodayScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayScreen.swift"; sourceTree = "<group>"; };
-		100000000000000000002029 /* ToolsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsScreen.swift"; sourceTree = "<group>"; };
 		100000000000000000002031 /* TrainingGoals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/TrainingGoals.swift"; sourceTree = "<group>"; };
 		100000000000000000002034 /* TrainingStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/TrainingStats.swift"; sourceTree = "<group>"; };
 		100000000000000000002036 /* WeightSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeightSheet.swift"; sourceTree = "<group>"; };
@@ -228,8 +225,6 @@
 		100000000000000000002056 /* TodayCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayCards.swift"; sourceTree = "<group>"; };
 		100000000000000000002058 /* TodayMuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TodayMuscleMap.swift"; sourceTree = "<group>"; };
 		100000000000000000002060 /* SettingsCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsCards.swift"; sourceTree = "<group>"; };
-		100000000000000000002062 /* ToolsBarCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsBarCard.swift"; sourceTree = "<group>"; };
-		100000000000000000002064 /* ToolsRepMaxCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToolsRepMaxCard.swift"; sourceTree = "<group>"; };
 		100000000000000000002066 /* GoalDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/GoalDraft.swift"; sourceTree = "<group>"; };
 		100000000000000000002068 /* GoalForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GoalForm.swift"; sourceTree = "<group>"; };
 		100000000000000000002070 /* MilestoneHeatMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MilestoneHeatMap.swift"; sourceTree = "<group>"; };
@@ -259,6 +254,7 @@
 		100000000000000000002118 /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SupabaseClient.swift"; sourceTree = "<group>"; };
 		100000000000000000002120 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SupabaseConfig.swift"; sourceTree = "<group>"; };
 		100000000000000000009001 /* Setline.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Setline.xcconfig; sourceTree = "<group>"; };
+		100000000000000000009002 /* DashboardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardScreen.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -281,6 +277,7 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009002 /* DashboardScreen.swift */,
 				100000000000000000002120 /* SupabaseConfig.swift */,
 				100000000000000000002118 /* SupabaseClient.swift */,
 				100000000000000000002116 /* Setline.entitlements */,
@@ -309,8 +306,6 @@
 				100000000000000000002070 /* MilestoneHeatMap.swift */,
 				100000000000000000002068 /* GoalForm.swift */,
 				100000000000000000002066 /* GoalDraft.swift */,
-				100000000000000000002064 /* ToolsRepMaxCard.swift */,
-				100000000000000000002062 /* ToolsBarCard.swift */,
 				100000000000000000002060 /* SettingsCards.swift */,
 				100000000000000000002058 /* TodayMuscleMap.swift */,
 				100000000000000000002056 /* TodayCards.swift */,
@@ -326,7 +321,6 @@
 				100000000000000000002036 /* WeightSheet.swift */,
 				100000000000000000002034 /* TrainingStats.swift */,
 				100000000000000000002031 /* TrainingGoals.swift */,
-				100000000000000000002029 /* ToolsScreen.swift */,
 				100000000000000000002027 /* TodayScreen.swift */,
 				100000000000000000002025 /* SettingsScreen.swift */,
 				100000000000000000002023 /* SampleProfile.swift */,
@@ -471,6 +465,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009003 /* DashboardScreen.swift in Sources */,
 				100000000000000000002121 /* SupabaseConfig.swift in Sources */,
 				100000000000000000002119 /* SupabaseClient.swift in Sources */,
 				100000000000000000002115 /* AccountSync.swift in Sources */,
@@ -498,8 +493,6 @@
 				100000000000000000002071 /* MilestoneHeatMap.swift in Sources */,
 				100000000000000000002069 /* GoalForm.swift in Sources */,
 				100000000000000000002067 /* GoalDraft.swift in Sources */,
-				100000000000000000002065 /* ToolsRepMaxCard.swift in Sources */,
-				100000000000000000002063 /* ToolsBarCard.swift in Sources */,
 				100000000000000000002061 /* SettingsCards.swift in Sources */,
 				100000000000000000002059 /* TodayMuscleMap.swift in Sources */,
 				100000000000000000002057 /* TodayCards.swift in Sources */,
@@ -515,7 +508,6 @@
 				100000000000000000002037 /* WeightSheet.swift in Sources */,
 				100000000000000000002035 /* TrainingStats.swift in Sources */,
 				100000000000000000002032 /* TrainingGoals.swift in Sources */,
-				100000000000000000002030 /* ToolsScreen.swift in Sources */,
 				100000000000000000002028 /* TodayScreen.swift in Sources */,
 				100000000000000000002026 /* SettingsScreen.swift in Sources */,
 				100000000000000000002024 /* SampleProfile.swift in Sources */,

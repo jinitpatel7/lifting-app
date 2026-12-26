@@ -15,10 +15,6 @@ struct TodayScreen: View {
             PageHeading(title: today.long).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
             TodayMuscleMap(targets: model.involvement(workout.targets), recent: recent)
             TodayWorkoutCard(model: model, workout: workout)
-            TodayVolumeCard(facts: summary.facts, settings: model.records.scheduleSettings, today: today, unit: unit)
-            TodayDials(streak: summary.streak, records: model.records)
-            TodayTrendCard(lift: summary.lifts.first, unit: unit)
-            TodayRecordsCard(records: summary.records, unit: unit)
             TodayCheckInCard(model: model, weights: summary.weights, today: today, unit: unit)
         }
         .onChange(of: scenePhase) { refreshDay() }

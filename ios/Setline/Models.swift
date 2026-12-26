@@ -35,12 +35,12 @@ final class TrainingModel {
         }
     }
 
-    /// The made-up lifter. It has its own folder, starts fresh each day, and keeps an unfinished sample workout.
+    /// The made-up lifter. It has its own folder, starts fresh each day or when the unit changes, and keeps an unfinished sample workout.
     static func sample(unit: WeightUnit, now: Date = Date()) -> TrainingModel? {
         guard let base = try? TrainingFiles.applicationSupport().directory else { return nil }
         let files = TrainingFiles(directory: base.appendingPathComponent("Sample", isDirectory: true))
         try? FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
-        let marker = files.directory.appendingPathComponent("day.txt"), today = WorkoutDate(now).key
+        let marker = files.directory.appendingPathComponent("day.txt"), today = "\(WorkoutDate(now).key) \(unit.rawValue)"
         let model = TrainingModel(files: files, isSample: true)
         let current = (try? String(contentsOf: marker, encoding: .utf8)) == today && !model.records.sessions.isEmpty
         if current || model.records.activeSession != nil { return model }

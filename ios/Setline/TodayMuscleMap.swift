@@ -7,11 +7,11 @@ struct TodayMuscleMap: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var mode = Mode.recovery
+    @State private var mode = Mode.today
     @State private var selected: MuscleGroup?
 
     enum Mode: String, CaseIterable, Identifiable {
-        case recovery = "Recovery", today = "Today"
+        case today = "Today", recovery = "Recovery"
         var id: Self { self }
     }
 
@@ -20,7 +20,7 @@ struct TodayMuscleMap: View {
         self.recent = recent
         #if DEBUG
         // Launch arguments for screenshots: -todayMap Today -todayMuscle chest
-        _mode = State(initialValue: UserDefaults.standard.string(forKey: "todayMap").flatMap(Mode.init) ?? .recovery)
+        _mode = State(initialValue: UserDefaults.standard.string(forKey: "todayMap").flatMap(Mode.init) ?? .today)
         _selected = State(initialValue: UserDefaults.standard.string(forKey: "todayMuscle").flatMap(MuscleGroup.init))
         #endif
     }

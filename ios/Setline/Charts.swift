@@ -129,7 +129,8 @@ struct ColumnPlot: View {
                 .chartYScale(domain: 0...max(1, (items.map(\.value).max() ?? 0) * 1.05, (target?.value ?? 0) * 1.1))
                 .chartXAxis {
                     AxisMarks(values: labelled) { mark in
-                        AxisValueLabel(anchor: items.count > 12 && mark.index == mark.count - 1 ? .topTrailing : .top) { if let id = mark.as(String.self), let item = items.first(where: { String($0.id) == id }) { Text(item.label).font(.caption2).foregroundStyle(Palette.muted).fixedSize() } }
+                        // iOS can offer a mark for every column, so the ones without a label are skipped here.
+                        AxisValueLabel(anchor: items.count > 12 && mark.as(String.self) == labelled.last ? .topTrailing : .top) { if let id = mark.as(String.self), labelled.contains(id), let item = items.first(where: { String($0.id) == id }) { Text(item.label).font(.caption2).foregroundStyle(Palette.muted).fixedSize() } }
                     }
                 }
                 .modifier(PanelAxis())
@@ -138,7 +139,8 @@ struct ColumnPlot: View {
                     selected = hit == selected ? nil : hit
                 }
             }
-            .frame(height: height)
+            // Axis labels have a fixed width to share. The heading above still grows.
+            .frame(height: height).dynamicTypeSize(...DynamicTypeSize.xLarge)
             if let note { Hint(note) }
         }
     }
@@ -160,6 +162,7 @@ struct LinePlot: View {
         let low = values.min() ?? 0, high = values.max() ?? 1
         let pad = high > low ? (high - low) * 0.14 : max(1, high * 0.02)
         let chosen = points.first { $0.id == selected }
+        let ticks = Self.ticks((points + raw).map(\.date))
         VStack(alignment: .leading, spacing: 10) {
             PlotHeading(title: title, readout: chosen?.tip ?? readout)
             Entrance(duration: 0.9) { progress in
@@ -191,9 +194,12 @@ struct LinePlot: View {
                 .chartYScale(domain: max(0, low - pad)...(high + pad))
                 .chartXScale(range: .plotDimension(startPadding: 5, endPadding: 7))
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { mark in
-                        AxisValueLabel(anchor: mark.index == 0 ? .topLeading : mark.index == mark.count - 1 ? .topTrailing : .top) {
-                            if let date = mark.as(Date.self) { Text(WorkoutDate(date, timeZone: .gmt).short).font(.caption2).foregroundStyle(Palette.muted).fixedSize() }
+                    // The first, middle and last dates, so labels never run into each other or off the edge.
+                    AxisMarks(values: ticks) { mark in
+                        if let date = mark.as(Date.self) {
+                            AxisValueLabel(anchor: ticks.count > 1 && date == ticks.first ? .topLeading : ticks.count > 1 && date == ticks.last ? .topTrailing : .top) {
+                                Text(WorkoutDate(date, timeZone: .gmt).short).font(.caption2).foregroundStyle(Palette.muted).fixedSize()
+                            }
                         }
                     }
                 }
@@ -206,9 +212,17 @@ struct LinePlot: View {
                 }
                 .mask(alignment: .leading) { GeometryReader { Rectangle().frame(width: ($0.size.width + 8) * progress).padding(.vertical, -8) } }
             }
-            .frame(height: height)
+            // Axis labels have a fixed width to share. The heading above still grows.
+            .frame(height: height).dynamicTypeSize(...DynamicTypeSize.xLarge)
             if let note { Hint(note) }
         }
+    }
+
+    private static func ticks(_ dates: [WorkoutDate]) -> [Date] {
+        guard let first = dates.min(), let last = dates.max() else { return [] }
+        let span = first.distance(to: last)
+        let days = span == 0 ? [first] : span < 4 ? [first, last] : [first, first.offset(span / 2), last]
+        return days.map(\.calendarDate)
     }
 }
 
@@ -394,7 +408,8 @@ struct BubblePlot: View {
                     selected = near?.id == selected ? nil : near?.id
                 }
             }
-            .frame(height: height)
+            // Axis labels have a fixed width to share. The heading above still grows.
+            .frame(height: height).dynamicTypeSize(...DynamicTypeSize.xLarge)
             if let note { Hint(note) }
         }
     }

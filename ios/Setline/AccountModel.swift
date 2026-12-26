@@ -9,7 +9,7 @@ extension TrainingModel: AccountLocalData {
         let defaults = UserDefaults.standard
         return BackupDisplaySettings(appearance: (defaults.string(forKey: "appearance") ?? Appearance.dark.rawValue).lowercased(),
                                      opaque: defaults.bool(forKey: "reduceTransparency"),
-                                     unit: defaults.string(forKey: "weightUnit").flatMap(WeightUnit.init(rawValue:)) ?? .kg)
+                                     unit: defaults.string(forKey: "weightUnit").flatMap(WeightUnit.init(rawValue:)) ?? .standard)
     }
 
     func replaceAccountRecords(_ backup: SetlineBackup, settings: BackupDisplaySettings?) throws {

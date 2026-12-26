@@ -75,7 +75,7 @@ private struct ScheduleWeekCard: View {
         let slots = Dictionary(grouping: model.records.scheduled(on: week, today: today), by: \.date)
         VStack(spacing: 8) {
             HStack(spacing: 4) {
-                Text("\(week[0].short) – \(week[6].short)").font(.headline).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.7)
+                Text(range).font(.headline).foregroundStyle(Palette.ink).lineLimit(2).minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 step("chevron.left", "Previous week", -7)
@@ -89,6 +89,13 @@ private struct ScheduleWeekCard: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 10).frame(maxWidth: .infinity).surface()
+    }
+
+    /// "Nov 2 – Nov 8, 2026", with both years on two lines when the week crosses New Year.
+    private var range: String {
+        func year(_ day: WorkoutDate) -> String { day.formatted(.dateTime.year()) }
+        let first = week[0], last = week[6]
+        return year(first) == year(last) ? "\(first.short) – \(last.short), \(year(last))" : "\(first.short), \(year(first)) –\n\(last.short), \(year(last))"
     }
 
     private func step(_ symbol: String, _ label: String, _ days: Int) -> some View {
