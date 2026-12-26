@@ -51,6 +51,7 @@ struct HistoryOverview: View {
             CardHeading(title: "Nothing logged yet")
             Text("Finish a workout and this page fills in by itself.").font(.subheadline).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
             Button("Go to routines") { router.showRoutines(.routines) }.buttonStyle(PrimaryButton()).padding(.top, 6)
+            if !model.isSample { Button("Explore with sample data") { router.sampleRequested = true }.buttonStyle(SecondaryButton()) }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 26).panel()
     }

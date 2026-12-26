@@ -63,6 +63,8 @@ final class AppRouter {
     /// The day selected on Schedule. Nil means today.
     var scheduleDay: WorkoutDate?
     var sheet: AppSheet?
+    /// Set to open the sample lifter. The shell clears it.
+    var sampleRequested = false
     /// Whether the full-screen workout is showing. Saved so a workout reopens, or stays minimized, after the app closes.
     var workoutOpen = UserDefaults.standard.bool(forKey: "workoutOpen") { didSet { UserDefaults.standard.set(workoutOpen, forKey: "workoutOpen") } }
 

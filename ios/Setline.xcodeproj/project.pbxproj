@@ -126,6 +126,14 @@
 		100000000000000000002099 /* SessionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002098 /* SessionCard.swift */; };
 		100000000000000000002101 /* SessionComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002100 /* SessionComparison.swift */; };
 		100000000000000000002103 /* SessionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002102 /* SessionEditor.swift */; };
+		100000000000000000002105 /* AccountDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002104 /* AccountDetails.swift */; };
+		100000000000000000002107 /* AccountKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002106 /* AccountKeychain.swift */; };
+		100000000000000000002109 /* AccountModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002108 /* AccountModel.swift */; };
+		100000000000000000002111 /* AccountProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002110 /* AccountProviders.swift */; };
+		100000000000000000002113 /* AccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002112 /* AccountSheet.swift */; };
+		100000000000000000002115 /* AccountSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002114 /* AccountSync.swift */; };
+		100000000000000000002119 /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002118 /* SupabaseClient.swift */; };
+		100000000000000000002121 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002120 /* SupabaseConfig.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -241,6 +249,16 @@
 		100000000000000000002098 /* SessionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionCard.swift"; sourceTree = "<group>"; };
 		100000000000000000002100 /* SessionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionComparison.swift"; sourceTree = "<group>"; };
 		100000000000000000002102 /* SessionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionEditor.swift"; sourceTree = "<group>"; };
+		100000000000000000002104 /* AccountDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountDetails.swift"; sourceTree = "<group>"; };
+		100000000000000000002106 /* AccountKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/AccountKeychain.swift"; sourceTree = "<group>"; };
+		100000000000000000002108 /* AccountModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountModel.swift"; sourceTree = "<group>"; };
+		100000000000000000002110 /* AccountProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountProviders.swift"; sourceTree = "<group>"; };
+		100000000000000000002112 /* AccountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountSheet.swift"; sourceTree = "<group>"; };
+		100000000000000000002114 /* AccountSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/AccountSync.swift"; sourceTree = "<group>"; };
+		100000000000000000002116 /* Setline.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Setline.entitlements"; sourceTree = "<group>"; };
+		100000000000000000002118 /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SupabaseClient.swift"; sourceTree = "<group>"; };
+		100000000000000000002120 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SupabaseConfig.swift"; sourceTree = "<group>"; };
+		100000000000000000009001 /* Setline.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Setline.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -257,12 +275,21 @@
 /* Begin PBXGroup section */
 		100000000000000000000401 = {
 			isa = PBXGroup;
-			children = (100000000000000000000402, 100000000000000000000405, 100000000000000000000406, 100000000000000000000404);
+			children = (100000000000000000009001, 100000000000000000000402, 100000000000000000000405, 100000000000000000000406, 100000000000000000000404);
 			sourceTree = "<group>";
 		};
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000002120 /* SupabaseConfig.swift */,
+				100000000000000000002118 /* SupabaseClient.swift */,
+				100000000000000000002116 /* Setline.entitlements */,
+				100000000000000000002114 /* AccountSync.swift */,
+				100000000000000000002112 /* AccountSheet.swift */,
+				100000000000000000002110 /* AccountProviders.swift */,
+				100000000000000000002108 /* AccountModel.swift */,
+				100000000000000000002106 /* AccountKeychain.swift */,
+				100000000000000000002104 /* AccountDetails.swift */,
 				100000000000000000002102 /* SessionEditor.swift */,
 				100000000000000000002100 /* SessionComparison.swift */,
 				100000000000000000002098 /* SessionCard.swift */,
@@ -444,6 +471,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000002121 /* SupabaseConfig.swift in Sources */,
+				100000000000000000002119 /* SupabaseClient.swift in Sources */,
+				100000000000000000002115 /* AccountSync.swift in Sources */,
+				100000000000000000002113 /* AccountSheet.swift in Sources */,
+				100000000000000000002111 /* AccountProviders.swift in Sources */,
+				100000000000000000002109 /* AccountModel.swift in Sources */,
+				100000000000000000002107 /* AccountKeychain.swift in Sources */,
+				100000000000000000002105 /* AccountDetails.swift in Sources */,
 				100000000000000000002103 /* SessionEditor.swift in Sources */,
 				100000000000000000002101 /* SessionComparison.swift in Sources */,
 				100000000000000000002099 /* SessionCard.swift in Sources */,
@@ -571,7 +606,7 @@
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000801 /* Debug */ = {
-			isa = XCBuildConfiguration;
+			isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000009001 /* Setline.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -590,7 +625,7 @@
 			name = Debug;
 		};
 		100000000000000000000802 /* Release */ = {
-			isa = XCBuildConfiguration;
+			isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000009001 /* Setline.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

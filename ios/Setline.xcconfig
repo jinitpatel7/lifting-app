@@ -1,0 +1,3 @@
+// Settings for the Setline app target. The included file is private to your Mac and optional.
+// Without it the app builds and works without accounts.
+#include? "Supabase.xcconfig"
