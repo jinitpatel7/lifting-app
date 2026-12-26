@@ -33,7 +33,7 @@ struct WorkoutForecastArchive: View {
                     ForecastDetails(forecast: forecast, unit: unit, label: forecast.name + (forecast.revision > 1 ? ", revision \(forecast.revision)" : ""), saved: true)
                 }
             }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted).tint(Palette.purple)
+            .font(.subheadline.weight(.medium)).foregroundStyle(Palette.muted).tint(Palette.purple)
         }
     }
 }
@@ -65,7 +65,7 @@ struct ForecastDetails: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(label).font(.subheadline).foregroundStyle(Palette.text).multilineTextAlignment(.leading)
                 Spacer(minLength: 6)
-                Text(brief).font(.subheadline.weight(.semibold)).foregroundStyle(forecast.status == .ready ? Palette.ink : Palette.muted).multilineTextAlignment(.trailing)
+                Text(brief).font(.subheadline.weight(.medium)).foregroundStyle(forecast.status == .ready ? Palette.ink : Palette.muted).multilineTextAlignment(.trailing)
             }.frame(minHeight: 44)
         }.tint(Palette.purple)
     }

@@ -53,9 +53,9 @@ struct LoggerSetCard: View {
 
     @ViewBuilder private var status: some View {
         if row.status == .completed, let result {
-            Label(LoggerText.result(result, unit: unit), systemImage: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.good)
+            Label(LoggerText.result(result, unit: unit), systemImage: "checkmark").font(.subheadline.weight(.medium)).foregroundStyle(Palette.good)
         } else {
-            Text(row.status == .skipped ? "Skipped" : row.input == nil ? "Planned" : "Edited").font(.caption.weight(.semibold))
+            Text(row.status == .skipped ? "Skipped" : row.input == nil ? "Planned" : "Edited").font(.caption.weight(.medium))
                 .foregroundStyle(row.input != nil && row.status == .pending ? Palette.purple : Palette.muted)
         }
     }

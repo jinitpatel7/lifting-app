@@ -221,7 +221,7 @@ private struct RoutineGroupCard: View {
                     RoutineField(label: "Rest between exercises (s)", text: seconds($group.restBetweenExercises), keyboard: .numberPad)
                     RoutineField(label: "Rest between rounds (s)", text: seconds($group.restBetweenRounds), keyboard: .numberPad)
                 }
-                Text("Consecutive exercises").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                Text("Consecutive exercises").font(.caption.weight(.medium)).foregroundStyle(Palette.muted)
                 FlowLayout {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         let on = group.exerciseIDs.contains(row.id)
@@ -623,7 +623,7 @@ private struct RoutineSetBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple)
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple)
                 Spacer(minLength: 8)
                 if let remove { Button("Remove", action: remove).buttonStyle(RoutineQuietButton()).accessibilityLabel("Remove \(title.lowercased())") }
             }

@@ -73,7 +73,7 @@ struct FinishScoreParts: View {
                         Text(part.name)
                         Spacer(minLength: 8)
                         Text("\(points.formatted(.number.precision(.fractionLength(0))))/\(part.maximumPoints.formatted(.number.precision(.fractionLength(0))))")
-                            .foregroundStyle(Palette.ink).fontWeight(.semibold).monospacedDigit()
+                            .foregroundStyle(Palette.ink).fontWeight(.medium).monospacedDigit()
                     }
                     .font(.footnote)
                     GoalTrack(fraction: part.maximumPoints > 0 ? points / part.maximumPoints : 0)
@@ -112,12 +112,12 @@ struct FinishMoveRow: View {
     }
 
     private var name: some View { Text(change.row.variant.exercise.name).font(.subheadline).foregroundStyle(Palette.text) }
-    private var best: some View { Text(LoggerText.result(change.best, unit: unit, effort: false)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit() }
+    private var best: some View { Text(LoggerText.result(change.best, unit: unit, effort: false)).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit() }
 
     private func delta(_ move: Move, _ text: String) -> some View {
         let symbol = switch move { case .up: "arrow.up"; case .down: "arrow.down"; case .same: "equal"; case .new: "circle" }
         return HStack(spacing: 4) { Image(systemName: symbol).font(.system(size: 10, weight: .bold)).accessibilityHidden(true); Text(text).monospacedDigit() }
-            .font(.footnote.weight(move == .up ? .semibold : .regular)).foregroundStyle(move == .up ? Palette.good : Palette.muted)
+            .font(.footnote.weight(move == .up ? .medium : .regular)).foregroundStyle(move == .up ? Palette.good : Palette.muted)
     }
 
     private var outcome: (Move, String) {
@@ -203,7 +203,7 @@ struct FinishComparison: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(pair.id).foregroundStyle(Palette.muted)
-                Text(pair.text).foregroundStyle(Palette.ink).fontWeight(.semibold)
+                Text(pair.text).foregroundStyle(Palette.ink).fontWeight(.medium)
                 Spacer(minLength: 8)
                 Text(pair.change).foregroundStyle(Palette.text)
             }

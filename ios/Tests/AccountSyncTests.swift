@@ -118,6 +118,27 @@ final class AccountSyncTests: XCTestCase {
         XCTAssertEqual(try phone.link()?.revision, 2)
     }
 
+    @MainActor func testProfileTravelsWithTheAccount() async throws {
+        let account = FakeAccount(), first = try phone(account)
+        let profile = TrainerProfile(sex: .female, birthDate: WorkoutDate("1990-06-15"), heightCentimeters: 170)
+        try first.repository.updateProfile { $0 = profile }
+        // A profile alone is worth saving, and is never replaced without asking.
+        XCTAssertFalse(AccountSync.isBlank(first.repository.records))
+        _ = try await first.sync()
+        XCTAssertEqual(try account.backup(stubUser).payload.records.profile, profile)
+        let second = try phone(account)
+        guard case .pulled = try await second.sync() else { return XCTFail("Expected the account's data") }
+        XCTAssertEqual(second.repository.records.profile, profile)
+        let third = try phone(account)
+        try third.repository.updateProfile { $0.sex = .male }
+        let asked = try question(try await third.sync())
+        XCTAssertEqual(asked.kind, .bothChanged)
+        _ = try await third.answer(asked, .account)
+        XCTAssertEqual(third.repository.records.profile, profile)
+        let copy = try XCTUnwrap(third.copies().first)
+        XCTAssertEqual(try third.engine().folder.copy(copy.id).backup.payload.records.profile?.sex, .male)
+    }
+
     @MainActor func testEmptyPhoneTakesTheAccountAndItsUnits() async throws {
         let account = FakeAccount(), phone = try phone(account)
         try account.put(makeBackup([(70, "2026-01-01")], unit: .kg), user: stubUser, revision: 4)

@@ -14,7 +14,7 @@ struct WeightSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 heading
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Bodyweight (\(unit.rawValue))").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text).accessibilityHidden(true)
+                    Text("Bodyweight (\(unit.rawValue))").font(.subheadline.weight(.medium)).foregroundStyle(Palette.text).accessibilityHidden(true)
                     field
                 }
                 if let error = model.storageError {

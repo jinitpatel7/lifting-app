@@ -132,6 +132,20 @@
 		100000000000000000002119 /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002118 /* SupabaseClient.swift */; };
 		100000000000000000002121 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000002120 /* SupabaseConfig.swift */; };
 		100000000000000000009003 /* DashboardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009002 /* DashboardScreen.swift */; };
+		100000000000000000009005 /* ProfileCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009004 /* ProfileCard.swift */; };
+		100000000000000000009007 /* SetupControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009006 /* SetupControls.swift */; };
+		100000000000000000009009 /* SetupDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009008 /* SetupDraft.swift */; };
+		100000000000000000009011 /* SetupFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009010 /* SetupFlow.swift */; };
+		100000000000000000009013 /* SetupProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009012 /* SetupProgress.swift */; };
+		100000000000000000009015 /* SetupQuestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009014 /* SetupQuestions.swift */; };
+		100000000000000000009017 /* SetupSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009016 /* SetupSummary.swift */; };
+		100000000000000000009019 /* TrainerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009018 /* TrainerProfile.swift */; };
+		100000000000000000009020 /* TrainerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009018 /* TrainerProfile.swift */; };
+		100000000000000000009022 /* BodyMapArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009021 /* BodyMapArt.swift */; };
+		100000000000000000009024 /* BodyMapAtlas-MIT.txt in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009023 /* BodyMapAtlas-MIT.txt */; };
+		100000000000000000009026 /* BodyMapAtlas.json in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009025 /* BodyMapAtlas.json */; };
+		100000000000000000009028 /* Outfit-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009027 /* Outfit-OFL.txt */; };
+		100000000000000000009030 /* Outfit.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009029 /* Outfit.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -255,6 +269,19 @@
 		100000000000000000002120 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SupabaseConfig.swift"; sourceTree = "<group>"; };
 		100000000000000000009001 /* Setline.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Setline.xcconfig; sourceTree = "<group>"; };
 		100000000000000000009002 /* DashboardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardScreen.swift"; sourceTree = "<group>"; };
+		100000000000000000009004 /* ProfileCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ProfileCard.swift"; sourceTree = "<group>"; };
+		100000000000000000009006 /* SetupControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupControls.swift"; sourceTree = "<group>"; };
+		100000000000000000009008 /* SetupDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SetupDraft.swift"; sourceTree = "<group>"; };
+		100000000000000000009010 /* SetupFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupFlow.swift"; sourceTree = "<group>"; };
+		100000000000000000009012 /* SetupProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/SetupProgress.swift"; sourceTree = "<group>"; };
+		100000000000000000009014 /* SetupQuestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupQuestions.swift"; sourceTree = "<group>"; };
+		100000000000000000009016 /* SetupSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupSummary.swift"; sourceTree = "<group>"; };
+		100000000000000000009018 /* TrainerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Data/TrainerProfile.swift"; sourceTree = "<group>"; };
+		100000000000000000009021 /* BodyMapArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BodyMapArt.swift"; sourceTree = "<group>"; };
+		100000000000000000009023 /* BodyMapAtlas-MIT.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "BodyMapAtlas-MIT.txt"; sourceTree = "<group>"; };
+		100000000000000000009025 /* BodyMapAtlas.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "BodyMapAtlas.json"; sourceTree = "<group>"; };
+		100000000000000000009027 /* Outfit-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Outfit-OFL.txt"; sourceTree = "<group>"; };
+		100000000000000000009029 /* Outfit.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Outfit.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -277,6 +304,15 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009021 /* BodyMapArt.swift */,
+				100000000000000000009018 /* TrainerProfile.swift */,
+				100000000000000000009016 /* SetupSummary.swift */,
+				100000000000000000009014 /* SetupQuestions.swift */,
+				100000000000000000009012 /* SetupProgress.swift */,
+				100000000000000000009010 /* SetupFlow.swift */,
+				100000000000000000009008 /* SetupDraft.swift */,
+				100000000000000000009006 /* SetupControls.swift */,
+				100000000000000000009004 /* ProfileCard.swift */,
 				100000000000000000009002 /* DashboardScreen.swift */,
 				100000000000000000002120 /* SupabaseConfig.swift */,
 				100000000000000000002118 /* SupabaseClient.swift */,
@@ -379,6 +415,10 @@
 		100000000000000000000403 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009029 /* Outfit.ttf */,
+				100000000000000000009027 /* Outfit-OFL.txt */,
+				100000000000000000009025 /* BodyMapAtlas.json */,
+				100000000000000000009023 /* BodyMapAtlas-MIT.txt */,
 				100000000000000000002009 /* ChakraPetch-SemiBold.ttf */,
 				100000000000000000002007 /* ChakraPetch-Regular.ttf */,
 				100000000000000000002005 /* ChakraPetch-OFL.txt */,
@@ -447,6 +487,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009030 /* Outfit.ttf in Resources */,
+				100000000000000000009028 /* Outfit-OFL.txt in Resources */,
+				100000000000000000009026 /* BodyMapAtlas.json in Resources */,
+				100000000000000000009024 /* BodyMapAtlas-MIT.txt in Resources */,
 				100000000000000000002010 /* ChakraPetch-SemiBold.ttf in Resources */,
 				100000000000000000002008 /* ChakraPetch-Regular.ttf in Resources */,
 				100000000000000000002006 /* ChakraPetch-OFL.txt in Resources */,
@@ -465,6 +509,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009022 /* BodyMapArt.swift in Sources */,
+				100000000000000000009019 /* TrainerProfile.swift in Sources */,
+				100000000000000000009017 /* SetupSummary.swift in Sources */,
+				100000000000000000009015 /* SetupQuestions.swift in Sources */,
+				100000000000000000009013 /* SetupProgress.swift in Sources */,
+				100000000000000000009011 /* SetupFlow.swift in Sources */,
+				100000000000000000009009 /* SetupDraft.swift in Sources */,
+				100000000000000000009007 /* SetupControls.swift in Sources */,
+				100000000000000000009005 /* ProfileCard.swift in Sources */,
 				100000000000000000009003 /* DashboardScreen.swift in Sources */,
 				100000000000000000002121 /* SupabaseConfig.swift in Sources */,
 				100000000000000000002119 /* SupabaseClient.swift in Sources */,
@@ -561,6 +614,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		100000000000000000000702 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				100000000000000000009020 /* TrainerProfile.swift in Sources */,
 				100000000000000000002033 /* TrainingGoals.swift in Sources */,
 				100000000000000000000150 /* SetlineWatchApp.swift in Sources */,
 				100000000000000000000151 /* WatchWorkoutConnection.swift in Sources */,

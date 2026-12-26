@@ -48,7 +48,7 @@ struct BodyweightProgressCard: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Target rate").font(.footnote).foregroundStyle(Palette.muted)
                 if let rate = model.records.bodyweightTargetKgPerWeek {
-                    Text("\(rate > 0 ? "+" : "")\(unit.display(rate, fractionDigits: 0...3)) \(unit.rawValue) per week").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text("\(rate > 0 ? "+" : "")\(unit.display(rate, fractionDigits: 0...3)) \(unit.rawValue) per week").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 } else { Text("Not set").font(.subheadline) }
             }
             .accessibilityElement(children: .combine)
@@ -66,7 +66,7 @@ struct BodyweightProgressCard: View {
                         Text(point.entry.localDate.formatted(.dateTime.month(.abbreviated).day().year())).font(.subheadline)
                         Spacer(minLength: 6)
                         if let smoothed = point.smoothedKilograms { Text("Average \(unit.bodyText(smoothed))").font(.caption).foregroundStyle(Palette.muted) }
-                        Text(unit.bodyText(point.entry.mass.kilograms)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+                        Text(unit.bodyText(point.entry.mass.kilograms)).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit()
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }

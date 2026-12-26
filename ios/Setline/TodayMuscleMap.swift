@@ -7,6 +7,7 @@ struct TodayMuscleMap: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.bodyFigure) private var figure
     @State private var mode = Mode.today
     @State private var selected: MuscleGroup?
 
@@ -28,7 +29,7 @@ struct TodayMuscleMap: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             heading
-            if AnatomyReference.bundled == nil { Hint("Muscle diagram unavailable") } else {
+            if BodyMapArt.load(figure, .front) == nil { Hint("Muscle diagram unavailable") } else {
                 stage
                 detail
                 key
@@ -60,7 +61,7 @@ struct TodayMuscleMap: View {
                         MuscleFigure(side: side, selection: selected, select: toggle) { band($0).fill }
                     }
                     .frame(maxHeight: 330)
-                    Text(side.rawValue).font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
+                    Text(side.rawValue).font(.footnote.weight(.medium)).foregroundStyle(Palette.muted)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityRepresentation { regions(side) }
@@ -74,10 +75,8 @@ struct TodayMuscleMap: View {
 
     /// VoiceOver reads each side as a list of muscles instead of overlapping shapes.
     private func regions(_ side: BodySide) -> some View {
-        let parts = (side == .front ? AnatomyReference.bundled?.front : AnatomyReference.bundled?.back) ?? []
-        let groups = Set(parts.compactMap(\.group))
-        return VStack {
-            ForEach(MuscleGroup.allCases.filter(groups.contains)) { group in
+        VStack {
+            ForEach(BodyMapArt.load(figure, side)?.groups.map(\.group) ?? []) { group in
                 Button("\(side.rawValue): \(group.label)\(status(group).map { ", " + $0 } ?? "")") { toggle(group) }
                     .accessibilityAddTraits(selected == group ? .isSelected : [])
             }
@@ -100,7 +99,7 @@ struct TodayMuscleMap: View {
         Button { toggle(group) } label: {
             HStack(spacing: 8) {
                 TodaySwatch(band: band(group))
-                Text(group.label).font(.footnote.weight(.semibold)).foregroundStyle(Palette.text)
+                Text(group.label).font(.footnote.weight(.medium)).foregroundStyle(Palette.text)
                 Spacer(minLength: 4)
                 Text(note(group)).font(.caption2).foregroundStyle(Palette.muted).monospacedDigit()
             }
@@ -117,7 +116,7 @@ struct TodayMuscleMap: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) { TodaySwatch(band: band(group)); CardHeading(title: group.label) }
             if let region { Hint(region.muscles.joined(separator: ", ")) }
-            Text(text.prefix(1).uppercased() + text.dropFirst()).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+            Text(text.prefix(1).uppercased() + text.dropFirst()).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
             Button("Browse \(group.label.lowercased()) exercises") { router.sheet = .exerciseLibrary(group) }.buttonStyle(SecondaryButton(fullWidth: true))
             Button("Show all muscles") { selected = nil }.buttonStyle(SecondaryButton(fullWidth: true))
         }

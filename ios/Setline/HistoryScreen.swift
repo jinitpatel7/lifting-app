@@ -38,9 +38,9 @@ struct HistoryFilters: View {
     var body: some View {
         DisclosureGroup(isExpanded: $open) { fields.padding(.bottom, 12) } label: {
             HStack(spacing: 8) {
-                Text("Filters").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple)
+                Text("Filters").font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple)
                 if filter.count > 0 {
-                    Text("\(filter.count)").font(.caption.weight(.semibold)).foregroundStyle(.white).monospacedDigit()
+                    Text("\(filter.count)").font(.caption.weight(.medium)).foregroundStyle(.white).monospacedDigit()
                         .padding(.horizontal, 7).padding(.vertical, 2).background(Palette.action, in: RoundedRectangle(cornerRadius: panelRadius))
                         .accessibilityLabel("\(filter.count) active")
                 }
@@ -91,7 +91,7 @@ struct HistoryFilters: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(options.first { $0.id == selection.wrappedValue }?.name ?? all).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(options.first { $0.id == selection.wrappedValue }?.name ?? all).font(.subheadline.weight(.medium)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(Palette.purple).frame(minHeight: 44).contentShape(Rectangle())
@@ -109,7 +109,7 @@ struct HistoryFilters: View {
                     .buttonStyle(.plain).foregroundStyle(Palette.purple).accessibilityLabel("Clear \(title.lowercased())")
             } else {
                 Button { day.wrappedValue = WorkoutDate(Date()) } label: {
-                    Text("Any").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
+                    Text("Any").font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(title).accessibilityValue("Any")
             }

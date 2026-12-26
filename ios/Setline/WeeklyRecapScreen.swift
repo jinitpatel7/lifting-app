@@ -77,12 +77,12 @@ struct WeeklyRecapCard: View {
     private func row(_ entry: PlannedExercise, detail: String, value: String, record: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                Text(entry.variant.exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
                 Text("\(detail) · \(entry.historyEquipmentName)").font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit().multilineTextAlignment(.trailing)
+                Text(value).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit().multilineTextAlignment(.trailing)
                 if record { Text("Record").font(.caption).foregroundStyle(Palette.purple) }
             }
         }
@@ -140,7 +140,7 @@ private struct RecapDisclosure<Content: View>: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $open) { content().padding(.top, 2).padding(.bottom, 10) } label: {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).multilineTextAlignment(.leading).frame(minHeight: 44)
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).multilineTextAlignment(.leading).frame(minHeight: 44)
         }
         .tint(Palette.purple)
         .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
@@ -181,7 +181,7 @@ struct WorkoutScoreBreakdown: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) { ForEach(assessment.components.filter { $0.points != nil }, content: part) }.padding(.vertical, 8)
             } label: {
-                Text("Workout score \(score) / 100").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                Text("Workout score \(score) / 100").font(.subheadline.weight(.medium)).frame(minHeight: 44)
             }
             .padding(.horizontal, 14).surface().tint(Palette.purple)
         }
@@ -194,7 +194,7 @@ struct WorkoutScoreBreakdown: View {
             HStack {
                 Text(component.name)
                 Spacer(minLength: 8)
-                Text(text).fontWeight(.semibold).foregroundStyle(Palette.ink).monospacedDigit()
+                Text(text).fontWeight(.medium).foregroundStyle(Palette.ink).monospacedDigit()
             }
             .font(.footnote)
             GoalTrack(fraction: component.maximumPoints > 0 ? points / component.maximumPoints : 0)

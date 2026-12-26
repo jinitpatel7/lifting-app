@@ -80,6 +80,7 @@ struct PortabilitySheet: View {
         Group {
             Toggle("Include personal notes and setup details", isOn: $options.notes)
             Toggle("Include bodyweight and its target", isOn: $options.bodyweight)
+            Toggle("Include profile", isOn: $options.profile)
             Toggle("Include readiness check-ins", isOn: $options.readiness)
             Toggle("Include saved forecasts", isOn: $options.forecasts)
             Toggle("Include device photo references", isOn: $options.photos)
@@ -103,7 +104,7 @@ struct PortabilitySheet: View {
                 Text(file.name).font(.headline)
                 ForEach(file.exercises, id: \.id) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.exercise.name).font(.subheadline.weight(.semibold))
+                        Text(row.exercise.name).font(.subheadline.weight(.medium))
                         if !row.equipmentLabel.isEmpty { Text(row.equipmentLabel).font(.caption) }
                         ForEach(row.warm, id: \.id) { block in Text("Warm-up · " + prescription(block)).font(.caption) }
                         ForEach(row.work, id: \.id) { block in Text("Working · " + prescription(block)).font(.caption) }

@@ -71,7 +71,7 @@ struct HistorySessions: View {
             ForEach(missed) { entry in
                 HStack(spacing: 8) {
                     Rectangle().strokeBorder(Palette.muted, style: StrokeStyle(lineWidth: 1, dash: [3, 2])).frame(width: 13, height: 13).accessibilityHidden(true)
-                    (Text("Missed ").foregroundStyle(Palette.muted) + Text(entry.version.name).foregroundStyle(Palette.ink).fontWeight(.semibold)).font(.subheadline)
+                    (Text("Missed ").foregroundStyle(Palette.muted) + Text(entry.version.name).foregroundStyle(Palette.ink).fontWeight(.medium)).font(.subheadline)
                     Spacer(minLength: 6)
                     Button("Log it") { presented = .add(day, entry.version.id) }.buttonStyle(SecondaryButton()).accessibilityLabel("Log \(entry.version.name)")
                 }
@@ -177,7 +177,7 @@ struct HistoryChanges: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SessionTiles(items: tiles)
-            if !flags.isEmpty { Text(flags.joined(separator: ". ") + ".").font(.footnote.weight(.semibold)).foregroundStyle(Palette.accent) }
+            if !flags.isEmpty { Text(flags.joined(separator: ". ") + ".").font(.footnote.weight(.medium)).foregroundStyle(Palette.accent) }
         }
     }
 

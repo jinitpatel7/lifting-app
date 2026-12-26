@@ -115,7 +115,7 @@ private struct SessionEditorSet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(set.row.purpose == .warmUp ? "Warm-up set \(order)" : "Set \(order)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text(set.row.purpose == .warmUp ? "Warm-up set \(order)" : "Set \(order)").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                     if let target = set.row.prescription { Hint("Plan \(target.sessionBrief(entry, unit: set.input.unit))") }
                 }
                 Spacer(minLength: 8)

@@ -82,7 +82,7 @@ private struct SessionDay: View {
         let ink = level == 0 ? Palette.text : level < 3 ? Palette.ink : level == 3 ? Color.white : Palette.background
         Button(action: select) {
             VStack(spacing: 4) {
-                Text(day.formatted(.dateTime.day())).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Text(day.formatted(.dateTime.day())).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                     .underline(day == WorkoutDate(Date()))
                 HStack(spacing: 3) {
                     if incomplete > 0 { Rectangle().fill(ink).frame(width: 5, height: 5) }

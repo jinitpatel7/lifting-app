@@ -110,7 +110,7 @@ struct RoutineExerciseRow: View {
         HStack(spacing: 12) {
             MiniMuscleMap(involvement: MuscleInvolvement([exercise.profile].compactMap { $0 }), height: 50)
             VStack(alignment: .leading, spacing: 2) {
-                Text(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 if let facts = exercise.libraryFacts { Text(facts).font(.caption).foregroundStyle(Palette.muted) }
                 if let shared { Text(shared).font(.caption).foregroundStyle(Palette.purple) }
             }
@@ -205,7 +205,7 @@ private struct ExerciseDetails: View {
             CardHeading(title: title)
             ForEach(rows.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(rows[index].0).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                    Text(rows[index].0).font(.caption.weight(.medium)).foregroundStyle(Palette.muted)
                     Text(rows[index].1).font(.subheadline).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)

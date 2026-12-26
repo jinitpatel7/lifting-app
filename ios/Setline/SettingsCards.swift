@@ -25,7 +25,7 @@ struct SettingsToggle: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
                 if let note { Hint(note) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,7 +197,7 @@ private struct SettingsField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            Text(label).font(.footnote.weight(.medium)).accessibilityHidden(true)
             TextField("", text: $text)
                 .keyboardType(keyboard).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .focused($focused).submitLabel(.done)

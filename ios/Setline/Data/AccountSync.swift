@@ -73,7 +73,7 @@ enum AccountSync {
                            records.sessions.count, records.schedule.count, records.programBlocks.count, records.bodyweightEntries.count, records.readiness.count]
         let extra: [Int?] = [records.exercisePreferences?.count, records.routineCategories?.count, records.weekdayRules?.count,
                              records.rotations?.count, records.progressionRules?.count, records.goals?.count]
-        return core.allSatisfy { $0 == 0 } && extra.allSatisfy { ($0 ?? 0) == 0 }
+        return core.allSatisfy { $0 == 0 } && extra.allSatisfy { ($0 ?? 0) == 0 } && records.profile?.isEmpty ?? true
     }
 
     /// Decides what to do. `local` must already be `shared`. Nothing here overwrites unseen data on either side.
@@ -312,7 +312,7 @@ final class AccountSyncEngine {
     }
 
     private func backup(_ records: TrainingRecords, photos: Bool) throws -> SetlineBackup {
-        try SetlineBackup.make(records, settings: local.accountSettings, options: BackupOptions(photos: photos))
+        try SetlineBackup.make(records, settings: local.accountSettings, options: BackupOptions(photos: photos, profile: true))
     }
 
     private func push(_ shared: TrainingRecords, expected: Int, user: UUID) async throws -> Date {
@@ -324,7 +324,7 @@ final class AccountSyncEngine {
     private func apply(_ snapshot: RemoteSnapshot, user: UUID, over current: TrainingRecords, keepsPhotos: Bool) throws {
         let settings = snapshot.backup.payload.settings
         let merged = AccountSync.merged(snapshot.backup.payload.records, keepingPhotosFrom: keepsPhotos ? current : TrainingRecords())
-        try local.replaceAccountRecords(try SetlineBackup.make(merged, settings: settings, options: BackupOptions(photos: true)),
+        try local.replaceAccountRecords(try SetlineBackup.make(merged, settings: settings, options: BackupOptions(photos: true, profile: true)),
                                         settings: AccountSync.isBlank(current) ? settings : nil)
         try folder.setLink(AccountLink(user: user, revision: snapshot.revision, savedAt: snapshot.savedAt, records: AccountSync.shared(try records())))
     }

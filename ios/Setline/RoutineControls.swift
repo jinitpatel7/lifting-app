@@ -34,7 +34,7 @@ struct RoutineDisclosure: DisclosureGroupStyle {
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
                         .rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                .font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityValue(open ? "Expanded" : "Collapsed")
@@ -55,7 +55,7 @@ private struct RoutineFieldBox: ViewModifier {
 
 private struct RoutineFieldLabel: View {
     let text: String
-    var body: some View { Text(text).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted).accessibilityHidden(true) }
+    var body: some View { Text(text).font(.caption.weight(.medium)).foregroundStyle(Palette.muted).accessibilityHidden(true) }
 }
 
 struct RoutineField: View {
@@ -158,7 +158,7 @@ struct RoutineChip: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: panelRadius)
         Button(action: toggle) {
-            Text(label).font(.footnote.weight(.semibold)).foregroundStyle(on ? .white : Palette.text)
+            Text(label).font(.footnote.weight(.medium)).foregroundStyle(on ? .white : Palette.text)
                 .padding(.horizontal, 11).padding(.vertical, 6).frame(minHeight: 44)
                 .background(on ? tint : Palette.soft, in: shape)
                 .overlay { shape.strokeBorder(on ? .clear : Palette.border).allowsHitTesting(false) }
@@ -173,7 +173,7 @@ struct RoutineQuietButton: ButtonStyle {
     var tint = Palette.red
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.footnote.weight(.semibold)).foregroundStyle(tint.opacity(configuration.isPressed ? 0.6 : 1))
+        configuration.label.font(.footnote.weight(.medium)).foregroundStyle(tint.opacity(configuration.isPressed ? 0.6 : 1))
             .frame(minHeight: 44).contentShape(Rectangle())
     }
 }
@@ -181,7 +181,7 @@ struct RoutineQuietButton: ButtonStyle {
 struct RoutineProblem: View {
     let text: String?
     var body: some View {
-        if let text { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Palette.red).fixedSize(horizontal: false, vertical: true) }
+        if let text { Text(text).font(.footnote.weight(.medium)).foregroundStyle(Palette.red).fixedSize(horizontal: false, vertical: true) }
     }
 }
 

@@ -48,7 +48,7 @@ private struct ProgressionRow: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text(row.variant.exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text([row.historyEquipmentName, suggestion.action.rawValue, suggestion.sourceDate?.short].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(Palette.muted)
             }
@@ -95,7 +95,7 @@ private struct ProgressionDetail: View {
                 } else {
                     Button(rule.map { "Edit rule · \($0.mode.rawValue)" } ?? "Configure progression rule") { configure = true }.buttonStyle(SecondaryButton())
                 }
-                if let status { Text(status).font(.footnote.weight(.semibold)).foregroundStyle(Palette.purple) }
+                if let status { Text(status).font(.footnote.weight(.medium)).foregroundStyle(Palette.purple) }
                 RoutineProblem(text: problem)
             }
             .panel()
@@ -120,7 +120,7 @@ private struct ProgressionDetail: View {
 
     private func blockLine(_ index: Int, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("Block \(index + 1)").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+            Text("Block \(index + 1)").font(.caption.weight(.medium)).foregroundStyle(Palette.muted)
             Text(text).font(.subheadline).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -179,14 +179,14 @@ private struct ProgressionDetail: View {
 
     private func evidence(_ item: HistorySet, row: PlannedExercise, assessment: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("\(item.purpose == .warmUp ? "Warm-up" : "Set") \(item.order)").font(.subheadline.weight(.semibold))
+            Text("\(item.purpose == .warmUp ? "Warm-up" : "Set") \(item.order)").font(.subheadline.weight(.medium))
             if let plan = item.prescription.map(singleSet) {
                 Text("Prescribed · \(row.summary(plan, unit: unit, fractionDigits: 0...4))").font(.caption).foregroundStyle(Palette.muted)
             }
             if let result = item.result {
                 Text("Actual · \(result.summary(unit: unit, measurement: row.variant.measurement, fractionDigits: 0...4))").font(.subheadline)
             } else { Text(item.status == .skipped ? "Skipped" : "Unfinished").font(.subheadline) }
-            if let assessment { Text(assessment).font(.caption.weight(.semibold)).foregroundStyle(Palette.purple) }
+            if let assessment { Text(assessment).font(.caption.weight(.medium)).foregroundStyle(Palette.purple) }
         }
     }
 
@@ -305,7 +305,7 @@ struct WorkoutRecommendations: View {
                         let suggestion = ExerciseProgression.suggest(row, in: version, records: model.records)
                         if suggestion.action != .off {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("\(row.variant.exercise.name) · \(suggestion.action.rawValue)").font(.subheadline.weight(.semibold))
+                                Text("\(row.variant.exercise.name) · \(suggestion.action.rawValue)").font(.subheadline.weight(.medium))
                                 Text(suggestion.reason).font(.caption)
                                 if let queued = model.records.progressionDecisions?.first(where: {
                                     $0.versionID == version.id && $0.rowID == row.id
