@@ -4,168 +4,170 @@ struct WeeklyRecapCard: View {
     let model: TrainingModel
     let unit: WeightUnit
     @State private var anchor: WorkoutDate?
-    @Environment(\.dynamicTypeSize) private var bodySize
 
     var body: some View {
-        let now = Date()
-        let today = WorkoutDate(now)
-        let report = WeeklyRecap.make(model.records, anchor: anchor ?? today, today: today) { id in
-            model.records.exercises.first { $0.id == id }?.profile ?? model.catalog.first { $0.id == id }?.profile
+        let today = WorkoutDate(Date())
+        let report = WeeklyRecap.make(model.records, anchor: anchor ?? today, today: today) { model.profile($0) }
+        VStack(alignment: .leading, spacing: 10) {
+            heading(first: report.training.days[0], last: report.training.days[6], today: today)
+            tiles(report)
+            if report.energy.count > 0 {
+                Hint("About \(report.energy.total.formatted(.number.precision(.fractionLength(0)))) kcal across \(count(report.energy.count, "workout"))")
+            }
+            VStack(spacing: 0) {
+                highlights(report)
+                coverage(report.training.muscles)
+                next(report.next)
+            }
         }
-        let first = report.training.days[0], last = report.training.days[6]
-        PersonalStatus(title: "Weekly recap", symbol: "calendar") {
-            let dateRange = date(first) + " – " + date(last)
-            Text(dateRange + (today <= last ? " · In progress" : "")).font(.subheadline).foregroundStyle(Palette.muted)
-            ViewThatFits(in: .horizontal) {
-                HStack { navigation(today: today, first: first) }
-                VStack(alignment: .leading) { navigation(today: today, first: first) }
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: bodySize.isAccessibilitySize ? 1 : 2), alignment: .leading) {
-                let statuses = [(report.sessions.pending, "upcoming"), (report.sessions.missed, "missed"),
-                    (report.sessions.skipped, "skipped"), (report.sessions.scheduledIncomplete, "scheduled with incomplete logs")]
-                    .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " · ")
-                recapStat("Scheduled sessions", value: "\(report.sessions.scheduled) of \(report.sessions.planned) completed", note: statuses)
-                recapStat("Unscheduled sessions", value: "\(report.sessions.unscheduled) completed", note: "")
-                recapStat("Working-set volume", value: report.training.totals[.volume].map {
-                    "\(unit.display($0, fractionDigits: 0...2)) \(unit.rawValue)·reps"
-                } ?? "Unavailable", note: "External and added load outside machine and cable work")
-                let weight = report.weight.latest?.smoothedKilograms.map { mass($0) } ?? "Unavailable"
-                recapStat("Bodyweight trend", value: weight, note: weightNote(report.weight))
-            }
-            if report.sessions.deload > 0 {
-                Text("\(report.sessions.deload) scheduled \(report.sessions.deload == 1 ? "session is" : "sessions are") in a planned deload.")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple)
-            }
-            if !report.deloads.isEmpty {
-                Text("Deload programs this week · " + report.deloads.joined(separator: ", ")).font(.caption).foregroundStyle(Palette.muted)
-            }
-            if report.sessions.incomplete > 0 {
-                Text("\(report.sessions.incomplete) \(report.sessions.incomplete == 1 ? "incomplete log" : "incomplete logs") this week. Logged sets contribute to volume and muscle coverage. Unlogged work stays unknown.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }
-            trainingHighlights(report)
-            muscleCoverage(report.training.muscles)
-            nextWorkout(report.next, now: now)
-            energy(report.energy)
+        .panel()
+    }
+
+    private func heading(first: WorkoutDate, last: WorkoutDate, today: WorkoutDate) -> some View {
+        HStack(spacing: 6) {
+            CardHeading(title: "Week of \(first.short) – \(last.short)")
+            Spacer(minLength: 4)
+            Button { anchor = (anchor ?? today).offset(-7) } label: { Image(systemName: "chevron.left").frame(minWidth: 20) }
+                .accessibilityLabel("Previous recap week")
+            Button {
+                let day = (anchor ?? today).offset(7)
+                anchor = day >= today ? nil : day
+            } label: { Image(systemName: "chevron.right").frame(minWidth: 20) }
+                .accessibilityLabel("Next recap week").disabled(first.offset(7) > today)
+        }
+        .buttonStyle(SecondaryButton())
+    }
+
+    private func tiles(_ report: WeeklyRecap) -> some View {
+        let sessions = report.sessions
+        let statuses = [(sessions.pending, "upcoming"), (sessions.missed, "missed"), (sessions.skipped, "skipped"), (sessions.scheduledIncomplete, "incomplete")]
+            .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+        let weight = report.weight.latest?.smoothedKilograms
+        let deload = sessions.deload > 0 || !report.deloads.isEmpty
+        return ReadingGrid {
+            ReadingTile(label: "Scheduled", value: "\(sessions.scheduled)", suffix: "/\(sessions.planned)",
+                note: !statuses.isEmpty ? statuses : sessions.planned > 0 ? "All done" : "Nothing scheduled")
+            ReadingTile(label: "Extra workouts", value: "\(sessions.unscheduled)", note: deload ? "Deload week" : nil)
+            ReadingTile(label: "Volume", value: report.training.totals[.volume].map(unit.total) ?? "––", note: unit.rawValue)
+            ReadingTile(label: "Bodyweight", value: weight.map(unit.display) ?? "––", note: weightNote(report.weight))
         }
     }
-
-    @ViewBuilder private func navigation(today: WorkoutDate, first: WorkoutDate) -> some View {
-        Button("Previous recap week") { anchor = (anchor ?? today).offset(-7) }.buttonStyle(SecondaryButton())
-        Button("Next recap week") {
-            let day = (anchor ?? today).offset(7)
-            anchor = day >= today ? nil : day
-        }.buttonStyle(SecondaryButton()).disabled(first.offset(7) > today)
-    }
-
-    private func recapStat(_ title: String, value: String, note: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(Palette.muted)
-            Text(value).font(.subheadline.weight(.semibold))
-            if !note.isEmpty { Text(note).font(.caption2).foregroundStyle(Palette.muted) }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(9).background(Palette.soft, in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func trainingHighlights(_ report: WeeklyRecap) -> some View {
-        DisclosureGroup("Personal records and comparable changes") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Personal records").font(.subheadline.weight(.semibold))
-                if report.personalRecords.isEmpty { Text("No new records with an earlier comparison.").font(.caption) }
-                ForEach(report.personalRecords) { record in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(record.row.variant.exercise.name) · \(record.row.historyEquipmentName)").font(.subheadline.weight(.semibold))
-                        Text("\(record.kind) · \(recordValue(record)) · \(date(record.day))").font(.caption)
-                    }
-                }
-                Text("Comparable performance changes").font(.subheadline.weight(.semibold))
-                Text("First straight working sets on the same setup and in similar exercise order. Deloads stay outside these comparisons.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                if report.changes.isEmpty { Text("No comparable performance changes recorded.").font(.caption) }
-                ForEach(report.changes) { change in
-                    let setting = change.id.setting.map { " · Setting " + $0 } ?? ""
-                    Text("\(change.row.variant.exercise.name) · \(change.row.historyEquipmentName)\(setting)").font(.subheadline.weight(.semibold))
-                    Text("\(date(change.previous.day)) → \(date(change.current.day))").font(.caption).foregroundStyle(Palette.muted)
-                    ForEach(ForecastDimension.allCases.filter { change.current.values[$0] != nil }, id: \.self) { metric in
-                        if let before = change.previous.values[metric], let after = change.current.values[metric] {
-                            Text("\(metric.title) · \(metric.value(before, unit: unit)) → \(metric.value(after, unit: unit))\(convention(metric, row: change.row))")
-                                .font(.caption)
-                        }
-                    }
-                }
-            }.padding(.vertical, 5)
-        }.tint(Palette.purple)
-    }
-
-    private func muscleCoverage(_ muscles: [MuscleGroup: MuscleSetTally]) -> some View {
-        DisclosureGroup("Muscle coverage") {
-            VStack(alignment: .leading, spacing: 8) {
-                if muscles.isEmpty { Text("No muscle coverage logged.").font(.caption) }
-                ForEach(muscles.keys.sorted { $0.label < $1.label }, id: \.self) { muscle in
-                    if let counts = muscles[muscle] {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(muscle.label).font(.subheadline.weight(.semibold))
-                            Text("Working sets · \(counts.direct.working) direct · \(counts.indirect.working) indirect").font(.caption)
-                            Text("Warm-ups · \(counts.direct.warmUp) direct · \(counts.indirect.warmUp) indirect").font(.caption).foregroundStyle(Palette.muted)
-                        }
-                    }
-                }
-            }.padding(.vertical, 5)
-        }.tint(Palette.purple)
-    }
-
-    private func nextWorkout(_ next: WeeklyRecap.Next?, now: Date) -> some View {
-        DisclosureGroup("Next scheduled workout") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Upcoming from today’s schedule.").font(.caption).foregroundStyle(Palette.muted)
-                if let next {
-                    let deload = WorkoutAnalytics.context(for: next.occurrence, records: model.records).kind == .deload
-                    Text("\(next.plan.name) · \(date(next.occurrence.date))").font(.subheadline.weight(.semibold))
-                    if deload { Text("Planned deload").font(.caption).foregroundStyle(Palette.purple) }
-                    Text("Planned targets · Version \(next.plan.revision)").font(.subheadline.weight(.semibold))
-                    RoutinePlanRows(version: next.plan, unit: unit)
-                    WorkoutForecastPreview(plan: next.plan, records: model.records, unit: unit, day: next.occurrence.date,
-                        deload: deload, now: now)
-                } else { Text("No upcoming session scheduled.").font(.subheadline) }
-            }.padding(.vertical, 5)
-        }.tint(Palette.purple)
-    }
-
-    private func energy(_ energy: WeeklyRecap.Energy) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(energy.count > 0 ? "Estimated gross calories · \(energy.total.formatted(.number.precision(.fractionLength(0)))) kcal" : "Calories unavailable")
-                .font(.subheadline.weight(.semibold))
-            Text(energy.count > 0 ? "\(energy.count) of \(energy.eligible) logged workouts have enough inputs. The total covers those workouts." :
-                "Requires calorie inputs for a finished workout and a weigh-in on its date.")
-                .font(.caption).foregroundStyle(Palette.muted)
-        }.padding(9).frame(maxWidth: .infinity, alignment: .leading).background(Palette.soft, in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func date(_ date: WorkoutDate) -> String { date.formatted(.dateTime.month(.abbreviated).day().year()) }
-    private func mass(_ value: Double) -> String { unit.display(value, fractionDigits: 0...2) + " " + unit.rawValue }
 
     private func weightNote(_ weight: WeeklyRecap.Weight) -> String {
-        guard let latest = weight.latest else { return "\(weight.count) readings this week" }
-        var note = "7-day average on \(date(latest.entry.localDate))"
-        if let initial = weight.initial, let before = initial.smoothedKilograms, let after = latest.smoothedKilograms {
-            let delta = after - before
-            note += " · \(delta >= 0 ? "+" : "")\(mass(delta)) vs \(date(initial.entry.localDate))"
-        }
-        return note
+        guard let after = weight.latest?.smoothedKilograms, let before = weight.initial?.smoothedKilograms else { return unit.rawValue }
+        return "\(after >= before ? "+" : "−")\((abs(after - before) / unit.kilogramsPerUnit).formatted(.number.precision(.fractionLength(0...1)))) \(unit.rawValue) this week"
     }
 
-    private func recordValue(_ record: RecapPersonalRecord) -> String {
-        if let effort = record.effort {
-            let side = effort.side.isEmpty ? "" : " (\(effort.side))"
-            return "\(mass(effort.load))\(convention(.weight, row: record.row)) × \(effort.reps)\(side)"
+    @ViewBuilder private func highlights(_ report: WeeklyRecap) -> some View {
+        let records = report.personalRecords
+        let moved = report.changes.map { ($0, movement($0)) }.filter { !$0.1.isEmpty }
+        let title = [records.isEmpty ? nil : count(records.count, "record"), moved.isEmpty ? nil : "\(count(moved.count, "lift")) changed"].compactMap { $0 }.joined(separator: ", ")
+        if !title.isEmpty {
+            RecapDisclosure(title: title) {
+                VStack(spacing: 0) {
+                    ForEach(records) { row($0.row, detail: $0.kind, value: value($0), record: true) }
+                    ForEach(moved, id: \.0.id) { change, text in
+                        row(change.row, detail: "\(change.previous.day.short) → \(change.current.day.short)", value: text, record: false)
+                    }
+                }
+            }
         }
-        return record.measurement.flatMap { metric in record.amount.map { metric.value($0, unit: unit) } } ?? ""
     }
 
-    private func convention(_ metric: ForecastDimension, row: PlannedExercise) -> String {
-        let measure = row.variant.measurement
-        if metric == .weight, case .weightReps(.perDumbbell, _) = measure { return " per dumbbell" }
-        if metric == .reps, let reps = measure.repCounting, reps != .total { return " per side" }
-        return ""
+    private func row(_ entry: PlannedExercise, detail: String, value: String, record: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.variant.exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text)
+                Text("\(detail) · \(entry.historyEquipmentName)").font(.caption).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit().multilineTextAlignment(.trailing)
+                if record { Text("Record").font(.caption).foregroundStyle(Palette.purple) }
+            }
+        }
+        .padding(.vertical, 8)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func coverage(_ muscles: [MuscleGroup: MuscleSetTally]) -> some View {
+        let rows = muscles.filter { $0.value.direct.working > 0 }
+            .sorted { ($1.value.direct.working, $0.key.label) < ($0.value.direct.working, $1.key.label) }
+            .map { RowPlot.Row(label: $0.key.label, value: Double($0.value.direct.working), text: "\($0.value.direct.working)") }
+        if !rows.isEmpty { RecapDisclosure(title: "Muscle coverage") { RowPlot(title: "Direct sets this week", rows: rows) } }
+    }
+
+    @ViewBuilder private func next(_ next: WeeklyRecap.Next?) -> some View {
+        if let next {
+            let deload = WorkoutAnalytics.context(for: next.occurrence, records: model.records).kind == .deload
+            RecapDisclosure(title: "Next: \(next.plan.name), \(next.occurrence.date.short)\(deload ? " (deload)" : "")") { RecapPlan(plan: next.plan) }
+        }
+    }
+
+    private func count(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count == 1 ? "" : "s")" }
+
+    private func movement(_ change: RecapPerformanceChange) -> String {
+        ForecastDimension.allCases.compactMap { metric in
+            guard let before = change.previous.values[metric], let after = change.current.values[metric], before != after else { return nil }
+            return "\(amount(metric, before)) → \(amount(metric, after))"
+        }.joined(separator: "\n")
+    }
+
+    private func value(_ record: RecapPersonalRecord) -> String {
+        if let effort = record.effort { return "\(unit.load(effort.load)) × \(effort.reps)" }
+        return record.measurement.flatMap { metric in record.amount.map { amount(metric, $0) } } ?? ""
+    }
+
+    private func amount(_ metric: ForecastDimension, _ value: Double) -> String { metric.isMass ? unit.load(value) : metric.value(value, unit: unit) }
+}
+
+/// A hairline, a full-width title and what it hides.
+private struct RecapDisclosure<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+    @State private var open: Bool
+
+    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+        #if DEBUG
+        _open = State(initialValue: UserDefaults.standard.bool(forKey: "recapOpen"))
+        #else
+        _open = State(initialValue: false)
+        #endif
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) { content().padding(.top, 2).padding(.bottom, 10) } label: {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).multilineTextAlignment(.leading).frame(minHeight: 44)
+        }
+        .tint(Palette.purple)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+    }
+}
+
+/// The lifts of a plan with a tick for each set.
+private struct RecapPlan: View {
+    let plan: RoutineVersion
+    private let limit = 6
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(plan.exercises.prefix(limit)) { entry in
+                let sets = entry.workingSets.reduce(0) { $0 + $1.sets }
+                HStack(spacing: 10) {
+                    Text(entry.variant.exercise.name).font(.footnote).foregroundStyle(Palette.text)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 2) { ForEach(0..<min(sets, 10), id: \.self) { _ in Rectangle().fill(Palette.mark).frame(width: 4, height: 11) } }
+                    Text(entry.workingSets.lazy.compactMap(\.reps).first.map { "\($0.label) reps" } ?? "").font(.footnote).foregroundStyle(Palette.muted).monospacedDigit()
+                        .frame(minWidth: 72, alignment: .trailing)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(entry.variant.exercise.name), \(sets) \(sets == 1 ? "set" : "sets")")
+            }
+            if plan.exercises.count > limit { Hint("\(plan.exercises.count - limit) more") }
+        }
     }
 }
 
@@ -174,59 +176,30 @@ struct WorkoutScoreBreakdown: View {
 
     var body: some View {
         switch assessment.availability {
-        case .unavailable(let reason):
-            Text(reason).font(.caption).foregroundStyle(Palette.muted)
+        case .unavailable(let reason): Hint(reason)
         case .available(let score):
-            disclosure(score)
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 10) { ForEach(assessment.components.filter { $0.points != nil }, content: part) }.padding(.vertical, 8)
+            } label: {
+                Text("Workout score \(score) / 100").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+            }
+            .padding(.horizontal, 14).surface().tint(Palette.purple)
         }
     }
 
-    private func disclosure(_ score: Int) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(assessment.components) { component in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(component.name).font(.subheadline.weight(.semibold))
-                        if let points = component.points {
-                            Text("\(points.formatted(.number.precision(.fractionLength(0...1)))) / \(component.maximumPoints.formatted(.number.precision(.fractionLength(0...1)))) points")
-                                .font(.caption)
-                        } else { Text("Unavailable").font(.caption) }
-                        Text(component.detail).font(.caption).foregroundStyle(Palette.muted)
-                    }
-                }
-                Text("Available weights are normalized. Each set’s lowest target credit counts. Effort earns full credit within one point and tapers to zero at four points.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }.padding(.vertical, 7)
-        } label: {
-            Text("Workout score \(score) / 100").font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-        }.padding(.horizontal, 14).surface().tint(Palette.purple)
-    }
-}
-
-struct WorkoutScoreSettings: View {
-    let model: TrainingModel
-    @State private var weights = WorkoutScoreWeights()
-    @State private var saved = false
-
-    var body: some View {
-        DisclosureGroup("Workout score weights") {
-            VStack(alignment: .leading, spacing: 10) {
-                field("Prescribed work completed", value: $weights.completion)
-                field("Targets met", value: $weights.targets)
-                field("Effort alignment", value: $weights.effort)
-                Button("Save score weights") { saved = model.updateUserData { try $0.saveScoreWeights(weights) } }
-                    .buttonStyle(SecondaryButton()).disabled(!weights.valid)
-                if saved { Text("Score weights saved.").font(.caption) }
-            }.padding(.vertical, 8)
-        }.padding(14).surface()
-            .onAppear { weights = model.records.scoreWeights ?? WorkoutScoreWeights() }
-            .onChange(of: weights) { saved = false }
-    }
-
-    private func field(_ label: String, value: Binding<Double>) -> some View {
-        LabeledContent(label) {
-            TextField(label, value: value, format: .number).keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing).frame(minHeight: 44)
+    private func part(_ component: WorkoutScoreAssessment.Component) -> some View {
+        let points = component.points ?? 0
+        let text = "\(points.formatted(.number.precision(.fractionLength(0))))/\(component.maximumPoints.formatted(.number.precision(.fractionLength(0))))"
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(component.name)
+                Spacer(minLength: 8)
+                Text(text).fontWeight(.semibold).foregroundStyle(Palette.ink).monospacedDigit()
+            }
+            .font(.footnote)
+            GoalTrack(fraction: component.maximumPoints > 0 ? points / component.maximumPoints : 0)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(component.name), \(text)").accessibilityHint(component.detail)
     }
 }

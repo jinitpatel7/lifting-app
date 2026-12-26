@@ -79,7 +79,7 @@ final class TrainingRepositoryTests: XCTestCase {
         let exercise = Exercise(name: "Pulldown")
         let settings = Measurement.machineSetting(reps: .total)
         let weight = Measurement.weightReps(basis: .total, reps: .total)
-        func variant(_ equipment: Equipment, _ measurement: Measurement) -> ExerciseVariantKey {
+        func variant(_ equipment: Equipment, _ measurement: SetlineData.Measurement) -> ExerciseVariantKey {
             ExerciseVariant(exercise: exercise, equipment: equipment, measurement: measurement).key
         }
         XCTAssertNotEqual(variant(pulley, settings), variant(otherPulley, settings))

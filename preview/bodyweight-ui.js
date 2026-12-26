@@ -1,5 +1,6 @@
 import { bodyweightTrend } from './bodyweight.js';
 import { dayDistance } from './schedule.js';
+import { lineChart } from './charts.js';
 import { kilogramsPerPound, localDayKey } from './storage.js';
 import { escapeHTML as html } from './exercises.js';
 
@@ -13,21 +14,13 @@ export function bodyweightOn(entry, date, unit, today = localDayKey()) {
 }
 
 function chart(points, unit, format) {
-  const values = points.flatMap(point => point.smoothed == null ? [point.kilograms] : [point.kilograms, point.smoothed]);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const rawSpan = max - min;
-  const span = dayDistance(points[0].day, points.at(-1).day);
-  const x = date => span === 0 ? 150 : 12 + 276 * dayDistance(points[0].day, date) / span;
-  const y = value => rawSpan === 0 ? 37 : 65 - (value - min) / rawSpan * 52;
-  const smoothed = points.filter(point => point.smoothed != null);
-  const line = smoothed.map(point => x(point.day) + ',' + y(point.smoothed)).join(' ');
-  return `<div class="bodyweight-chart"><svg viewBox="0 0 300 76" role="img" aria-label="Historical bodyweight, raw readings and smoothed 7-day trend">
-    ${smoothed.length ? `<polyline class="bodyweight-line" points="${line}"/>` : ''}
-    ${smoothed.map(point => `<circle class="bodyweight-trend-dot" cx="${x(point.day)}" cy="${y(point.smoothed)}" r="2.2"/>`).join('')}
-    ${points.map(point => `<circle class="bodyweight-raw-dot" cx="${x(point.day)}" cy="${y(point.kilograms)}" r="3"><title>${html(format(point.day))} · ${amount(point.kilograms, unit)}</title></circle>`).join('')}
-    </svg><div class="analytics-axis"><span>${html(format(points[0].day))}</span>${span ? `<span>${html(format(points.at(-1).day))}</span>` : ''}</div>
-    <div class="bodyweight-legend"><span>● Raw readings</span><span>━ Smoothed 7-day trend</span></div></div>`;
+  const smoothed = points.filter(point => point.smoothed != null), latest = points.at(-1);
+  const mark = (point, value) => ({ date: point.day, value: units(value, unit), label: format(point.day),
+    tip: `${format(point.day)}: ${amount(point.kilograms, unit)}${point.smoothed == null ? '' : `, average ${amount(point.smoothed, unit)}`}` });
+  return lineChart({ title: 'Bodyweight', level: 2, className: 'tall', readout: `Latest: ${amount(latest.kilograms, unit)}`,
+    points: smoothed.length ? smoothed.map(point => mark(point, point.smoothed)) : points.map(point => mark(point, point.kilograms)),
+    secondary: smoothed.length ? points.map(point => mark(point, point.kilograms)) : [],
+    note: smoothed.length ? 'Line: trailing 7-day average. Dots: single readings. The average needs two readings within seven days.' : 'The 7-day average appears after two readings within seven days.' });
 }
 
 export function renderBodyweight(user, unit, format, today = localDayKey()) {
@@ -35,11 +28,8 @@ export function renderBodyweight(user, unit, format, today = localDayKey()) {
   const latest = points.at(-1);
   const recent = latest ? points.filter(entry => dayDistance(entry.day, latest.day) < 90) : [];
   const rate = user.targetKgPerWeek;
-  return `<section class="surface settings-card bodyweight-history" aria-labelledby="bodyweight-history"><h2 id="bodyweight-history">Bodyweight history</h2>
-    ${latest ? `${chart(recent, unit, format)}
-      <p><strong>Latest reading · ${amount(latest.kilograms, unit)}</strong></p>
-      ${latest.smoothed != null ? `<p>Smoothed trend on ${html(format(latest.day))} · ${amount(latest.smoothed, unit)}</p>` : ''}` : '<p>No readings yet</p>'}
-    <p class="builder-hint">The smoothed trend is a trailing 7-day average of recorded readings. It appears after two readings in that window and follows historical dates.</p>
+  return `<section class="surface settings-card bodyweight-history" aria-label="Bodyweight history">
+    ${latest ? chart(recent, unit, format) : '<h2>Bodyweight</h2><p class="builder-hint">No readings yet. Log one and the trend starts here.</p>'}
     <button type="button" class="secondary" data-action="weight-target">Edit target rate</button>
     ${rate != null ? `<p>Target rate · ${rate > 0 ? '+' : ''}${amount(rate, unit, 3)} per week</p>` : ''}
     <div class="bodyweight-edit-date"><label>Reading date<input type="date" aria-label="Reading date" id="history-weight-date" value="${today}" max="${today}"></label>

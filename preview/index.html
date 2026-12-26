@@ -3,17 +3,21 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f6f5fa">
+    <meta name="theme-color" content="#101512">
     <meta name="description" content="Setline, a strength training log for your own routines.">
     <title>Setline · Training Log</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236943dd'/%3E%3Cpath d='M7 19v-6m4 9V10m0 6h10m0 6V10m4 9v-6' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%236a3df0'/%3E%3Cpath d='M7 19v-6m4 9V10m0 6h10m0 6V10m4 9v-6' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/app.js"></script>
   </head>
   <body>
+    <div id="boot">
+      <svg viewBox="0 0 320 84" fill="none" aria-hidden="true"><path class="shaft" pathLength="1" d="M4 42H316"/><rect style="--i:0" x="86" y="7" width="14" height="70" rx="2"/><rect class="right" style="--i:0" x="220" y="7" width="14" height="70" rx="2"/><rect style="--i:1" x="71" y="13" width="12" height="58" rx="2"/><rect class="right" style="--i:1" x="237" y="13" width="12" height="58" rx="2"/><rect style="--i:2" x="58" y="21" width="10" height="42" rx="2"/><rect class="right" style="--i:2" x="252" y="21" width="10" height="42" rx="2"/></svg>
+      <strong>Setline</strong><span class="goal-track" aria-hidden="true"><i></i></span><p id="boot-status" role="status">Loading your log</p>
+    </div>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="topbar" id="topbar"></header>
-    <main id="main" class="shell" tabindex="-1"><p role="status">Loading sample training log…</p></main>
+    <main id="main" class="shell" tabindex="-1" inert></main>
     <div id="dock" class="dock"></div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div id="announcement" class="sr-only" role="status"></div>

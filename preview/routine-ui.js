@@ -1,7 +1,6 @@
 import { escapeHTML as html, filterExercises } from './exercises.js';
 import { hasReps, measurements, newest } from './routines.js';
-import { kilogramsPerPound, localDayKey } from './storage.js';
-import { renderForecastPreview } from './forecast-ui.js';
+import { kilogramsPerPound, shownMass } from './storage.js';
 
 const button = (label, action, value, style = 'secondary') => `<button type="button" class="${style}" data-action="${action}"${value ? ` data-value="${html(value)}"` : ''}>${html(label)}</button>`;
 const opened = (expanded, id) => expanded.has(id) ? 'open' : '';
@@ -114,14 +113,14 @@ export function renderRoutineBuilder(builder, records, catalog, exercises, unit)
       button(sessionID ? 'Save this workout' : 'Save routine', 'plan-save', null, 'primary')}`;
 }
 
-export function amount(target, unit, precision = 2) {
+export function amount(target, unit, precision) {
   if (!target) return '';
   if (target.kind === 'setting') return `Setting ${target.value}`;
   if (target.kind === 'duration') return `${target.value}s`;
   if (target.kind === 'distance') return `${target.value} m`;
   const value = unit === 'lb' ? target.value / kilogramsPerPound : target.value;
   const suffix = target.kind === 'added' ? ' added' : target.kind === 'assistance' ? ' assistance' : '';
-  return `${Number(value.toFixed(precision))} ${unit}${suffix}`;
+  return `${precision == null ? shownMass(target.value, unit) : Number(value.toFixed(precision))} ${unit}${suffix}`;
 }
 
 export function setSummary(block, row, unit, precision) {
@@ -134,6 +133,22 @@ export function setSummary(block, row, unit, precision) {
     block.amrap ? 'AMRAP' : '', effort].filter(Boolean).join(' · ');
 }
 
+const repRange = reps => reps.minimum === reps.maximum ? String(reps.minimum) : `${reps.minimum}–${reps.maximum}`;
+// One set on one short line, such as "225 lb × 5–6".
+export function setBrief(plan, row, unit) {
+  const load = amount(plan.target, unit), reps = plan.reps && repRange(plan.reps) + (row.counting === 'total' || !row.counting ? '' : ' a side');
+  const effort = !plan.effort ? '' : plan.effort.kind === 'failure' ? 'to failure' : `${plan.effort.kind.toUpperCase()} ${plan.effort.value}`;
+  return [load && reps ? `${load} × ${reps}` : load || (reps ? reps + ' reps' : ''), plan.structure === 'dropSet' ? 'drop set' : plan.structure === 'restPause' ? 'rest-pause' : '', plan.amrap ? 'AMRAP' : '', effort].filter(Boolean).join(' · ');
+}
+
+// What the workout contains, without the numbers that only matter once you train.
+export function liftList(plan, limit = 6) {
+  return `<ul class="lift-list">${plan.exercises.slice(0, limit).map(row => {
+    const sets = row.work.reduce((sum, block) => sum + block.sets, 0), reps = row.work.find(block => block.reps)?.reps;
+    return `<li><span>${html(row.exercise.name)}</span><span class="set-ticks" role="img" aria-label="${sets} ${sets === 1 ? 'set' : 'sets'}">${'<i></i>'.repeat(Math.min(sets, 10))}</span><small>${reps ? repRange(reps) + ' reps' : ''}</small></li>`;
+  }).join('')}${plan.exercises.length > limit ? `<li><span class="meta">${plan.exercises.length - limit} more</span></li>` : ''}</ul>`;
+}
+
 export function renderPlan(plan, unit) {
   return `<div class="saved-plan">${plan.exercises.map(row => {
     const group = plan.groups.find(group => group.members[0] === row.id);
@@ -144,18 +159,15 @@ export function renderPlan(plan, unit) {
   }).join('')}</div>`;
 }
 
-export function renderPersonalRoutines(data, categoryID, unit, active, entry, dateLabel) {
+export function renderPersonalRoutines(data, categoryID, active, picture) {
   const categories = Object.fromEntries([['', 'All categories'], ...data.categories.map(category => [category.id, category.name])]);
   const plans = data.routines.map(newest).filter(plan => !categoryID || plan.categoryID === categoryID);
-  return `<div class="page-heading library-heading"><div><p class="eyebrow">Your training library</p><h1>Routines</h1></div>${button('New routine', 'plan-new', null, 'primary')}</div>
-    ${entry}${data.categories.length ? `<label class="builder-category">Filter by category<select aria-label="Filter by category" id="routine-category-filter">${choose(categories, categoryID)}</select></label>` : ''}
-    <div class="stack">${plans.map(plan => `<article class="surface settings-card saved-routine">
-      <h2>${html(plan.name)}</h2><p class="builder-hint">Version ${plan.revision}${plan.categoryID ? ` · ${html(categories[plan.categoryID])}` : ''}</p>
-      ${renderPlan(plan, unit)}
-      ${renderForecastPreview(data, plan, { date: localDayKey() }, unit, dateLabel)}
+  return `${button('New routine', 'plan-new', null, 'primary')}${data.categories.length ? `<label class="builder-category">Filter by category<select aria-label="Filter by category" id="routine-category-filter">${choose(categories, categoryID)}</select></label>` : ''}
+    <div class="routine-cards">${plans.map(plan => `<article class="surface settings-card saved-routine"><div class="routine-face">${picture(plan)}
+      <div><h2>${html(plan.name)}</h2><p class="builder-hint">${plan.exercises.length} ${plan.exercises.length === 1 ? 'lift' : 'lifts'}, ${plan.exercises.reduce((sum, row) => sum + row.work.reduce((count, block) => count + block.sets, 0), 0)} sets${plan.categoryID ? `, ${html(categories[plan.categoryID])}` : ''}</p>${liftList(plan)}</div></div>
       <div class="builder-actions">${button(active ? 'Resume workout' : 'Log workout', 'plan-start', plan.routineID, 'primary')}
-        ${button('Schedule workout', 'plan-schedule', plan.routineID)}${button('Edit routine', 'plan-edit', plan.routineID)}${button('Duplicate routine', 'plan-duplicate', plan.routineID)}${button('Version history', 'plan-versions', plan.routineID)}${button('Review progression', 'progression-open', plan.routineID)}${button('Share routine', 'data-routine', plan.routineID)}</div>
-    </article>`).join('') || `<section class="surface settings-card"><h2>${categoryID ? 'No routines in this category' : 'No saved routines'}</h2></section>`}</div>`;
+        ${button('Edit routine', 'plan-edit', plan.routineID)}</div><details><summary>More options</summary><div class="builder-actions">${button('Schedule workout', 'plan-schedule', plan.routineID)}${button('Duplicate routine', 'plan-duplicate', plan.routineID)}${button('Version history', 'plan-versions', plan.routineID)}${button('Review progression', 'progression-open', plan.routineID)}${button('Share routine', 'data-routine', plan.routineID)}</div></details>
+    </article>`).join('') || `<section class="surface settings-card"><h2>${categoryID ? 'No routines in this category' : 'No saved routines'}</h2><p class="builder-hint">Build one from the exercise library, then put it on your schedule.</p></section>`}</div>`;
 }
 
 export function renderVersions(routine, unit) {

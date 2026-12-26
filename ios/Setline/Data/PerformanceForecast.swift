@@ -111,8 +111,9 @@ enum ExerciseForecasts {
     static func make(for row: PlannedExercise, in plan: RoutineVersion, records: TrainingRecords, at cutoff: Date,
                      day: WorkoutDate, deload: Bool, log: WorkoutLog? = nil) -> PerformanceForecast {
         let target = context(for: row, in: plan, log: log)
-        let latest = records.sessions.flatMap { $0.performanceForecasts ?? [] }.filter {
-            $0.variant == row.variant.key && $0.status == .ready && $0.issuedAt < cutoff
+        let issued: [PerformanceForecast] = records.sessions.flatMap { $0.performanceForecasts ?? [] }
+        let latest = issued.filter { forecast in
+            forecast.variant == row.variant.key && forecast.status == .ready && forecast.issuedAt < cutoff
         }.max { $0.issuedAt < $1.issuedAt }
         var forecast = PerformanceForecast(model: PerformanceForecast.modelVersion, slotID: row.id, name: row.variant.exercise.name,
             equipment: row.historyEquipmentName, variant: row.variant.key, issuedAt: cutoff, context: target, priorRanges: latest?.ranges)

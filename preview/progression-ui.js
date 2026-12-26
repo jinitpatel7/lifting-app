@@ -1,8 +1,11 @@
 import { escapeHTML as html } from './exercises.js';
 import { equipmentName } from './history.js';
-import { setSummary } from './routine-ui.js';
+import { setBrief, setSummary } from './routine-ui.js';
 import { kilogramsPerPound } from './storage.js';
 import { resultSummary } from './workout-ui.js';
+import { usualResult } from './forecast-ui.js';
+import { spark } from './charts.js';
+import { sessionInput } from './workout-log.js';
 import { massMode, modesFor, progressionModes, progressionRule, shownStep, suggestProgression } from './progression.js';
 
 const button = (text, action, value = '', css = 'secondary') => `<button type="button" class="${css}" data-action="progression-${action}" data-value="${html(value)}">${text}</button>`;
@@ -15,8 +18,7 @@ const positiveWhole = (value, fallback) => Number.isInteger(value) && value > 0 
 
 export function renderProgressionList(data, versions, dayLabel) {
   if (!versions.length) return '<p>Save a routine to configure progression for its exercises.</p>';
-  return `<div class="stack"><p class="builder-hint">Review rules and suggestions for the current version of each routine.</p>
-    ${versions.map(version => `<section class="log-panel stack"><h3>${html(version.name)}</h3>${version.exercises.map((row, index) => {
+  return `<div class="stack">${versions.map(version => `<section class="log-panel stack"><h3>${html(version.name)}</h3>${version.exercises.map((row, index) => {
       const suggestion = suggestProgression(data, version, row);
       const name = row.exercise.name + (version.exercises.filter(entry => entry.exercise.id === row.exercise.id).length > 1 ? ` · Exercise ${index + 1}` : '');
       return `<div class="progression-item"><div><strong>${html(name)}</strong><p class="builder-hint">${html(equipmentName(row))} · ${label[suggestion.action]}${suggestion.source ? ' · ' + html(dayLabel(suggestion.source.day)) : ''}</p></div>
@@ -31,8 +33,8 @@ export function renderProgressionDetail(data, version, row, suggestion, unit, da
   const stepBasis = row.basis === 'perDumbbell' && row.measurement === 'weight' ? ' per dumbbell' : '';
   const modeOptions = Object.fromEntries([['off', 'Off'], ...modes.map(mode => [mode, progressionModes[mode]])]);
   const evidenceList = sets => `<ol class="history-results">${sets.map(set => `<li><strong>${set.purpose === 'warm-up' ? 'Warm-up' : 'Set'} ${set.order}${set.plan?.amrap || set.result?.amrap ? ' · AMRAP' : ''}${(set.result?.structure ?? set.plan?.structure) === 'dropSet' ? ' · Drop set' : (set.result?.structure ?? set.plan?.structure) === 'restPause' ? ' · Rest-pause' : ''}</strong>
-    ${set.plan ? `<span>Prescribed · ${html(setSummary({ ...set.plan, sets: 1 }, row, unit, 4))}</span>` : ''}
-    <span>${set.result ? 'Actual · ' + html(resultSummary(set.result, row, unit, 4)) : set.status === 'skipped' ? 'Skipped' : 'Unfinished'}</span>
+    ${set.plan ? `<span>Prescribed · ${html(setSummary({ ...set.plan, sets: 1 }, row, unit))}</span>` : ''}
+    <span>${set.result ? 'Actual · ' + html(resultSummary(set.result, row, unit)) : set.status === 'skipped' ? 'Skipped' : 'Unfinished'}</span>
     ${suggestion.assessment[set.order] ? `<span class="progression-assessment">${suggestion.assessment[set.order]}</span>` : ''}</li>`).join('')}</ol>`;
   return `<div class="stack progression-detail"><p class="builder-hint">${html(version.name)} · Version ${version.revision} · ${html(equipmentName(row))}</p>
     ${modes.length ? `<details class="log-panel" ${ruleOpen || !rule ? 'open' : ''}><summary>Progression rule</summary>
@@ -47,7 +49,7 @@ export function renderProgressionDetail(data, version, row, suggestion, unit, da
       <label>Working set cap per workout<input type="number" name="volumeCap" min="1" max="30" value="${positiveWhole(rule?.volumeCap, 6)}" required></label></div>
       <p class="builder-hint">Load changes use the entered increment or saved equipment inventory. Adding a set also needs recorded effort in reserve or a favorable readiness check-in.</p>
       <p id="progression-rule-error" class="entry-error" role="alert"></p><button type="submit" class="secondary">Save rule</button></form></details>` : '<p>Name the specific machine or cable station in the routine to use progression for this exercise.</p>'}
-    <section class="log-panel stack"><h3>Planned targets</h3>${row.work.map((plan, index) => `<p>Block ${index + 1} · ${html(setSummary(plan, row, unit, 4))}</p>`).join('')}</section>
+    <section class="log-panel stack"><h3>Planned targets</h3>${row.work.map((plan, index) => `<p>Block ${index + 1} · ${html(setSummary(plan, row, unit))}</p>`).join('')}</section>
     <section class="log-panel stack"><h3>Suggestion · ${label[suggestion.action]}</h3><p>${html(suggestion.note)}</p>
       ${renderChanges(row, suggestion, unit)}
       ${suggestion.warning ? `<p>${html(suggestion.warning)}</p>` : ''}
@@ -87,24 +89,48 @@ export function updateProgressionFields(form) {
 
 function renderChanges(row, suggestion, unit) {
   return suggestion.changes.map(({ index, prescription, replacement }) => {
-    const old = setSummary(row.work[index], row, unit, 4);
+    const old = setSummary(row.work[index], row, unit);
     const blocks = replacement ?? [prescription];
-    const next = blocks.length ? blocks.map(block => setSummary(block, row, unit, 4)).join(' + ') : 'Remove block';
+    const next = blocks.length ? blocks.map(block => setSummary(block, row, unit)).join(' + ') : 'Remove block';
     return `<p>Block ${index + 1} · ${html(old)} → ${html(next)}</p>`;
   }).join('');
 }
 
-export function renderWorkoutRecommendations(data, version, unit, include = () => true) {
-  if (!version || version.revision <= 0) return '';
-  const rows = version.exercises.filter(include).flatMap(row => {
-    const suggestion = suggestProgression(data, version, row);
-    if (suggestion.action === 'off') return [];
-    const queued = data.progressionDecisions?.find(item => item.versionID === version.id && item.rowID === row.id)?.working;
-    return [`<div class="stack"><strong>${html(row.exercise.name)} · ${label[suggestion.action]}</strong><p>${html(suggestion.note)}</p>
-      ${renderChanges(row, suggestion, unit)}
-      ${queued ? `<p>Queued targets · ${html(queued.map(plan => setSummary(plan, row, unit, 4)).join(' + '))}</p>` : ''}
-      ${suggestion.warning ? `<p class="builder-hint">${html(suggestion.warning)}</p>` : ''}
-      ${button('Review recommendation', 'review', `${version.routineID}:${row.id}:${version.id}`)}</div>`];
+// Set-by-set targets for the next workout, with any suggested change applied.
+export function suggestedSets(row, suggestion) {
+  return row.work.flatMap((plan, index) => {
+    const change = suggestion.changes.find(item => item.index === index);
+    return (change ? change.replacement ?? [change.prescription] : [plan]).flatMap(block => Array.from({ length: block.sets }, () => block));
   });
-  return rows.length ? `<section class="log-panel stack"><h3>Workout recommendations</h3>${rows.join('')}</section>` : '';
+}
+
+export function suggestedInput(plan, unit) {
+  const { amount, reps } = sessionInput({ plan }, unit);
+  return { amount, reps };
+}
+
+const moves = { advance: ['↑', 'Step up'], adjust: ['↓', 'Ease off'], hold: ['=', 'Repeat'], learning: ['○', 'Finding your baseline'] };
+// One line above the sets: what to aim for, the recent trend, and a button that fills it in.
+export function renderSuggestion({ data, version, session, row, exercise, trend, unit, fallback }) {
+  const planned = version?.exercises.find(item => item.id === row.id);
+  const suggestion = planned && version.revision > 0 ? suggestProgression(data, version, planned) : null;
+  if (!suggestion || suggestion.action === 'off') return '';
+  const sets = suggestedSets(planned, suggestion), changed = sets.findIndex((plan, index) => {
+    const old = planned.work.flatMap(block => Array.from({ length: block.sets }, () => block))[index];
+    return !old || JSON.stringify([old.target, old.reps]) !== JSON.stringify([plan.target, plan.reps]);
+  });
+  const working = exercise.sets.filter(set => set.purpose === 'working'), pending = working.filter(set => set.status === 'pending');
+  const [mark, word] = moves[suggestion.action];
+  const single = suggestion.changes.length && changed >= 0 && sets.filter(plan => JSON.stringify(plan.reps) === JSON.stringify(sets[changed].reps)).length < sets.length;
+  const extra = suggestion.changes.length ? sets.length - planned.work.reduce((sum, block) => sum + block.sets, 0) : 0;
+  const brief = plan => setBrief({ ...plan, effort: null, structure: null, amrap: false }, row, unit);
+  const headline = extra ? `${sets.length} sets of ${brief(sets[0] ?? planned.work[0])}` : brief(sets[Math.max(0, changed)] ?? planned.work[0]) || fallback;
+  if (!headline) return '';
+  const applied = working.every((set, index) => set.status !== 'pending' || (sets[index] && set.input?.amount === suggestedInput(sets[index], unit).amount && set.input?.reps === suggestedInput(sets[index], unit).reps));
+  const usual = usualResult(session, row, unit);
+  return `<div class="suggest ${suggestion.action}"><span class="suggest-mark" aria-hidden="true">${mark}</span><p><small>${word}${single ? ' on set ' + (changed + 1) : ''}</small><strong>${html(headline)}</strong></p>
+    ${spark(trend ?? [], 'Estimated 1RM, last ' + (trend?.length ?? 0) + ' workouts')}
+    ${suggestion.changes.length && pending.length ? applied ? '<span class="suggest-used">In use</span>' : `<button type="button" class="secondary" data-action="log-suggest" data-value="${row.id}" aria-label="Use ${html(headline)} for ${html(row.exercise.name)}">Use</button>` : ''}
+    <details data-log-disclosure="why-${row.id}"><summary>Why</summary><p>${html(suggestion.note)}${suggestion.warning ? ' ' + html(suggestion.warning) : ''}${usual ? ` Your usual first set: ${usual}.` : ''}</p>
+      ${button(suggestion.changes.length ? 'Save to routine or change rule' : 'Progression rule', 'review', `${version.routineID}:${row.id}:${version.id}`)}</details></div>`;
 }

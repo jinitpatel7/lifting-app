@@ -4,7 +4,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private let photoPrivacy = "Setline keeps device photo links. Your Photos sync settings separately control whether originals are stored in your personal iCloud library."
+private let photoPrivacy = "Setline keeps links only. Your Photos settings control whether originals sync to iCloud."
 
 @MainActor
 final class ProgressPhotoAccess: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
@@ -60,7 +60,7 @@ private struct ProgressPhotoPreview: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 103, maxHeight: pixels > 500 ? 320 : 160)
-        .background(Palette.soft, in: RoundedRectangle(cornerRadius: 8))
+        .background(Palette.soft, in: RoundedRectangle(cornerRadius: panelRadius))
         .onAppear { load() }
         .onChange(of: photo.id) { load() }
         .onChange(of: access.revision) { load() }
@@ -220,8 +220,8 @@ struct ProgressPhotosSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section(day.key) {
+            List { Group {
+                Section(day.long) {
                     Button("Choose device photos") { picker = true }.disabled(busy)
                     Button("Take photo") { Task { await prepareCamera() } }.disabled(busy)
                     if let notice { Text(notice).font(.caption).foregroundStyle(Palette.muted) }
@@ -246,8 +246,8 @@ struct ProgressPhotosSheet: View {
                         }
                     }
                 }
-            }
-            .navigationTitle("Progress photos")
+            }.listRowBackground(Palette.surface) }
+            .navigationTitle("Progress photos").navigationBarTitleDisplayMode(.inline).panelForm()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .photosPicker(isPresented: $picker, selection: $selection, maxSelectionCount: 8, matching: .images,
                 preferredItemEncoding: .current, photoLibrary: .shared())
@@ -403,7 +403,7 @@ struct ProgressPhotoComparisonSheet: View {
                     Text(photoPrivacy).font(.caption).foregroundStyle(Palette.muted)
                 }.padding(14)
             }
-            .navigationTitle("Compare progress photos")
+            .navigationTitle("Compare progress photos").navigationBarTitleDisplayMode(.inline).background(Palette.background).font(.body).tint(Palette.accent)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
@@ -429,6 +429,6 @@ private struct PhotoComparisonColumn: View {
             } else {
                 Text("No linked photos").font(.caption).foregroundStyle(Palette.muted)
             }
-        }.frame(maxWidth: .infinity, alignment: .topLeading)
+        }.panel(10)
     }
 }

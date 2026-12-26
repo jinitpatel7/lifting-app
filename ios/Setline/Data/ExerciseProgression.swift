@@ -364,11 +364,11 @@ enum ExerciseProgression {
     private static func compareAmounts(_ actual: SetAmount?, _ target: SetAmount?, equality: Bool = false) -> Bool {
         func reaches(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-7 || (!equality && a > b) }
         switch (actual, target) {
-        case (.weight(let a), .weight(let b)), (.addedLoad(let a), .addedLoad(let b)): reaches(a.kilograms, b.kilograms)
-        case (.assistance(let a), .assistance(let b)): reaches(b.kilograms, a.kilograms)
-        case (.durationSeconds(let a), .durationSeconds(let b)), (.distanceMeters(let a), .distanceMeters(let b)): reaches(a, b)
-        case (.machineSetting(let a), .machineSetting(let b)): a == b
-        default: false
+        case (.weight(let a), .weight(let b)), (.addedLoad(let a), .addedLoad(let b)): return reaches(a.kilograms, b.kilograms)
+        case (.assistance(let a), .assistance(let b)): return reaches(b.kilograms, a.kilograms)
+        case (.durationSeconds(let a), .durationSeconds(let b)), (.distanceMeters(let a), .distanceMeters(let b)): return reaches(a, b)
+        case (.machineSetting(let a), .machineSetting(let b)): return a == b
+        default: return false
         }
     }
 

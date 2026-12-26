@@ -48,7 +48,7 @@ final class WorkoutReminderCoordinator: ObservableObject {
             _ = try await center.requestAuthorization(options: [.alert, .sound])
             queue(latestPlan, force: true)
         } catch {
-            error = "Setline couldn’t request notification permission. Try again."
+            self.error = "Setline couldn’t request notification permission. Try again."
         }
     }
 
@@ -147,64 +147,52 @@ struct WorkoutConvenienceSettings: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                IconTile(symbol: "bell", size: 32)
-                CardHeading(title: "Workout reminders")
-            }
-            Toggle("Weekday routines", isOn: $reminders.preferences.weekdays).frame(minHeight: 44)
-            Toggle("Rotating routines", isOn: $reminders.preferences.rotations).frame(minHeight: 44)
-            if reminders.preferences.enabled {
-                DatePicker("Reminder time", selection: time, displayedComponents: .hourAndMinute)
-                    .environment(\.calendar, pickerCalendar)
-                    .environment(\.timeZone, pickerCalendar.timeZone)
-                    .frame(minHeight: 44)
-                Text("Setline schedules up to 14 days ahead when it opens. Rotating routines use the next scheduled workout.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                Text(reminders.permissionLabel).font(.subheadline)
-                if reminders.authorization == .notDetermined {
-                    Button("Allow notifications") { Task { await reminders.requestPermission() } }
-                        .buttonStyle(SecondaryButton()).disabled(reminders.requestsPermission)
-                } else if reminders.authorization == .denied || reminders.authorization == .provisional {
-                    Button("Open iPhone notification settings") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                    }
-                    .buttonStyle(SecondaryButton())
-                }
-                if let error = reminders.error {
-                    Text(error).font(.caption).foregroundStyle(Palette.muted)
-                }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsHeading(title: "Workout reminders", icon: "bell")
+            SettingsToggle(title: "Weekday routines", isOn: $reminders.preferences.weekdays)
+            SettingsRule()
+            SettingsToggle(title: "Rotating routines", isOn: $reminders.preferences.rotations)
+            if reminders.preferences.enabled { reminderDetails }
         }
-        .tint(Palette.action)
-        .padding(14).surface()
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                IconTile(symbol: "applewatch", size: 32)
-                CardHeading(title: "Watch and Lock Screen")
-            }
-            Text(devices.watchStatus).font(.subheadline).foregroundStyle(Palette.muted)
-            Toggle("Workout Live Activity", isOn: Binding(get: { devices.showsLiveActivity }, set: devices.setLiveActivity))
-                .frame(minHeight: 44)
-            if devices.showsLiveActivity {
-                Toggle("Show workout details on Lock Screen", isOn: Binding(get: { devices.showsWorkoutDetails }, set: devices.setDetails))
-                    .frame(minHeight: 44)
-                Text("Workout and exercise names and the logged set count are hidden by default.")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                if !devices.liveActivitiesAllowed {
-                    Text("Live Activities are off in iPhone Settings.").font(.caption).foregroundStyle(Palette.muted)
-                    Button("Open iPhone Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }.buttonStyle(SecondaryButton())
-                } else if let issue = devices.activityError {
-                    Text(issue).font(.caption).foregroundStyle(Palette.muted)
-                }
-            }
+        .panel()
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsHeading(title: "Watch and Lock Screen", icon: "applewatch")
+            Hint(devices.watchStatus)
+            SettingsToggle(title: "Workout Live Activity", isOn: Binding(get: { devices.showsLiveActivity }, set: devices.setLiveActivity))
+            if devices.showsLiveActivity { activityDetails }
         }
-        .tint(Palette.action)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).surface()
+        .panel()
     }
+
+    @ViewBuilder private var reminderDetails: some View {
+        SettingsRule()
+        DatePicker(selection: time, displayedComponents: .hourAndMinute) {
+            Text("Reminder time").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .environment(\.calendar, pickerCalendar)
+        .environment(\.timeZone, pickerCalendar.timeZone)
+        .tint(Palette.accent).frame(minHeight: 44)
+        Hint("\(reminders.permissionLabel). Scheduled up to 14 days ahead.")
+        if reminders.authorization == .notDetermined {
+            Button("Allow notifications") { Task { await reminders.requestPermission() } }
+                .buttonStyle(SecondaryButton()).disabled(reminders.requestsPermission)
+        } else if reminders.authorization == .denied || reminders.authorization == .provisional {
+            Button("Open iPhone notification settings") { open(UIApplication.openNotificationSettingsURLString) }.buttonStyle(SecondaryButton())
+        }
+        if let error = reminders.error { Text(error).font(.footnote).foregroundStyle(Palette.red) }
+    }
+
+    @ViewBuilder private var activityDetails: some View {
+        SettingsRule()
+        SettingsToggle(title: "Show workout details on Lock Screen", note: "Names and set count are hidden by default.",
+            isOn: Binding(get: { devices.showsWorkoutDetails }, set: devices.setDetails))
+        if !devices.liveActivitiesAllowed {
+            Hint("Live Activities are off in iPhone Settings.")
+            Button("Open iPhone Settings") { open(UIApplication.openSettingsURLString) }.buttonStyle(SecondaryButton())
+        } else if let issue = devices.activityError { Hint(issue) }
+    }
+
+    private func open(_ address: String) { if let url = URL(string: address) { openURL(url) } }
 
     private var time: Binding<Date> {
         Binding {

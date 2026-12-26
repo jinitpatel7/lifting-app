@@ -24,10 +24,11 @@ struct TrainingRecords: Codable, Equatable {
     var progressionDecisions: [ProgressionDecision]? = nil
     var scoreWeights: WorkoutScoreWeights? = nil
     var companionCursor: WorkoutCompanionCursor? = nil
+    var goals: [TrainingGoal]? = nil
 
     var activeSession: WorkoutSession? { sessions.first { $0.completedAt == nil } }
     var currentRoutines: [RoutineVersion] {
-        routines.compactMap { routine in version($0.currentVersionID) }
+        routines.compactMap { version($0.currentVersionID) }
     }
 
     func version(_ id: UUID) -> RoutineVersion? { routineVersions.first { $0.id == id } }

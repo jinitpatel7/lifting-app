@@ -225,3 +225,21 @@ test('a timed unilateral set requires and preserves an independent result for ea
   const [result] = change('complete', { setID }).results;
   assert.deepEqual([result.amount.value, result.rightAmount.value, result.reps], [45, 35, null]);
 });
+
+test('the logger shows one set, follows the plan, and honors a picked exercise or set', async () => {
+  const { workoutFocus } = await import('./workout-ui.js');
+  const { store, version } = fixture();
+  const session = store.start(version.routineID).sessions[0];
+  let current = store.prepare(session.id).sessions[0];
+  const plan = sessionPlan(current), [bench, row] = current.log.exercises;
+  let focus = workoutFocus(current.log, plan);
+  assert.deepEqual([focus.exercise.id, focus.set.id], [bench.id, bench.sets[0].id]);
+  focus = workoutFocus(current.log, plan, { exerciseID: row.id });
+  assert.deepEqual([focus.exercise.id, focus.set.id], [row.id, row.sets[0].id]);
+  focus = workoutFocus(current.log, plan, { exerciseID: bench.id, setID: bench.sets[2].id });
+  assert.equal(focus.set.id, bench.sets[2].id);
+  for (const set of bench.sets) current = store.logChange(session.id, { action: 'complete', exerciseID: bench.id, setID: set.id }, 'kg').sessions[0];
+  assert.equal(workoutFocus(current.log, plan).exercise.id, row.id);
+  assert.equal(workoutFocus(current.log, plan, { exerciseID: 'gone', setID: 'gone' }).set.id, row.sets[0].id);
+  assert.equal(workoutStep(current, plan.exercises[1], current.log.exercises[1].sets[0], 'amount', 1, 'kg'), '82.5');
+});

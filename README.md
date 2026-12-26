@@ -1,34 +1,34 @@
 # Setline
 
-Setline is an offline iPhone-first training log for experienced lifters who plan their own workouts. The native app opens to personal data. Select **View sample data** to explore the sample week and workout preview.
+Setline is an offline iPhone-first training log for experienced lifters who plan their own workouts. The first launch offers sign-in, but an account is optional. Tap **Sample data** to explore a made-up lifter.
 
 Open **Routines → Exercise Library** to search the built-in catalog, add custom exercises, or browse substitutions. Tap a region on the Today muscle map to identify its muscles and open a filtered library.
 
-Open **Routines → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **History → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
+Open **Routines → Workouts → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **History → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
 
 Schedule a saved routine from **Routines** and start it on **Today**, or choose **Start empty workout**. Use the workout bar to return to the active session from any tab. **Complete set** records the displayed values, and **Undo completion** returns the set to pending. **End early** saves completed results alongside skipped and unfinished rows.
 
-Use the bottom workout controls to jump to or complete the next set, pause the session, and manage rest. Turn on **Track actual rest** to save measured intervals. Open **Plate calculator** or **Equipment increment** on a pending set to configure the equipment available for load shortcuts. For per-side prescriptions, **Log left and right** opens separate result fields.
+The active logger fills the screen and shows one exercise and one set at a time. The progress track, set tabs, and arrows move between them. Every change is saved as you make it, so closing the app and coming back reopens the workout where you left it, rest timer included. The arrow at the top minimizes it. One suggested load and rep line appears per lift. For per-side prescriptions, **Log left and right** opens separate result fields.
 
-Open **Today → Training schedule** to set your week start, switch to a rolling seven-day view, assign weekdays, set a rotation, or build a program block. Mark each program week and assign the versions containing your targets. Use **Move session** or **Skip session** on the calendar. A rotation advances when you finish its session with recorded sets or explicitly skip it. A missed day holds your place.
+**Routines** opens on **Schedule**. Choose **Edit schedule** to set your week start, switch to a rolling seven-day view, assign weekdays, set a rotation, or build a program block. Mark each program week and assign the versions containing your targets. Use **Move session** or **Skip session** on the calendar. A rotation advances when you finish its session with recorded sets or explicitly skip it. A missed day holds your place.
 
-Use **Readiness** for an optional daily check-in and **Recent training** on the muscle map to see when each muscle last had logged work.
+Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-Open **History → Sessions** for the calendar or chronological list. Use **Add missed workout** to record an earlier session, or **Edit workout** to correct completed results and notes. Choose **Compare sessions** to view two workouts side by side. Finishing a workout opens its summary before you return to the app.
+**History** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
 
-Open **History → Progress** for exercise trends, records, and weekly set counts. Switch between working sets and warm-ups. **Analytics settings** controls visible metrics, weekly dashboard statistics, and the criteria for possible plateau flags.
+A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
 
-**Weekly recap** summarizes the selected training week and separates scheduled completions, incomplete logs, and unscheduled work. Expand **Next scheduled workout** for planned targets and a separate forecast.
+**Dashboard** gathers weekly volume, your streak, the last workout score, a strength trend, and the latest records. **Today** keeps to the muscle map, the day's workout, bodyweight, and the check-in.
+
+**Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 
 Expand **Workout score** at finish or in History to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
 
 Open **Calorie inputs** on a finished workout to choose an activity and enter its duration. A weigh-in on that workout’s date lets Setline show estimated gross calories using the Adult Compendium. [Compendium activity table](https://pacompendium.com/conditioning-exercise/)
 
-Review recommendations at finish, on the scheduled workout, or in the active logger. **Review progression** in History or Routines also opens the exercise rules. The review shows the planned targets, actual results, and exact proposed change. Choose **Apply once** for the next matching routine start, **Update routine** to create a new version, or **Edit recommendation** before choosing a scope. **Dismiss** hides that suggestion until its evidence changes. Historical sessions and already scheduled versions retain their saved plans.
+Weight and rep suggestions appear only in the active logger. **Review progression** opens the exercise rules, where a change can apply once or to the routine. Historical sessions and already scheduled versions retain their saved plans.
 
-Open **Performance forecast preview** on a scheduled workout or a saved routine to see the expected range for the first straight working set of each exercise. Setline saves the issued forecast in the workout, where it remains available after corrections. **History → Progress → Forecast accuracy** compares the model with the previous comparable session. Forecasts describe expected performance and leave all routine targets under your control.
-
-Log bodyweight from **Today**. In **History → Progress**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **History → Sessions → Calendar** also offers weigh-in editing for the selected date.
+Log bodyweight from **Today**. In **History → Body**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **History → Sessions** also offers weigh-in editing for the selected date.
 
 Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in History. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Setline keeps only the device references. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
 
@@ -38,13 +38,15 @@ Open **Settings → Data portability** to export workout CSV, bodyweight CSV, or
 
 Full backups and account saves have optional controls for notes, bodyweight, readiness, forecasts, and device-photo references. Photo files are excluded. References are off by default and may need relinking on another device. CSV uses kilograms, seconds, and meters, with separate columns for different kinds of load and side-specific results. Exported files contain readable data, so choose a private location for personal backups.
 
-## Optional account storage
+## Accounts
 
-**Settings → Account storage** allows you to create an account or sign in, manually save or restore a backup, or delete the saved backup. Each account has a separate iPhone and browser snapshot. Accounts are optional. Sign-in sessions are held in memory by the clients.
+The iPhone app can sign in with email, Apple, or Google through your own Supabase project, recover by email or phone, and keep training data saved to the account. It works fully without one. [ACCOUNTS.md](ACCOUNTS.md) has the setup steps.
+
+The browser preview has a separate self-hosted account service with manual backups under **Settings → Account storage**.
 
 The account service runs with the preview on Node.js 22.15 or later. It listens on loopback and defaults to `.setline-data` for its SQLite database and backup encryption key. Set `SETLINE_DATA_DIR` to a private persistent directory for long-lived use. An optional `SETLINE_BACKUP_KEY` supplies a stable 32-byte key as 64 hexadecimal characters. Keep the key with secure server backups so saved records remain readable.
 
-For access from an iPhone or another device, serve the loopback app through an HTTPS reverse proxy and set `SETLINE_PUBLIC_ORIGIN` to its public HTTPS origin. Enter that same HTTPS address in the iPhone account screen. No hosted service ships with the workspace. The account service uses password sign-in and has no password recovery flow.
+For access from another device, serve the loopback app through an HTTPS reverse proxy and set `SETLINE_PUBLIC_ORIGIN` to its public HTTPS origin. No hosted service ships with the workspace. The account service uses password sign-in and has no password recovery flow.
 
 ## Native workout convenience
 

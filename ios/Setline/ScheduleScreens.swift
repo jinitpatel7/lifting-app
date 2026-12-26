@@ -14,7 +14,7 @@ extension ScheduleStatus {
 
     var tint: Color {
         switch self {
-        case .completed: .green
+        case .completed: Palette.good
         case .skipped, .missed: Palette.muted
         case .rescheduled, .moved: Palette.red
         default: Palette.purple
@@ -32,16 +32,11 @@ extension WorkoutDate {
 
 private struct ScheduleVersionPicker: View {
     let records: TrainingRecords
-    let label: String
     @Binding var selection: UUID?
 
     var body: some View {
-        Picker(label, selection: $selection) {
-            Text("Choose a version").tag(nil as UUID?)
-            ForEach(records.routineVersions.reversed()) { version in
-                Text("\(version.name) · v\(version.revision)").tag(Optional(version.id))
-            }
-        }
+        RoutineChoice(label: "Routine version", selection: $selection, options: [(nil, "Choose")]
+            + records.routineVersions.reversed().map { (Optional($0.id), "\($0.name) · v\($0.revision)") })
     }
 }
 
@@ -49,6 +44,7 @@ struct TrainingScheduleSheet: View {
     let model: TrainingModel
     @Environment(\.dismiss) private var dismiss
     @State private var settings: ScheduleSettings
+    @State private var problem: String?
 
     init(model: TrainingModel) {
         self.model = model
@@ -57,230 +53,322 @@ struct TrainingScheduleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Calendar view") {
-                    Picker("Week starts on", selection: $settings.weekStart) {
-                        ForEach(TrainingWeekday.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Calendar view", selection: $settings.mode) {
-                        ForEach(ScheduleSettings.ViewMode.allCases) { Text($0.rawValue).tag($0) }
+            RoutinePage(title: "Training schedule") {
+                VStack(alignment: .leading, spacing: 12) {
+                    CardHeading(title: "Calendar view")
+                    RoutineColumns {
+                        RoutineChoice(label: "Week starts on", selection: $settings.weekStart, options: TrainingWeekday.allCases.map { ($0, $0.label) })
+                        RoutineChoice(label: "Show", selection: $settings.mode, options: ScheduleSettings.ViewMode.allCases.map { ($0, $0.rawValue) })
                     }
                     Button("Save calendar view") {
-                        if model.updateUserData({ try $0.saveScheduleSettings(settings) }) { dismiss() }
+                        problem = model.routineProblem(unless: model.updateUserData { try $0.saveScheduleSettings(settings) })
+                        if problem == nil { dismiss() }
                     }
+                    .buttonStyle(SecondaryButton())
+                    RoutineProblem(text: problem)
                 }
-                Section("Planning") {
-                    NavigationLink("Weekday assignments") { WeekdayAssignmentScreen(model: model) }
-                    NavigationLink("Rotating sequence") { RotationScheduleScreen(model: model) }
-                    NavigationLink("Program blocks") { ProgramBlocksScreen(model: model) }
-                }
-                ScheduleError(model: model)
+                .panel()
+                ScheduleWeekdayCard(model: model)
+                ScheduleRotationCard(model: model)
+                ScheduleProgramsCard(model: model)
             }
-            .navigationTitle("Training schedule")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
 }
 
-private struct WeekdayAssignmentScreen: View {
+private struct ScheduleWeekdayCard: View {
     let model: TrainingModel
+    @State private var open = true
     @State private var weekday = WorkoutDate(Date()).weekday
     @State private var start = Date()
     @State private var versionID: UUID?
+    @State private var problem: String?
 
     var body: some View {
-        Form {
-            Section("Assignments") {
-                let rules = (model.records.weekdayRules ?? []).filter { $0.endBefore == nil }
-                if rules.isEmpty { Text("No weekday assignments").foregroundStyle(Palette.muted) }
-                ForEach(rules) { rule in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(rule.weekday.label + " · " + (model.records.version(rule.versionID)?.name ?? "Routine"))
-                        Text("From \(rule.start.key)").font(.caption).foregroundStyle(Palette.muted)
-                        Button("End weekday assignment", role: .destructive) {
-                            _ = model.updateUserData { try $0.endWeekday(rule.id, today: WorkoutDate(Date())) }
-                        }.buttonStyle(.borderless)
-                    }
+        let first = (model.records.scheduleSettings ?? ScheduleSettings()).weekStart.rawValue
+        let rules = (model.records.weekdayRules ?? []).filter { $0.endBefore == nil }
+            .sorted { ($0.weekday.rawValue - first + 7) % 7 < ($1.weekday.rawValue - first + 7) % 7 }
+        DisclosureGroup("Weekday assignments", isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 0) { ForEach(rules) { rule in row(rule); RoutineRule() } }
+                RoutineColumns {
+                    RoutineChoice(label: "Weekday", selection: $weekday, options: TrainingWeekday.allCases.map { ($0, $0.label) })
+                    ScheduleVersionPicker(records: model.records, selection: $versionID)
                 }
+                RoutineDateField(label: "Start date", date: $start)
+                Button("Assign weekday", action: assign).buttonStyle(SecondaryButton()).disabled(versionID == nil)
+                RoutineProblem(text: problem)
             }
-            Section("Add assignment") {
-                Picker("Weekday", selection: $weekday) { ForEach(TrainingWeekday.allCases) { Text($0.label).tag($0) } }
-                ScheduleVersionPicker(records: model.records, label: "Routine version", selection: $versionID)
-                DatePicker("Start date", selection: $start, displayedComponents: .date)
-                Button("Assign weekday") {
-                    if let versionID {
-                        _ = model.updateUserData { try $0.assignWeekday(WeekdayAssignment(weekday: weekday,
-                            versionID: versionID, start: WorkoutDate(start))) }
-                    }
-                }.disabled(versionID == nil)
-            }
-            ScheduleError(model: model)
         }
-        .navigationTitle("Weekday assignments")
+        .panel()
+    }
+
+    private func row(_ rule: WeekdayAssignment) -> some View {
+        HStack(spacing: 10) {
+            Text(rule.weekday.label.prefix(3)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).frame(minWidth: 38, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.records.version(rule.versionID)?.name ?? "Routine").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("From \(rule.start.short)").font(.caption).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 4)
+            Button("End") { problem = model.routineProblem(unless: model.updateUserData { try $0.endWeekday(rule.id, today: WorkoutDate(Date())) }) }
+                .buttonStyle(RoutineQuietButton()).accessibilityLabel("End \(rule.weekday.label) assignment")
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func assign() {
+        guard let versionID else { return }
+        let rule = WeekdayAssignment(weekday: weekday, versionID: versionID, start: WorkoutDate(start))
+        problem = model.routineProblem(unless: model.updateUserData { try $0.assignWeekday(rule) })
+        if problem == nil { self.versionID = nil }
     }
 }
 
-private struct RotationScheduleScreen: View {
+private struct ScheduleRotationCard: View {
+    private struct Step: Identifiable { let id = UUID(); let versionID: UUID }
+
     let model: TrainingModel
     @State private var start = Date()
     @State private var interval: Int
     @State private var versionID: UUID?
-    @State private var steps: [UUID]
+    @State private var steps: [Step]
+    @State private var problem: String?
 
     init(model: TrainingModel) {
         self.model = model
         let current = model.records.rotations?.first { $0.endBefore == nil }
         _interval = State(initialValue: current?.interval ?? 1)
-        _steps = State(initialValue: current?.versionIDs ?? [])
+        _steps = State(initialValue: (current?.versionIDs ?? []).map { Step(versionID: $0) })
     }
 
     var body: some View {
-        Form {
-            Section {
-                Text("A finished session with logged sets or an explicit skip advances the sequence. A missed day holds your place. The calendar shows the next rotation slot.")
-                    .font(.subheadline).foregroundStyle(Palette.muted)
-                if let current = model.records.rotations?.first(where: { $0.endBefore == nil }) {
-                    Text(current.versionIDs.compactMap { model.records.version($0)?.name }.joined(separator: " → "))
-                    Text("Every \(current.interval) day(s) from \(current.start.key)").font(.caption).foregroundStyle(Palette.muted)
-                    Button("End rotation", role: .destructive) {
-                        if model.updateUserData({ try $0.endRotation(current.id, today: WorkoutDate(Date())) }) { steps = [] }
-                    }
+        let current = model.records.rotations?.first { $0.endBefore == nil }
+        DisclosureGroup("Rotating sequence") {
+            VStack(alignment: .leading, spacing: 10) {
+                Hint("Finishing or skipping a session moves to the next step. A missed day holds your place.")
+                if let current { summary(current) }
+                VStack(spacing: 0) {
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in row(step, at: index); RoutineRule() }
                 }
+                ScheduleVersionPicker(records: model.records, selection: $versionID)
+                Button("Add to sequence") { if let versionID { steps.append(Step(versionID: versionID)); self.versionID = nil } }
+                    .buttonStyle(SecondaryButton()).disabled(versionID == nil)
+                RoutineDateField(label: "Start date", date: $start)
+                RoutineStepper(label: "Days between slots", value: $interval, range: 1...30)
+                Button(current == nil ? "Save rotation" : "Replace rotation", action: save).buttonStyle(SecondaryButton()).disabled(steps.isEmpty)
+                RoutineProblem(text: problem)
             }
-            Section("Sequence settings") {
-                DatePicker("Start date", selection: $start, displayedComponents: .date)
-                Stepper("Days between slots · \(interval)", value: $interval, in: 1...30)
-                ScheduleVersionPicker(records: model.records, label: "Routine version", selection: $versionID)
-                Button("Add to sequence") { if let versionID { steps.append(versionID); self.versionID = nil } }.disabled(versionID == nil)
-            }
-            Section("Sequence order") {
-                ForEach(steps.indices, id: \.self) { index in
-                    HStack {
-                        Text("\(index + 1). \(model.records.version(steps[index])?.name ?? "Routine")")
-                        Spacer()
-                        Menu("Step options") {
-                            if index > 0 { Button("Move up") { steps.swapAt(index, index - 1) } }
-                            if index + 1 < steps.count { Button("Move down") { steps.swapAt(index, index + 1) } }
-                            Button("Remove step", role: .destructive) { steps.remove(at: index) }
-                        }
-                    }
-                }
-                Button(model.records.rotations?.contains(where: { $0.endBefore == nil }) == true ? "Replace rotation" : "Save rotation") {
-                    _ = model.updateUserData { try $0.saveRotation(RoutineRotation(start: WorkoutDate(start), interval: interval,
-                        versionIDs: steps), today: WorkoutDate(Date())) }
-                }.disabled(steps.isEmpty)
-            }
-            ScheduleError(model: model)
         }
-        .navigationTitle("Rotating sequence")
+        .panel()
+    }
+
+    private func summary(_ rotation: RoutineRotation) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(rotation.versionIDs.compactMap { model.records.version($0)?.name }.joined(separator: " → ")).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("\(rotation.interval == 1 ? "Every day" : "Every \(rotation.interval) days") from \(rotation.start.short)").font(.caption).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 4)
+            Button("End") {
+                problem = model.routineProblem(unless: model.updateUserData { try $0.endRotation(rotation.id, today: WorkoutDate(Date())) })
+                if problem == nil { steps = [] }
+            }
+            .buttonStyle(RoutineQuietButton()).accessibilityLabel("End rotation")
+        }
+        .padding(10).background(Palette.lavender, in: RoundedRectangle(cornerRadius: panelRadius))
+    }
+
+    private func row(_ step: Step, at index: Int) -> some View {
+        let name = model.records.version(step.versionID)?.name ?? "Routine"
+        return HStack(spacing: 0) {
+            Text("\(index + 1)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.purple).frame(minWidth: 24, alignment: .leading)
+            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+            Spacer(minLength: 4)
+            icon("arrow.up", "Move \(name) up") { steps.swapAt(index, index - 1) }.disabled(index == 0).opacity(index == 0 ? 0.3 : 1)
+            icon("arrow.down", "Move \(name) down") { steps.swapAt(index, index + 1) }.disabled(index + 1 == steps.count).opacity(index + 1 == steps.count ? 0.3 : 1)
+            icon("xmark", "Remove \(name)") { steps.removeAll { $0.id == step.id } }
+        }
+    }
+
+    private func icon(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.borderless).foregroundStyle(Palette.purple).accessibilityLabel(label)
+    }
+
+    private func save() {
+        let rotation = RoutineRotation(start: WorkoutDate(start), interval: interval, versionIDs: steps.map(\.versionID))
+        problem = model.routineProblem(unless: model.updateUserData { try $0.saveRotation(rotation, today: WorkoutDate(Date())) })
     }
 }
 
-private struct ProgramBlocksScreen: View {
+private struct ScheduleProgramsCard: View {
     let model: TrainingModel
     @State private var name = ""
     @State private var start = Date()
     @State private var count = 4
+    @State private var problem: String?
 
     var body: some View {
-        Form {
-            Section("Saved programs") {
-                if model.records.programBlocks.isEmpty { Text("No program blocks").foregroundStyle(Palette.muted) }
-                ForEach(model.records.programBlocks) { block in
-                    NavigationLink {
-                        ProgramWeeksScreen(model: model, blockID: block.id)
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(block.name)
-                            Text("\(block.firstDay.key) to \(block.lastDay.key)").font(.caption).foregroundStyle(Palette.muted)
-                        }
+        DisclosureGroup("Program blocks") {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 0) {
+                    ForEach(model.records.programBlocks) { block in
+                        NavigationLink { ScheduleProgramScreen(model: model, blockID: block.id) } label: { row(block) }.buttonStyle(.plain)
+                        RoutineRule()
                     }
                 }
+                RoutineField(label: "Program name", text: $name)
+                RoutineDateField(label: "Start date", date: $start)
+                RoutineStepper(label: "Weeks", value: $count, range: 2...52)
+                Button("Create program block", action: create).buttonStyle(SecondaryButton())
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                RoutineProblem(text: problem)
             }
-            Section("New program block") {
-                TextField("Program name", text: $name)
-                DatePicker("Start date", selection: $start, displayedComponents: .date)
-                Stepper("Number of weeks · \(count)", value: $count, in: 2...52)
-                Button("Create program block") {
-                    let first = WorkoutDate(start)
-                    if model.updateUserData({ try $0.addProgramBlock(ProgramBlock(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                        firstDay: first, lastDay: first.offset(count * 7 - 1))) }) { name = "" }
-                }
-            }
-            ScheduleError(model: model)
         }
-        .navigationTitle("Program blocks")
+        .panel()
+    }
+
+    private func row(_ block: ProgramBlock) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(block.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("\(block.firstDay.short) – \(block.lastDay.short)").font(.caption).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.purple).accessibilityHidden(true)
+        }
+        .padding(.vertical, 6).frame(minHeight: 44).contentShape(Rectangle())
+    }
+
+    private func create() {
+        let first = WorkoutDate(start)
+        let block = ProgramBlock(name: name.trimmingCharacters(in: .whitespacesAndNewlines), firstDay: first, lastDay: first.offset(count * 7 - 1))
+        problem = model.routineProblem(unless: model.updateUserData { try $0.addProgramBlock(block) })
+        if problem == nil { name = "" }
     }
 }
 
-private struct ProgramWeeksScreen: View {
+struct ScheduleProgramScreen: View {
     let model: TrainingModel
     let blockID: UUID
-    @State private var week = 0
+    @State private var week = -1
     @State private var draft = ProgramWeek()
     @State private var workoutDate = Date()
     @State private var versionID: UUID?
+    @State private var problem: String?
 
     var body: some View {
         if let block = model.records.programBlocks.first(where: { $0.id == blockID }) {
-            let first = block.firstDay.offset(week * 7)
-            let last = min(first.offset(6), block.lastDay)
-            Form {
-                Section("Week") {
-                    Picker("Program week", selection: $week) {
-                        ForEach(0..<block.weekCount, id: \.self) { index in
-                            Text("Week \(index + 1) · \((block.weeks?[index]?.kind ?? .training).rawValue)").tag(index)
-                        }
-                    }
-                    Text("\(first.key) to \(last.key)").font(.caption).foregroundStyle(Palette.muted)
-                    Picker("Week type", selection: $draft.kind) {
-                        ForEach(ProgramWeekKind.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    TextField("Progression or deload notes", text: $draft.notes, axis: .vertical)
-                    Button("Save week") { _ = model.updateUserData { try $0.setProgramWeek(blockID: block.id, index: week, week: draft) } }
-                }
-                Section("Scheduled sessions") {
-                    let entries = model.records.schedule.filter {
-                        $0.programBlockID == blockID && block.weekIndex(for: $0.movedFrom?.first ?? $0.localDate) == week
-                    }
-                    let slots = model.records.scheduled(on: entries.map(\.localDate), today: WorkoutDate(Date()))
-                    ForEach(entries) { entry in
-                        if let version = model.records.version(entry.routineVersionID) {
-                            let status = slots.first { $0.id == entry.id.uuidString }?.status ?? .planned
-                            Label("\(entry.localDate.key) · \(version.name) · v\(version.revision) · \(status.rawValue)", systemImage: status.symbol)
-                        }
-                    }
-                    Text("Choose the routine version with the targets you want to train this week.").font(.caption).foregroundStyle(Palette.muted)
-                    DatePicker("Program session date", selection: $workoutDate, displayedComponents: .date)
-                    ScheduleVersionPicker(records: model.records, label: "Routine version", selection: $versionID)
-                    Button("Add program session") {
-                        if let versionID {
-                            _ = model.updateUserData { store in
-                                let chosen = WorkoutDate(workoutDate)
-                                guard first...last ~= chosen else { throw TrainingDataError.invalidRecord("Choose a date within this program week.") }
-                                try store.addScheduledWorkout(ScheduledWorkout(localDate: chosen, routineVersionID: versionID, programBlockID: block.id))
-                            }
-                        }
-                    }.disabled(versionID == nil)
-                }
-                ScheduleError(model: model)
+            let index = max(0, week), first = block.firstDay.offset(index * 7), last = min(first.offset(6), block.lastDay)
+            RoutinePage(title: block.name) {
+                weekCard(block, index: index, first: first, last: last)
+                sessionsCard(block, index: index, first: first, last: last)
+                RoutineProblem(text: problem)
             }
-            .navigationTitle(block.name)
-            .onAppear { selectWeek(block) }
-            .onChange(of: week) { selectWeek(block) }
+            .onAppear { if week < 0 { select(min(block.weekCount - 1, block.weekIndex(for: WorkoutDate(Date()))), in: block) } }
         }
     }
 
-    private func selectWeek(_ block: ProgramBlock) {
-        draft = block.weeks?[week] ?? ProgramWeek()
-        workoutDate = block.firstDay.offset(week * 7).localPickerDate
+    private func weekCard(_ block: ProgramBlock, index: Int, first: WorkoutDate, last: WorkoutDate) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RoutineChoice(label: "Program week", selection: Binding(get: { index }, set: { select($0, in: block) }),
+                options: (0..<block.weekCount).map { ($0, "Week \($0 + 1) · \((block.weeks?[$0]?.kind ?? .training).rawValue)") })
+            Hint("\(first.short) – \(last.short)")
+            SelectionControl(label: "Week type", selection: $draft.kind, options: ProgramWeekKind.allCases, title: \.rawValue)
+            RoutineField(label: "Notes", text: $draft.notes, spoken: "Progression or deload notes", multiline: true)
+            Button("Save week") {
+                problem = model.routineProblem(unless: model.updateUserData { try $0.setProgramWeek(blockID: block.id, index: index, week: draft) })
+            }
+            .buttonStyle(SecondaryButton()).disabled(draft == block.weeks?[index] ?? ProgramWeek())
+        }
+        .panel()
+    }
+
+    private func sessionsCard(_ block: ProgramBlock, index: Int, first: WorkoutDate, last: WorkoutDate) -> some View {
+        let entries = model.records.schedule.filter { $0.programBlockID == blockID && block.weekIndex(for: $0.movedFrom?.first ?? $0.localDate) == index }
+            .sorted { $0.localDate < $1.localDate }
+        let slots = model.records.scheduled(on: entries.map(\.localDate), today: WorkoutDate(Date()))
+        return VStack(alignment: .leading, spacing: 10) {
+            CardHeading(title: "Scheduled sessions")
+            if entries.isEmpty { Hint("No sessions assigned to this week.") }
+            ForEach(entries) { entry in
+                if let version = model.records.version(entry.routineVersionID) {
+                    row(entry, version: version, status: slots.first { $0.id == entry.id.uuidString }?.status ?? .planned)
+                }
+            }
+            RoutineRule()
+            RoutineDateField(label: "Session date", date: $workoutDate, range: first.localPickerDate...last.localPickerDate)
+            ScheduleVersionPicker(records: model.records, selection: $versionID)
+            Button("Add program session") { add(to: block, within: first...last) }.buttonStyle(SecondaryButton()).disabled(versionID == nil)
+        }
+        .panel()
+    }
+
+    private func row(_ entry: ScheduledWorkout, version: RoutineVersion, status: ScheduleStatus) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: status.symbol).foregroundStyle(status.tint).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(version.name) · v\(version.revision)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Text("\(entry.localDate.short) · \(status.rawValue)").font(.caption).foregroundStyle(Palette.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func add(to block: ProgramBlock, within days: ClosedRange<WorkoutDate>) {
+        guard let versionID else { return }
+        let day = WorkoutDate(workoutDate)
+        problem = model.routineProblem(unless: model.updateUserData { store in
+            guard days.contains(day) else { throw TrainingDataError.invalidRecord("Choose a date within this program week.") }
+            try store.addScheduledWorkout(ScheduledWorkout(localDate: day, routineVersionID: versionID, programBlockID: block.id))
+        })
+        if problem == nil { self.versionID = nil }
+    }
+
+    private func select(_ index: Int, in block: ProgramBlock) {
+        week = index
+        draft = block.weeks?[index] ?? ProgramWeek()
+        workoutDate = block.firstDay.offset(index * 7).localPickerDate
+        problem = nil
+    }
+}
+
+/// Picks one day on a calendar, then saves.
+private struct ScheduleDatePage: View {
+    let title: String
+    let label: String
+    let button: String
+    var from: Date? = nil
+    @Binding var date: Date
+    let save: () -> String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            RoutinePage(title: title) {
+                Group {
+                    if let from { DatePicker(label, selection: $date, in: from..., displayedComponents: .date) }
+                    else { DatePicker(label, selection: $date, displayedComponents: .date) }
+                }
+                .datePickerStyle(.graphical).labelsHidden().panel(10)
+                RoutineProblem(text: problem)
+                Button("\(button) \(WorkoutDate(date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))") {
+                    problem = save()
+                    if problem == nil { dismiss() }
+                }
+                .buttonStyle(PrimaryButton(fullWidth: true))
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
     }
 }
 
 struct ScheduleMoveSheet: View {
     let model: TrainingModel
     let slot: ScheduleOccurrence
-    @Environment(\.dismiss) private var dismiss
     @State private var destination: Date
 
     init(model: TrainingModel, slot: ScheduleOccurrence) {
@@ -291,21 +379,23 @@ struct ScheduleMoveSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                DatePicker("New workout date", selection: $destination, displayedComponents: .date)
-                ScheduleError(model: model)
-            }
-            .navigationTitle("Move scheduled session")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save new date") {
-                        if model.updateUserData({ try $0.moveSchedule(slot.id, on: slot.date, to: WorkoutDate(destination),
-                            today: WorkoutDate(Date())) }) { dismiss() }
-                    }
-                }
-            }
+        ScheduleDatePage(title: "Move \(model.records.version(slot.versionID)?.name ?? "session")", label: "New workout date", button: "Move to",
+                         from: WorkoutDate(Date()).localPickerDate, date: $destination) {
+            model.routineProblem(unless: model.updateUserData {
+                try $0.moveSchedule(slot.id, on: slot.date, to: WorkoutDate(destination), today: WorkoutDate(Date()))
+            })
+        }
+    }
+}
+
+struct ScheduleWorkoutSheet: View {
+    let model: TrainingModel
+    let version: RoutineVersion
+    @State private var date = Date()
+
+    var body: some View {
+        ScheduleDatePage(title: "Schedule \(version.name)", label: "Workout date", button: "Schedule for", date: $date) {
+            model.routineProblem(unless: model.scheduleWorkout(versionID: version.id, date: date))
         }
     }
 }
@@ -318,6 +408,7 @@ struct ReadinessSheet: View {
     @State private var sleep: Int
     @State private var energy: Int
     @State private var motivation: Int
+    @State private var problem: String?
 
     init(model: TrainingModel, day: WorkoutDate) {
         self.model = model
@@ -331,37 +422,59 @@ struct ReadinessSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Text("Soreness ranges from none to high. Sleep quality, energy, and motivation range from low to high.").font(.subheadline)
-                rating("Soreness", value: $soreness)
-                rating("Sleep quality", value: $sleep)
-                rating("Energy", value: $energy)
-                rating("Motivation", value: $motivation)
-                ScheduleError(model: model)
-            }
-            .navigationTitle("Readiness")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save check-in") {
-                        if model.updateUserData({ try $0.saveReadiness(on: day, soreness: soreness, sleep: sleep, energy: energy, motivation: motivation) }) { dismiss() }
-                    }.disabled([soreness, sleep, energy, motivation].contains(0))
+            RoutinePage(title: "Readiness, \(day.short)") {
+                VStack(spacing: 16) {
+                    ReadinessScale(title: "Soreness", low: "None", high: "High", value: $soreness)
+                    RoutineRule()
+                    ReadinessScale(title: "Sleep quality", low: "Low", high: "High", value: $sleep)
+                    RoutineRule()
+                    ReadinessScale(title: "Energy", low: "Low", high: "High", value: $energy)
+                    RoutineRule()
+                    ReadinessScale(title: "Motivation", low: "Low", high: "High", value: $motivation)
                 }
+                .panel()
+                RoutineProblem(text: problem)
+                Button("Save check-in") {
+                    problem = model.routineProblem(unless: model.updateUserData {
+                        try $0.saveReadiness(on: day, soreness: soreness, sleep: sleep, energy: energy, motivation: motivation)
+                    })
+                    if problem == nil { dismiss() }
+                }
+                .buttonStyle(PrimaryButton(fullWidth: true)).disabled([soreness, sleep, energy, motivation].contains(0))
             }
-        }
-    }
-
-    private func rating(_ title: String, value: Binding<Int>) -> some View {
-        Picker(title, selection: value) {
-            Text("Choose 1–5").tag(0)
-            ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }
 
-private struct ScheduleError: View {
-    let model: TrainingModel
+/// Five blocks that fill up to the chosen rating.
+private struct ReadinessScale: View {
+    let title: String
+    let low: String
+    let high: String
+    @Binding var value: Int
+
     var body: some View {
-        if let error = model.storageError { Text(error).foregroundStyle(Palette.red) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                CardHeading(title: title)
+                Spacer(minLength: 8)
+                Text(value == 0 ? "–" : "\(value)").font(.title2.weight(.semibold)).foregroundStyle(value == 0 ? Palette.muted : Palette.ink)
+                    .monospacedDigit().contentTransition(.numericText())
+            }
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { step in
+                    Button { value = step } label: {
+                        Rectangle().fill(step <= value ? Palette.mark : Palette.strong).frame(height: 26).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack { Text(low); Spacer(); Text(high) }.font(.caption).foregroundStyle(Palette.muted)
+        }
+        .animation(.easeOut(duration: 0.15), value: value)
+        .accessibilityElement(children: .ignore).accessibilityLabel(title)
+        .accessibilityValue(value == 0 ? "Not rated" : "\(value) of 5").accessibilityHint("1 is \(low.lowercased()), 5 is \(high.lowercased())")
+        .accessibilityAdjustableAction { direction in value = min(5, max(1, value + (direction == .increment ? 1 : -1))) }
     }
 }

@@ -6,3 +6,8 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 .setline-data/
+
+# Your account service settings. Copy ios/Supabase.example.xcconfig to make this file.
+ios/Supabase.xcconfig
+supabase/.temp/
+supabase/.branches/

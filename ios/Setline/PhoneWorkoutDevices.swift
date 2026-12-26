@@ -90,7 +90,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private var unit: WeightUnit {
-        UserDefaults.standard.string(forKey: "weightUnit").flatMap(WeightUnit.init(rawValue:)) ?? .kg
+        UserDefaults.standard.string(forKey: "weightUnit").flatMap(WeightUnit.init(rawValue:)) ?? .standard
     }
 
     private func updateWatchStatus() {

@@ -46,7 +46,7 @@ test('browses shared-muscle alternatives with only selected equipment and skips 
 });
 
 test('maps workout targets with primary precedence and exposes selected region details', () => {
-  const workout = resource('SampleData.json').routines[0];
+  const workout = JSON.parse(readFileSync(new URL('./fixtures/routines.json', import.meta.url), 'utf8')).routines[0];
   const targets = muscleInvolvement(catalog.filter(exercise => workout.exercises.some(entry => entry.id === exercise.sampleID)));
   assert.ok(targets.primary.has('shoulders'));
   assert.ok(!targets.secondary.has('shoulders'));
