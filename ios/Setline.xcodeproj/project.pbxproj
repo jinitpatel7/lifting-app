@@ -146,6 +146,8 @@
 		100000000000000000009026 /* BodyMapAtlas.json in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009025 /* BodyMapAtlas.json */; };
 		100000000000000000009028 /* Outfit-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009027 /* Outfit-OFL.txt */; };
 		100000000000000000009030 /* Outfit.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009029 /* Outfit.ttf */; };
+		100000000000000000009032 /* MainHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009031 /* MainHeader.swift */; };
+		100000000000000000009034 /* MainTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009033 /* MainTabBar.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -282,6 +284,8 @@
 		100000000000000000009025 /* BodyMapAtlas.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "BodyMapAtlas.json"; sourceTree = "<group>"; };
 		100000000000000000009027 /* Outfit-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Outfit-OFL.txt"; sourceTree = "<group>"; };
 		100000000000000000009029 /* Outfit.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Outfit.ttf"; sourceTree = "<group>"; };
+		100000000000000000009031 /* MainHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainHeader.swift"; sourceTree = "<group>"; };
+		100000000000000000009033 /* MainTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainTabBar.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -304,6 +308,8 @@
 		100000000000000000000402 /* Setline */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009033 /* MainTabBar.swift */,
+				100000000000000000009031 /* MainHeader.swift */,
 				100000000000000000009021 /* BodyMapArt.swift */,
 				100000000000000000009018 /* TrainerProfile.swift */,
 				100000000000000000009016 /* SetupSummary.swift */,
@@ -509,6 +515,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009034 /* MainTabBar.swift in Sources */,
+				100000000000000000009032 /* MainHeader.swift in Sources */,
 				100000000000000000009022 /* BodyMapArt.swift in Sources */,
 				100000000000000000009019 /* TrainerProfile.swift in Sources */,
 				100000000000000000009017 /* SetupSummary.swift in Sources */,
