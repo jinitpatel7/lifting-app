@@ -10,18 +10,30 @@ private let photoPrivacy = "Setline keeps links only. Your Photos settings contr
 final class ProgressPhotoAccess: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     @Published private(set) var revision = 0
 
+    private var watching = false
+
     override init() {
         super.init()
-        PHPhotoLibrary.shared().register(self)
+        watch()
     }
 
-    deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
+    deinit { if watching { PHPhotoLibrary.shared().unregisterChangeObserver(self) } }
+
+    /// Registering asks for photo access, so it waits until the person has allowed it.
+    private func watch() {
+        guard !watching, [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) else { return }
+        PHPhotoLibrary.shared().register(self)
+        watching = true
+    }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
         Task { @MainActor [weak self] in self?.reload() }
     }
 
-    func reload() { revision += 1 }
+    func reload() {
+        watch()
+        revision += 1
+    }
 }
 
 struct ProgressPhotoCollection: View {

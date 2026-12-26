@@ -117,6 +117,9 @@ private struct TabItem: View {
             .contentShape(TabTarget(raised: raised))
         }
         .buttonStyle(TabPress())
+        .accessibilityLabel(item.rawValue)
+        // Read left to right: Today sits higher, so it would otherwise come first.
+        .accessibilitySortPriority(-Double(MainTab.allCases.firstIndex(of: item) ?? 0))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(item.rawValue, systemImage: item.icon) }
     }
