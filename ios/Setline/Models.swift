@@ -149,6 +149,14 @@ final class TrainingModel {
         updateUserData { try $0.addEquipment(equipment) }
     }
 
+    func addStarterPlan(_ plan: StarterPlan, weekdays: [TrainingWeekday]?) -> Bool {
+        updateUserData { try $0.addStarterPlan(plan, weekdays: weekdays, today: WorkoutDate(Date())) }
+    }
+
+    func deleteRoutine(_ id: UUID) -> Bool {
+        updateUserData { try $0.deleteRoutine(id, today: WorkoutDate(Date())) }
+    }
+
     func duplicateRoutine(_ versionID: UUID) -> Bool {
         updateUserData { _ = try $0.duplicateRoutine(versionID: versionID) }
     }

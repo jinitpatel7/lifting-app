@@ -185,7 +185,6 @@ final class AccountModel {
         await sync()
     }
 
-    func updated(_ user: AccountUser) { if self.user?.id == user.id { self.user = user } }
 
     /// Removing data first saves it. `.unsaved` means it could not, and `force` goes ahead anyway.
     func signOut(removingData: Bool, force: Bool = false) async throws {
@@ -256,7 +255,7 @@ final class AccountModel {
         isConfigured = true
         needsSignIn = state == "expired"
         guard !["ready", "expired"].contains(state) else { return }
-        user = AccountUser(id: UUID(), email: "lifter@example.com", phone: state == "offline" ? nil : "+15555550123")
+        user = AccountUser(id: UUID(), email: "lifter@example.com")
         savedAt = Date().addingTimeInterval(-420)
         settled = true
         switch state {

@@ -24,6 +24,7 @@ Setline helps experienced lifters follow their own routines, record performance,
 ## Training records
 
 - Native records have UUIDs and timestamps. Workout dates use Gregorian `YYYY-MM-DD` keys. A session captures the device’s local date and time zone when started. Bodyweight edits retain one ID per day.
+- Starter plans are defined in code by exercise name and become ordinary routine versions when added. Adding one with weekdays ends the current weekday rules and rotation from today. Deleting a routine marks its record, ends its schedule, and keeps versions and sessions. [Starter plans](ios/Setline/Data/StarterPlans.swift)
 - The repository appends a routine version when its name or prescriptions change. A scheduled workout points to a specific routine version. Starting a session copies that version, exercises, equipment, and prescriptions into the session. Performed sets reference the copied prescription IDs. Performance forecasts store ranges and evidence separately from prescriptions and progression suggestions.
 - Equipment has its own type and ID. Comparison keys use the exercise ID, equipment ID, measurement, load basis, and rep convention. Different cable or machine records stay distinct even when their labels or settings match.
 - Physical mass is stored in kilograms. One pound is exactly `0.45359237 kg`. Combined weight is the total loaded mass, including the bar for barbell lifts. A pair of 20 kg dumbbells is recorded as either 20 kg per dumbbell or 40 kg combined, with the basis stored explicitly. The unit preference changes display only.

@@ -12,7 +12,7 @@ struct AccountCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     CardHeading(title: "Account")
                     if let user = account.user {
-                        Text(user.email ?? user.phone ?? "Signed in").font(.subheadline).lineLimit(1).truncationMode(.middle)
+                        Text(user.email ?? "Signed in").font(.subheadline).lineLimit(1).truncationMode(.middle)
                     }
                 }
             }

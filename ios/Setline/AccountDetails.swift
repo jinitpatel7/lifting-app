@@ -40,7 +40,6 @@ struct AccountStatusLine: View {
 struct AccountDetails: View {
     let account: AccountModel
     let form: AccountForm
-    let addPhone: () -> Void
     let removed: () -> Void
     @State private var signingOut = false
     @State private var unsaved = false
@@ -51,7 +50,6 @@ struct AccountDetails: View {
         if let question = account.question { AccountQuestionCard(account: account, form: form, question: question) }
         status
         if account.question?.kind != .otherAccount {
-            recovery
             if !account.copies.isEmpty { copies }
             leaving
         }
@@ -62,7 +60,7 @@ struct AccountDetails: View {
             HStack(spacing: 10) {
                 IconTile(symbol: "person.crop.circle", size: 40)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(account.user?.email ?? account.user?.phone ?? "Signed in").font(.headline).foregroundStyle(Palette.ink).lineLimit(1).truncationMode(.middle)
+                    Text(account.user?.email ?? "Signed in").font(.headline).foregroundStyle(Palette.ink).lineLimit(1).truncationMode(.middle)
                     AccountStatusLine(account: account)
                 }
             }
@@ -72,31 +70,6 @@ struct AccountDetails: View {
             Hint("Progress photos stay on this iPhone.")
         }
         .panel()
-    }
-
-    private var recovery: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeading(title: "Recovery").padding(.bottom, 6)
-            row("envelope", "Email", account.user?.email ?? "None")
-            Divider().overlay(Palette.border)
-            HStack {
-                row("phone", "Phone", account.user?.phone ?? "Not added")
-                Button(account.user?.phone == nil ? "Add" : "Change", action: addPhone).buttonStyle(SecondaryButton()).accessibilityLabel(account.user?.phone == nil ? "Add recovery phone" : "Change recovery phone")
-            }
-        }
-        .panel()
-    }
-
-    private func row(_ icon: String, _ label: String, _ value: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Palette.purple).frame(width: 22).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label).font(.caption).foregroundStyle(Palette.muted)
-                Text(value).font(.subheadline).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 52).accessibilityElement(children: .combine)
     }
 
     private var copies: some View {

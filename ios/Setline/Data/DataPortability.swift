@@ -231,6 +231,58 @@ struct SetlineBackup: Codable {
 }
 
 enum TrainingCSV {
+    /// One row per finished set, in the column layout the Strong app uses, which other training apps and spreadsheets can read.
+    /// Weights are in `unit`. Distances are miles with pounds and kilometers with kilograms.
+    static func portable(_ records: TrainingRecords, unit: WeightUnit, options: ShareOptions, warmUps: Bool) -> String {
+        var rows = [["Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight", "Reps", "Distance", "Seconds", "Notes", "Workout Notes", "RPE"]]
+        func number(_ value: Double) -> String {
+            let rounded = (value * 100).rounded() / 100
+            return rounded == rounded.rounded() ? String(format: "%.0f", rounded) : String(rounded)
+        }
+        func load(_ mass: Mass) -> String { number(mass.value(in: unit)) }
+        for session in records.sessions.sorted(by: { $0.startedAt < $1.startedAt }) where session.completedAt != nil {
+            let clock = DateFormatter()
+            clock.locale = Locale(identifier: "en_US_POSIX")
+            clock.timeZone = TimeZone(identifier: session.timeZoneIdentifier) ?? .current
+            clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            let minutes = WorkoutHistory.metrics(session).duration.map { Int(($0 / 60).rounded()) }
+            let duration = minutes.map { $0 >= 60 ? "\($0 / 60)h \($0 % 60)m" : "\($0)m" } ?? ""
+            let head = [clock.string(from: session.startedAt), session.plan.name, duration]
+            for row in session.plan.exercises {
+                let lift = options.notes ? session.workoutLog?.exercises.first { $0.id == row.id }?.notes ?? "" : ""
+                var order = 0
+                for set in session.historyRows(for: row) where set.status == .completed && (warmUps || set.purpose != .warmUp) {
+                    guard let result = set.result else { continue }
+                    if set.purpose != .warmUp { order += 1 }
+                    var weight = "", distance = "", seconds = "", notes: [String] = []
+                    switch result.amount {
+                    case .weight(let mass), .addedLoad(let mass): weight = load(mass)
+                    case .assistance(let mass): notes.append("Assisted \(load(mass)) \(unit.rawValue)")
+                    case .durationSeconds(let value): seconds = number(value)
+                    case .distanceMeters(let value): distance = number(value / (unit == .lb ? 1609.344 : 1000))
+                    case .machineSetting(let setting): notes.append("Setting \(setting)")
+                    case nil: weight = "0"
+                    }
+                    let sides = repetitions(result.repetitions)
+                    if case .perSide = result.repetitions { notes.append("Each side") }
+                    if !sides.1.isEmpty { notes.append("Left \(sides.0), right \(sides.1)") }
+                    if case .weight(let right) = result.rightAmount, result.rightAmount != result.amount { notes.append("Right \(load(right)) \(unit.rawValue)") }
+                    if !lift.isEmpty { notes.append(lift) }
+                    let effort = result.actualRPE ?? result.actualRIR.map { Double(max(0, 10 - $0)) } ?? (result.effortOutcome == .failure ? 10 : nil)
+                    rows.append(head + [row.variant.exercise.name, set.purpose == .warmUp ? "W" : String(order), weight, sides.0, distance, seconds,
+                        notes.joined(separator: ". "), options.notes ? session.workoutLog?.notes ?? "" : "", options.effort ? effort.map(number) ?? "" : ""])
+                }
+            }
+        }
+        return encode(rows)
+    }
+
+    static func weighIns(_ records: TrainingRecords, unit: WeightUnit) -> String {
+        encode([["Date", "Weight (\(unit.rawValue))"]] + records.bodyweightEntries.sorted { $0.localDate < $1.localDate }.map {
+            [$0.localDate.key, String((($0.mass.value(in: unit)) * 100).rounded() / 100)]
+        })
+    }
+
     static func bodyweight(_ records: TrainingRecords) -> String {
         var rows = [["local_date", "bodyweight_kg"]]
         rows += records.bodyweightEntries.sorted { $0.localDate < $1.localDate }.map { [$0.localDate.key, String($0.mass.kilograms)] }

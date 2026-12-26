@@ -154,11 +154,15 @@ final class TrainerProfileTests: XCTestCase {
 
     func testStepOrder() {
         XCTAssertNil(SetupStep.units.previous(focus: nil))
-        XCTAssertEqual(SetupStep.weekly.next(focus: .muscle), .summary)
+        XCTAssertEqual(SetupStep.weekly.next(focus: .muscle), .plan)
+        XCTAssertEqual(SetupStep.weekly.next(focus: .muscle, hasRoutines: true), .summary)
         XCTAssertEqual(SetupStep.weekly.next(focus: .strength), .lift)
-        XCTAssertEqual(SetupStep.summary.previous(focus: nil), .weekly)
+        XCTAssertEqual(SetupStep.summary.previous(focus: nil), .plan)
+        XCTAssertEqual(SetupStep.summary.previous(focus: nil, hasRoutines: true), .weekly)
+        // Adding a plan takes its own step off the path, and setup still moves on.
+        XCTAssertEqual(SetupStep.plan.next(focus: nil, hasRoutines: true), .summary)
         // A lift step left over from another goal still leads on.
-        XCTAssertEqual(SetupStep.lift.next(focus: nil), .summary)
+        XCTAssertEqual(SetupStep.lift.next(focus: nil), .plan)
         XCTAssertNil(SetupStep.summary.next(focus: .strength))
     }
 

@@ -29,7 +29,7 @@ enum RoutinesTab: String, CaseIterable, Identifiable {
 enum AppSheet: Identifiable {
     case bodyweight(WorkoutDate), readiness(WorkoutDate), exerciseLibrary(MuscleGroup?)
     case routineEditor(RoutineVersion?), routineHistory(UUID), schedule(RoutineVersion), routineShare(UUID)
-    case schedulePlanner, moveScheduled(ScheduleOccurrence), progression(UUID?)
+    case starterPlans, schedulePlanner, moveScheduled(ScheduleOccurrence), progression(UUID?)
     case portability, account
 
     var id: String {
@@ -41,6 +41,7 @@ enum AppSheet: Identifiable {
         case .routineHistory(let id): "versions-\(id.uuidString)"
         case .schedule(let version): "schedule-\(version.id.uuidString)"
         case .routineShare(let id): "share-\(id.uuidString)"
+        case .starterPlans: "starter-plans"
         case .schedulePlanner: "schedule-planner"
         case .moveScheduled(let slot): "move-\(slot.id)"
         case .progression(let id): "progression-\(id?.uuidString ?? "all")"
@@ -80,6 +81,7 @@ final class AppRouter {
         case "portability": sheet = .portability
         case "library": sheet = .exerciseLibrary(nil)
         case "routine": sheet = .routineEditor(nil)
+        case "plans": sheet = .starterPlans
         case "planner": sheet = .schedulePlanner
         case "readiness": sheet = .readiness(WorkoutDate(Date()))
         case "weight": sheet = .bodyweight(WorkoutDate(Date()))

@@ -4,28 +4,13 @@ import Foundation
 struct AccountUser: Codable, Equatable, Sendable {
     let id: UUID
     let email: String?
-    /// The verified recovery phone, with its leading +.
-    let phone: String?
 
-    private enum CodingKeys: String, CodingKey { case id, email, phone, confirmed = "phone_confirmed_at" }
-
-    init(id: UUID, email: String?, phone: String? = nil) { self.id = id; self.email = email; self.phone = phone }
+    init(id: UUID, email: String?) { self.id = id; self.email = email }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
         email = try values.decodeIfPresent(String.self, forKey: .email).flatMap { $0.isEmpty ? nil : $0 }
-        let number = try values.decodeIfPresent(String.self, forKey: .phone) ?? ""
-        let confirmed = try values.decodeIfPresent(String.self, forKey: .confirmed) != nil
-        phone = number.isEmpty || !confirmed ? nil : number.hasPrefix("+") ? number : "+" + number
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var values = encoder.container(keyedBy: CodingKeys.self)
-        try values.encode(id, forKey: .id)
-        try values.encodeIfPresent(email, forKey: .email)
-        try values.encodeIfPresent(phone, forKey: .phone)
-        try values.encodeIfPresent(phone.map { _ in "yes" }, forKey: .confirmed)
     }
 }
 
@@ -61,10 +46,9 @@ enum SupabaseError: Error, Equatable, LocalizedError {
             case "email_not_confirmed": return "Confirm your email first."
             case "weak_password": return "Choose a stronger password."
             case "same_password": return "Choose a password you haven't used here."
-            case "phone_exists": return "That number can't be used."
             case "validation_failed", "email_address_invalid": return "Check what you entered and try again."
-            case "over_request_rate_limit", "over_email_send_rate_limit", "over_sms_send_rate_limit": return "Too many tries. Wait a minute."
-            case "email_provider_disabled", "phone_provider_disabled", "provider_disabled", "signup_disabled", "email_address_not_authorized", "sms_send_failed":
+            case "over_request_rate_limit", "over_email_send_rate_limit": return "Too many tries. Wait a minute."
+            case "email_provider_disabled", "provider_disabled", "signup_disabled", "email_address_not_authorized":
                 return "This isn't available right now."
             case "session_not_found", "session_expired", "bad_jwt": return "Sign in again."
             case "user_banned": return "This account can't sign in."
@@ -74,18 +58,9 @@ enum SupabaseError: Error, Equatable, LocalizedError {
     }
 }
 
-enum RecoveryTarget: Equatable, Sendable {
-    case email(String), phone(String)
-
-    var label: String { switch self { case .email(let value), .phone(let value): value } }
-
-    /// E.164 with its leading +, or nil. A country code is required because guessing one could text a stranger.
-    static func phone(from text: String) -> String? {
-        let value = text.filter { !" -().\u{00a0}".contains($0) }
-        return value.range(of: "^\\+[1-9][0-9]{6,14}$", options: .regularExpression) == nil ? nil : value
-    }
-
-    static func email(from text: String) -> String? {
+enum AccountEmail {
+    /// The address without spaces around it, or nil when it cannot be one.
+    static func read(_ text: String) -> String? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.count <= 254 && value.range(of: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", options: .regularExpression) != nil ? value : nil
     }
@@ -217,22 +192,14 @@ actor SupabaseClient {
     // MARK: Recovery
 
     /// Succeeds whether or not the address has an account. Only connection and format problems are reported.
-    func sendRecovery(to target: RecoveryTarget) async throws {
-        do {
-            switch target {
-            case .email(let email): _ = try await auth("recover", ["email": email])
-            case .phone(let phone): _ = try await auth("otp", ["phone": phone, "channel": "sms", "create_user": false])
-            }
-        } catch SupabaseError.service(let code, _) where Self.revealing.contains(code) {}
+    func sendRecovery(to email: String) async throws {
+        do { _ = try await auth("recover", ["email": email]) }
+        catch SupabaseError.service(let code, _) where Self.revealing.contains(code) {}
     }
-    private static let revealing: Set = ["otp_disabled", "user_not_found", "over_email_send_rate_limit", "over_sms_send_rate_limit",
-                                         "sms_send_failed", "email_address_not_authorized", "user_banned", "signup_disabled"]
+    private static let revealing: Set = ["user_not_found", "over_email_send_rate_limit", "email_address_not_authorized", "user_banned", "signup_disabled"]
 
-    func verifyRecovery(_ target: RecoveryTarget, code: String) async throws {
-        switch target {
-        case .email(let email): recovering = try decodeSession(await auth("verify", ["type": "recovery", "email": email, "token": code]))
-        case .phone(let phone): recovering = try decodeSession(await auth("verify", ["type": "sms", "phone": phone, "token": code]))
-        }
+    func verifyRecovery(_ email: String, code: String) async throws {
+        recovering = try decodeSession(await auth("verify", ["type": "recovery", "email": email, "token": code]))
     }
 
     /// Finishes a recovery. The service signs out every other session when the password changes.
@@ -249,18 +216,6 @@ actor SupabaseClient {
         guard let pending = recovering else { return }
         recovering = nil
         _ = try? await auth("logout", scope: "local", [:], token: pending.accessToken)
-    }
-
-    /// Texts a code to a new recovery phone. Nothing changes until `confirmPhone`.
-    func sendPhoneCode(_ phone: String) async throws {
-        _ = try await authorized { try await self.auth("user", method: "PUT", ["phone": phone], token: $0) }
-    }
-
-    func confirmPhone(_ phone: String, code: String) async throws -> AccountUser {
-        guard let owner = session?.user.id else { throw SupabaseError.signedOut }
-        let fresh = try decodeSession(await auth("verify", ["type": "phone_change", "phone": phone, "token": code]))
-        guard fresh.user.id == owner, session?.user.id == owner else { throw SupabaseError.expired }
-        return adopt(fresh)
     }
 
     // MARK: Leaving

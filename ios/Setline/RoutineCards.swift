@@ -68,19 +68,29 @@ struct RoutineLiftList: View {
     }
 
     @ViewBuilder private func reps(_ row: PlannedExercise) -> some View {
-        if let range = row.workingSets.compactMap(\.reps).first {
-            Text("\(range.label) reps").font(.caption).foregroundStyle(Palette.muted).fixedSize()
+        if let amount = row.amountLabel {
+            Text(amount).font(.caption).foregroundStyle(Palette.muted).fixedSize()
         }
     }
 
     private func spoken(_ row: PlannedExercise) -> String {
-        let sets = row.plannedSets, reps = row.workingSets.compactMap(\.reps).first
-        return "\(row.variant.exercise.name), \(sets) \(sets == 1 ? "set" : "sets")" + (reps.map { " of \($0.label) reps" } ?? "")
+        let sets = row.plannedSets
+        return "\(row.variant.exercise.name), \(sets) \(sets == 1 ? "set" : "sets")" + (row.amountLabel.map { " of \($0)" } ?? "")
     }
 }
 
 extension PlannedExercise {
     var plannedSets: Int { workingSets.reduce(0) { $0 + $1.sets } }
+
+    /// The rep range, time or distance of a set.
+    var amountLabel: String? {
+        if let reps = workingSets.compactMap(\.reps).first { return "\(reps.label) reps" }
+        switch workingSets.compactMap(\.target).first {
+        case .durationSeconds(let seconds): return seconds >= 120 ? "\((seconds / 60).formatted(.number.precision(.fractionLength(0...1)))) min" : "\(Int(seconds)) s"
+        case .distanceMeters(let meters): return "\(Int(meters)) m"
+        default: return nil
+        }
+    }
 }
 
 /// The saved routines, newest version of each.
@@ -92,8 +102,13 @@ struct RoutineList: View {
     var body: some View {
         let records = model.records, categories = records.routineCategories ?? []
         let plans = records.currentRoutines.filter { category == nil || $0.categoryID == category }
-        Button { router.sheet = .routineEditor(nil) } label: { Label("New routine", systemImage: "plus") }
-            .buttonStyle(PrimaryButton()).frame(maxWidth: .infinity, alignment: .leading)
+        if !records.currentRoutines.isEmpty {
+            FlowLayout {
+                Button { router.sheet = .routineEditor(nil) } label: { Label("New routine", systemImage: "plus") }.buttonStyle(PrimaryButton())
+                Button { router.sheet = .starterPlans } label: { Label("Starter plans", systemImage: "square.stack.3d.up") }.buttonStyle(SecondaryButton())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
         if !categories.isEmpty {
             RoutineChoice(label: "Filter by category", selection: $category, options: [(nil, "All categories")] + categories.map { (Optional($0.id), $0.name) })
         }
@@ -101,9 +116,9 @@ struct RoutineList: View {
             RoutineCard(model: model, version: version, category: categories.first { $0.id == version.categoryID }?.name)
         }
         if plans.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                CardHeading(title: category == nil ? "No saved routines" : "No routines in this category")
-                Hint("Build one from the exercise library, then put it on your schedule.")
+            VStack(alignment: .leading, spacing: 12) {
+                CardHeading(title: category == nil ? "No workouts yet" : "No routines in this category")
+                if category == nil { RoutineStartingPoints() }
             }
             .panel()
         }
@@ -115,6 +130,7 @@ private struct RoutineCard: View {
     let version: RoutineVersion
     let category: String?
     @Environment(AppRouter.self) private var router
+    @State private var deleting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -135,6 +151,9 @@ private struct RoutineCard: View {
             }
         }
         .panel()
+        .confirmationDialog("Delete \(version.name)?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete routine", role: .destructive) { _ = model.deleteRoutine(version.routineID) }
+        } message: { Text("It also comes off your schedule. Finished workouts stay in History.") }
     }
 
     private var facts: String {
@@ -149,6 +168,7 @@ private struct RoutineCard: View {
             Button("Version history", systemImage: "clock") { router.sheet = .routineHistory(version.routineID) }
             Button("Review progression", systemImage: "chart.line.uptrend.xyaxis") { router.sheet = .progression(version.routineID) }
             Button("Share routine", systemImage: "square.and.arrow.up") { router.sheet = .routineShare(version.id) }
+            Button("Delete routine", systemImage: "trash", role: .destructive) { deleting = true }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.purple)
                 .frame(width: 52, height: 44).background(Palette.lavender, in: RoundedRectangle(cornerRadius: panelRadius)).contentShape(Rectangle())

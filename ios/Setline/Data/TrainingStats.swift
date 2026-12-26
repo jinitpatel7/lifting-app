@@ -6,9 +6,9 @@ enum MovementGroup: String, CaseIterable, Identifiable {
 
     init(_ pattern: MovementPattern?) {
         switch pattern {
-        case .horizontalPush, .verticalPush, .elbowExtension: self = .push
-        case .horizontalPull, .verticalPull, .elbowFlexion: self = .pull
-        case .squat, .hinge, .kneeFlexion, .ankleExtension: self = .legs
+        case .horizontalPush, .verticalPush, .elbowExtension, .chestFly, .shoulderRaise: self = .push
+        case .horizontalPull, .verticalPull, .elbowFlexion, .shrug: self = .pull
+        case .squat, .hinge, .lunge, .kneeFlexion, .kneeExtension, .ankleExtension, .hipSide: self = .legs
         default: self = .other
         }
     }

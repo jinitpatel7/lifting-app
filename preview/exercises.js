@@ -1,9 +1,10 @@
 export const equipmentNames = Object.freeze({ bodyweight: 'Bodyweight', barbell: 'Barbell', dumbbell: 'Dumbbell',
   cable: 'Cable', machine: 'Machine', kettlebell: 'Kettlebell', band: 'Band', other: 'Other' });
 export const patternNames = Object.freeze({ horizontalPush: 'Horizontal push', verticalPush: 'Vertical push',
-  horizontalPull: 'Horizontal pull', verticalPull: 'Vertical pull', squat: 'Squat', hinge: 'Hinge',
+  horizontalPull: 'Horizontal pull', verticalPull: 'Vertical pull', squat: 'Squat', hinge: 'Hinge', lunge: 'Lunge',
+  chestFly: 'Chest fly', shoulderRaise: 'Shoulder raise', shrug: 'Shrug',
   elbowFlexion: 'Elbow flexion', elbowExtension: 'Elbow extension', kneeFlexion: 'Knee flexion',
-  ankleExtension: 'Ankle extension', carry: 'Carry', core: 'Core', other: 'Other' });
+  kneeExtension: 'Knee extension', ankleExtension: 'Ankle extension', hipSide: 'Hip abduction and adduction', carry: 'Carry', core: 'Core', other: 'Other' });
 export const muscleNames = Object.freeze({ chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps',
   forearms: 'Forearms', core: 'Abdominals', traps: 'Upper back', lats: 'Lats', lowerBack: 'Lower back', glutes: 'Glutes',
   quads: 'Quadriceps', hamstrings: 'Hamstrings', calves: 'Calves', shins: 'Shins', adductors: 'Inner thighs' });
@@ -59,14 +60,14 @@ export function createExerciseStore(storage) {
 }
 
 export function filterExercises(catalog, stored, query) {
-  const keyword = folded(query.name.trim());
+  const words = folded(query.name).split(/\s+/).filter(Boolean);
   const customIDs = new Set(stored.custom.map(exercise => exercise.id));
   return [...catalog, ...stored.custom].filter(exercise => {
     const preference = stored.preferences[exercise.id] ?? {};
     return (query.collection === 'excluded' ? preference.excluded === true : preference.excluded !== true)
       && (query.collection !== 'favorites' || preference.favorite)
       && (query.collection !== 'custom' || customIDs.has(exercise.id))
-      && (!keyword || folded(exercise.name).includes(keyword))
+      && words.every(word => folded(`${exercise.name} ${exercise.variation ?? ''} ${labelEquipment(exercise)}`).includes(word))
       && (!query.muscle || listed(exercise, query.muscle))
       && (!query.equipment || (exercise.equipment ?? 'bodyweight') === query.equipment)
       && (!query.pattern || exercise.pattern === query.pattern);
@@ -79,7 +80,8 @@ export function substitutions(source, exercises, available, preferences) {
     && available.has(exercise.equipment ?? 'bodyweight') && targets.some(muscle => listed(exercise, muscle)))
     .sort((a, b) => {
       const overlap = exercise => exercise.primary.filter(group => source.primary.includes(group)).length;
-      return overlap(b) - overlap(a) || a.name.localeCompare(b.name);
+      const sameMove = exercise => Number(exercise.pattern === source.pattern);
+      return overlap(b) - overlap(a) || sameMove(b) - sameMove(a) || a.name.localeCompare(b.name);
     });
 }
 

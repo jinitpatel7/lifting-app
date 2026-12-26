@@ -60,11 +60,10 @@ let stubUser = UUID(uuidString: "aaaaaaaa-0000-4000-8000-000000000001")!
 let otherUser = UUID(uuidString: "bbbbbbbb-0000-4000-8000-000000000002")!
 let stubConfig = SupabaseConfig(host: "example.supabase.co", key: "sb_publishable_test")!
 
-func tokenReply(_ number: Int, user: UUID = stubUser, expires: Int = 3600, phone: String = "") -> String {
-    let confirmed = phone.isEmpty ? "" : ",\"phone_confirmed_at\":\"2026-01-01T00:00:00Z\""
+func tokenReply(_ number: Int, user: UUID = stubUser, expires: Int = 3600) -> String {
     return """
     {"access_token":"access-\(number)","token_type":"bearer","expires_in":\(expires),"refresh_token":"refresh-\(number)",
-     "user":{"id":"\(user.uuidString.lowercased())","email":"lifter@example.com","phone":"\(phone)"\(confirmed)}}
+     "user":{"id":"\(user.uuidString.lowercased())","email":"lifter@example.com","phone":""}}
     """
 }
 
@@ -92,9 +91,9 @@ final class SupabaseClientTests: XCTestCase {
 
     func testPasswordSignInRequestAndStorage() async throws {
         let vault = MemoryVault()
-        StubNetwork.start { _ in .json(200, tokenReply(1, phone: "15551234567")) }
+        StubNetwork.start { _ in .json(200, tokenReply(1)) }
         let user = try await client(vault).signIn(email: "lifter@example.com", password: "correct horse")
-        XCTAssertEqual(user.phone, "+15551234567")
+        XCTAssertEqual(user.email, "lifter@example.com")
         XCTAssertEqual(vault.session?.refreshToken, "refresh-1")
         let call = try XCTUnwrap(StubNetwork.calls.first)
         XCTAssertEqual([call.method, call.path, call.query["grant_type"]], ["POST", "/auth/v1/token", "password"])
@@ -152,15 +151,15 @@ final class SupabaseClientTests: XCTestCase {
     }
 
     func testRecoveryHidesUnknownAddressesButReportsProblems() async throws {
-        StubNetwork.start { _ in .json(422, "{\"code\":\"otp_disabled\",\"message\":\"Signups not allowed for otp\"}") }
-        try await client().sendRecovery(to: .phone("+15551234567"))
-        XCTAssertEqual(StubNetwork.calls.first?.body["create_user"] as? Bool, false)
+        StubNetwork.start { _ in .json(422, "{\"code\":\"user_not_found\",\"message\":\"\"}") }
+        try await client().sendRecovery(to: "a@example.com")
+        XCTAssertEqual(StubNetwork.calls.first?.body as? [String: String], ["email": "a@example.com"])
         StubNetwork.start { _ in .json(429, "{\"code\":\"over_email_send_rate_limit\",\"message\":\"\"}") }
-        try await client().sendRecovery(to: .email("a@example.com"))
+        try await client().sendRecovery(to: "a@example.com")
         StubNetwork.start { _ in .offline }
-        await expectError(.offline) { try await self.client().sendRecovery(to: .email("a@example.com")) }
+        await expectError(.offline) { try await self.client().sendRecovery(to: "a@example.com") }
         StubNetwork.start { _ in .json(429, "{\"code\":\"over_request_rate_limit\",\"message\":\"\"}") }
-        await expectError(.service(code: "over_request_rate_limit", status: 429)) { try await self.client().sendRecovery(to: .email("a@example.com")) }
+        await expectError(.service(code: "over_request_rate_limit", status: 429)) { try await self.client().sendRecovery(to: "a@example.com") }
     }
 
     func testRecoverySignsInOnlyAfterANewPassword() async throws {
@@ -168,8 +167,8 @@ final class SupabaseClientTests: XCTestCase {
         StubNetwork.start { call in
             call.path.hasSuffix("/user") ? .json(200, "{\"id\":\"\(stubUser)\",\"email\":\"lifter@example.com\"}") : .json(200, tokenReply(4))
         }
-        try await client.verifyRecovery(.phone("+15551234567"), code: "123456")
-        XCTAssertEqual(StubNetwork.calls.first?.body["type"] as? String, "sms")
+        try await client.verifyRecovery("a@example.com", code: "123456")
+        XCTAssertEqual(StubNetwork.calls.first?.body["type"] as? String, "recovery")
         let before = await client.user
         XCTAssertNil(before); XCTAssertNil(vault.session)
         let user = try await client.setRecoveredPassword("a new password")
@@ -182,25 +181,11 @@ final class SupabaseClientTests: XCTestCase {
     func testCancelledRecoveryEndsItsSession() async throws {
         let client = client()
         StubNetwork.start { _ in .json(200, tokenReply(4)) }
-        try await client.verifyRecovery(.email("a@example.com"), code: "123456")
+        try await client.verifyRecovery("a@example.com", code: "123456")
         await client.cancelRecovery()
         XCTAssertEqual(StubNetwork.calls.last?.path, "/auth/v1/logout")
         XCTAssertEqual(StubNetwork.calls.last?.query["scope"], "local")
         await expectError(.expired) { _ = try await client.setRecoveredPassword("again") }
-    }
-
-    func testPhoneIsAddedOnlyForTheSameUser() async throws {
-        let vault = MemoryVault(storedSession()), client = client(vault)
-        _ = try await client.restore()
-        StubNetwork.start { call in call.path.hasSuffix("/verify") ? .json(200, tokenReply(2, phone: "15551234567")) : .json(200, "{}") }
-        try await client.sendPhoneCode("+15551234567")
-        XCTAssertEqual(StubNetwork.calls.first?.method, "PUT")
-        let user = try await client.confirmPhone("+15551234567", code: "123456")
-        XCTAssertEqual(user.phone, "+15551234567")
-        XCTAssertEqual(StubNetwork.calls.last?.body["type"] as? String, "phone_change")
-        StubNetwork.start { _ in .json(200, tokenReply(3, user: otherUser)) }
-        await expectError(.expired) { _ = try await client.confirmPhone("+15551234567", code: "123456") }
-        XCTAssertEqual(vault.session?.user.id, stubUser)
     }
 
     func testConcurrentRequestsShareOneRefresh() async throws {
@@ -277,10 +262,8 @@ final class SupabaseClientTests: XCTestCase {
     }
 
     func testAddressesAndDates() throws {
-        XCTAssertEqual(RecoveryTarget.phone(from: "+1 (555) 123-4567"), "+15551234567")
-        for bad in ["5551234567", "+0555123456", "+1", "+1555123456789012", "+1555abc4567"] { XCTAssertNil(RecoveryTarget.phone(from: bad), bad) }
-        XCTAssertEqual(RecoveryTarget.email(from: " a@example.com "), "a@example.com")
-        for bad in ["a", "a@b", "a b@example.com", "a@@example.com"] { XCTAssertNil(RecoveryTarget.email(from: bad), bad) }
+        XCTAssertEqual(AccountEmail.read(" a@example.com "), "a@example.com")
+        for bad in ["a", "a@b", "a b@example.com", "a@@example.com"] { XCTAssertNil(AccountEmail.read(bad), bad) }
         XCTAssertEqual(try SupabaseClient.date("2026-01-02T03:04:05.123456+00:00"), try SupabaseClient.date("2026-01-02T03:04:05Z"))
         XCTAssertThrowsError(try SupabaseClient.date("yesterday"))
     }

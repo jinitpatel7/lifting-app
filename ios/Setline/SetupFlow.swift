@@ -10,6 +10,7 @@ struct SetupFlow: View {
     @State private var draft: SetupDraft
     @State private var backward = false
     @State private var saved = 0
+    @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var calm
 
     init(model: TrainingModel, account: AccountModel, state: Binding<SetupState>, unit: Binding<WeightUnit>, finish: @escaping () -> Void) {
@@ -67,12 +68,12 @@ struct SetupFlow: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Button { if let previous = step.previous(focus: focus) { go(previous, backward: true) } } label: {
+            Button { if let previous = step.previous(focus: focus, hasRoutines: hasRoutines) { go(previous, backward: true) } } label: {
                 Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(Palette.purple).accessibilityLabel("Back")
             .opacity(step == .units ? 0 : 1).disabled(step == .units).accessibilityHidden(step == .units)
-            SetupTrack(steps: SetupStep.path(focus: focus), step: step)
+            SetupTrack(steps: SetupStep.path(focus: focus, hasRoutines: hasRoutines), step: step)
             Button("Skip all", action: done).font(.subheadline.weight(.medium)).foregroundStyle(Palette.purple).buttonStyle(.plain)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge).fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 .opacity(step == .summary ? 0 : 1).disabled(step == .summary).accessibilityHidden(step == .summary)
@@ -96,10 +97,12 @@ struct SetupFlow: View {
 
     /// The saved goal, so a choice that was skipped or not confirmed does not change the path.
     private var focus: TrainerProfile.Focus? { model.records.profile?.focus }
+    private var hasRoutines: Bool { !model.records.currentRoutines.isEmpty }
 
     private func next() {
         if step == .summary { saved += 1; return done() }
         guard model.saveSetup(draft, step: step, unit: unit) else { return }
+        if step == .plan, draft.plan == .own { router.showRoutines(.routines) }
         advance()
     }
 
@@ -107,7 +110,7 @@ struct SetupFlow: View {
         model.storageError = nil
         // What was on screen but not saved goes back to the saved answer.
         draft = SetupDraft(records: model.records, unit: unit)
-        if let next = step.next(focus: focus) { go(next) } else { done() }
+        if let next = step.next(focus: focus, hasRoutines: hasRoutines) { go(next) } else { done() }
     }
 
     private func go(_ next: SetupStep, backward: Bool = false) {

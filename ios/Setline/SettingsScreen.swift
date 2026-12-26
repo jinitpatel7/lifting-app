@@ -44,9 +44,9 @@ struct SettingsScreen: View {
         WorkoutConvenienceSettings(reminders: reminders)
         SettingsScoreCard(model: model)
         VStack(alignment: .leading, spacing: 12) {
-            SettingsHeading(title: "Local data", icon: "info.circle")
+            SettingsHeading(title: "Your data", icon: "square.and.arrow.up")
             Hint("Your training is saved on this iPhone. Sample data is kept apart.")
-            Button("Data portability") { router.sheet = .portability }.buttonStyle(SecondaryButton())
+            Button("Export or restore") { router.sheet = .portability }.buttonStyle(SecondaryButton())
         }
         .panel()
     }

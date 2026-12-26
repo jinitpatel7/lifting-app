@@ -15,6 +15,7 @@ extension SetupStep {
         case .targetWeight: "Target weight"
         case .weekly: "Workouts per week"
         case .lift: "A lift to aim for"
+        case .plan: "Start with a plan?"
         case .summary: "You’re set"
         }
     }
@@ -44,6 +45,7 @@ struct SetupQuestion: View {
         case .targetWeight: target
         case .weekly: SetupWeekly(count: $draft.weekly)
         case .lift: SetupLift(draft: $draft, model: model, unit: unit, roomy: roomy)
+        case .plan: SetupPlan(choice: $draft.plan, model: model)
         case .summary: SetupSummary(records: model.records, unit: unit, roomy: roomy)
         }
     }
@@ -280,12 +282,32 @@ private struct SetupWeekly: View {
     }
 }
 
+/// The closest starter plans, and building from scratch.
+private struct SetupPlan: View {
+    @Binding var choice: SetupDraft.Plan?
+    let model: TrainingModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(StarterPlan.ranked(for: model.records).prefix(3)) { plan in
+                let selected = choice == .starter(plan.id)
+                SetupTile(title: plan.name, note: plan.facts, selected: selected, horizontal: true) { choice = .starter(plan.id) } art: {
+                    MiniMuscleMap(involvement: plan.involvement(model), height: 74)
+                }
+            }
+            SetupTile(title: "Build my own", note: "From the exercise library", selected: choice == .own, horizontal: true) { choice = .own } art: {
+                Image(systemName: "plus").font(.system(size: 26, weight: .medium)).foregroundStyle(choice == .own ? Palette.accent : Palette.muted).frame(width: 80, height: 60)
+            }
+        }
+    }
+}
+
 private struct SetupLift: View {
     @Binding var draft: SetupDraft
     let model: TrainingModel
     let unit: WeightUnit
     let roomy: Bool
-    private static let names = ["Barbell Back Squat", "Barbell Bench Press", "Barbell Romanian Deadlift", "Barbell Overhead Press"]
+    private static let names = ["Barbell Back Squat", "Barbell Bench Press", "Conventional Deadlift", "Barbell Overhead Press"]
 
     var body: some View {
         let known = model.catalog.filter { Self.names.contains($0.name) }

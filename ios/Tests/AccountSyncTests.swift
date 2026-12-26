@@ -314,6 +314,68 @@ final class AccountSyncTests: XCTestCase {
         XCTAssertEqual(account.revision(stubUser), 1)
     }
 
+    /// Fails when a kind of record is added to the app without being covered here.
+    @MainActor func testEveryKindOfRecordLoadsOnANewPhone() async throws {
+        let account = FakeAccount(), old = try phone(account), records = try Self.everything()
+        for child in Mirror(reflecting: records).children where child.label != "companionCursor" {
+            let value = Mirror(reflecting: child.value), inner = value.displayStyle == .optional ? value.children.first.map { Mirror(reflecting: $0.value) } : value
+            let filled = try XCTUnwrap(inner, "\(child.label ?? "") is not covered")
+            if filled.displayStyle == .collection || filled.displayStyle == .dictionary { XCTAssertFalse(filled.children.isEmpty, "\(child.label ?? "") is not covered") }
+        }
+        try old.repository.commit { $0 = records }
+        // Adding workouts drops earlier predictions, so they go in afterwards.
+        try old.repository.commit { $0.predictions = records.predictions }
+        XCTAssertEqual(old.repository.records, records)
+        old.unit = .kg
+        _ = try await old.sync()
+        XCTAssertEqual(account.revision(stubUser), 1)
+
+        let new = try phone(account)
+        guard case .pulled = try await new.sync() else { return XCTFail("A new phone must load the account without asking") }
+        var expected = records
+        expected.photos = []
+        XCTAssertEqual(new.repository.records, expected)
+        XCTAssertEqual(new.unit, .kg)
+        // What was loaded is on disk, not only on screen.
+        XCTAssertEqual(try TrainingFiles(directory: new.directory).loadUserData(), expected)
+        // Loading is not a change, and training goes on from where it was.
+        _ = try await new.sync()
+        XCTAssertEqual(account.revision(stubUser), 1)
+        let session = try new.repository.startSession(versionID: try XCTUnwrap(new.repository.records.currentRoutines.first).id)
+        try new.repository.finishSession(session.id, early: true)
+        _ = try await new.sync()
+        guard case .pulled = try await old.sync() else { return XCTFail("The first phone must load the new workout") }
+        XCTAssertEqual(old.repository.records.sessions.count, records.sessions.count + 1)
+        // The first phone still has its own photo links.
+        XCTAssertEqual(old.repository.records.photos, records.photos)
+    }
+
+    private static func everything() throws -> TrainingRecords {
+        let catalog = shippedCatalog.map(\.exercise), today = WorkoutDate(Date())
+        var records = try SampleProfile.records(catalog: catalog, now: Date(timeIntervalSince1970: 1_798_000_000), unit: .lb)
+        let custom = Exercise(name: "Gym A press", profile: ExerciseProfile(equipmentKind: .machine, primary: [.chest], machineSetup: MachineSetup(seat: "4")))
+        let category = RoutineCategory(name: "Home")
+        let index = records.routineVersions.count - 1, last = records.routineVersions[index]
+        records.routineVersions[index] = RoutineVersion(id: last.id, routineID: last.routineID, revision: 1, createdAt: last.createdAt, name: last.name, exercises: last.exercises, categoryID: category.id)
+        let version = records.routineVersions[0], row = version.exercises[0], session = records.sessions[0]
+        records.routines[1].deletedAt = Date(timeIntervalSince1970: 1_798_000_100)
+        records.exercises = [custom]
+        records.routineCategories = [category]
+        records.exercisePreferences = [custom.id.uuidString: ExercisePreference(favorite: true)]
+        records.scheduleSettings = ScheduleSettings(weekStart: .sunday, mode: .rolling)
+        records.rotations = [RoutineRotation(start: today, interval: 2, versionIDs: records.routineVersions.map(\.id))]
+        records.photos = [DevicePhotoReference(location: .photoLibrary(localIdentifier: "photo"), subject: .session(session.id))]
+        records.predictions = [FuturePrediction(variant: row.variant.key, sourceSessionIDs: [session.id], reps: RepRange(minimum: 5, maximum: 6))]
+        records.analyticsSettings = AnalyticsSettings()
+        records.bodyweightTargetKgPerWeek = 0.2
+        records.progressionRules = [ExerciseProgressionRule(variant: row.variant.key, rule: ProgressionRule(mode: .load))]
+        records.disabledProgression = [version.exercises[1].variant.key]
+        records.progressionDecisions = [ProgressionDecision(versionID: version.id, rowID: row.id, fingerprint: "seen", working: nil)]
+        records.scoreWeights = WorkoutScoreWeights(completion: 50, targets: 30, effort: 20)
+        records.profile = TrainerProfile(name: "Sam", sex: .unspecified, chosenFigure: .female, birthDate: WorkoutDate("1990-06-15"), heightCentimeters: 170, bodyFatPercent: 20, experience: .building, focus: .strength)
+        return records
+    }
+
     @MainActor func testOldCopiesArePruned() throws {
         let phone = try phone(FakeAccount()), folder = phone.engine().folder
         for index in 0..<(AccountFolder.copyLimit + 3) {

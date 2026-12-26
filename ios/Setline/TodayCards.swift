@@ -28,10 +28,16 @@ struct TodayWorkoutCard: View {
     }
 
     @ViewBuilder private var rest: some View {
-        state("Nothing scheduled today")
-        title("Train anyway?")
-        Hint("Pick a routine, or start empty and add lifts as you go.")
-        Button("Choose a routine") { router.showRoutines(.routines) }.buttonStyle(PrimaryButton(fullWidth: true))
+        if model.records.currentRoutines.isEmpty {
+            state("No workouts yet")
+            title("Pick a starting point")
+            RoutineStartingPoints()
+        } else {
+            state("Nothing scheduled today")
+            title("Train anyway?")
+            Hint("Pick a routine, or start empty and add lifts as you go.")
+            Button("Choose a routine") { router.showRoutines(.routines) }.buttonStyle(PrimaryButton(fullWidth: true))
+        }
         startEmpty
     }
 
@@ -86,7 +92,7 @@ private struct TodayLiftList: View {
     private func line(_ row: PlannedExercise) -> some View {
         let name = Text(row.variant.exercise.name).font(.subheadline).foregroundStyle(Palette.text)
         let sets = row.workingSets.reduce(0) { $0 + $1.sets }
-        let reps = row.workingSets.lazy.compactMap(\.reps).first.map { "\($0.label) reps" } ?? ""
+        let reps = row.amountLabel ?? ""
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 name.lineLimit(1).fixedSize()

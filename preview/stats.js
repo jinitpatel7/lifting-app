@@ -7,9 +7,9 @@ import { workoutTimes } from './workout-tools.js';
 export const defaultWeeklyGoal = 3;
 export const weekStart = (date, settings) => scheduleWindow(date, { ...settings, mode: 'week' })[0];
 
-const patternGroups = { horizontalPush: 'push', verticalPush: 'push', elbowExtension: 'push',
-  horizontalPull: 'pull', verticalPull: 'pull', elbowFlexion: 'pull',
-  squat: 'legs', hinge: 'legs', kneeFlexion: 'legs', ankleExtension: 'legs' };
+const patternGroups = { horizontalPush: 'push', verticalPush: 'push', elbowExtension: 'push', chestFly: 'push', shoulderRaise: 'push',
+  horizontalPull: 'pull', verticalPull: 'pull', elbowFlexion: 'pull', shrug: 'pull',
+  squat: 'legs', hinge: 'legs', lunge: 'legs', kneeFlexion: 'legs', kneeExtension: 'legs', ankleExtension: 'legs', hipSide: 'legs' };
 export const movementGroups = { push: 'Push', pull: 'Pull', legs: 'Legs', other: 'Core and other' };
 export const repBands = [['1–3', 1, 3], ['4–6', 4, 6], ['7–9', 7, 9], ['10–12', 10, 12], ['13–15', 13, 15], ['16+', 16, Infinity]];
 export const effortBands = [['0', 0, 0.99], ['1', 1, 1.99], ['2', 2, 2.99], ['3', 3, 3.99], ['4+', 4, Infinity]];

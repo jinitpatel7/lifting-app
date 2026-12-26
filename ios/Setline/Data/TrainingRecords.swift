@@ -246,6 +246,8 @@ struct RoutineRecord: Codable, Equatable, Identifiable {
     let id: UUID
     let createdAt: Date
     var currentVersionID: UUID
+    /// Set when the person deletes the routine. Its versions stay because finished workouts and past dates use them.
+    var deletedAt: Date? = nil
 }
 
 struct RoutineVersion: Codable, Equatable, Identifiable {

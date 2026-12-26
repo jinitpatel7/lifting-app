@@ -30,9 +30,10 @@ struct ScheduleOverview: View {
             if let version = model.records.version(slot.versionID) { ScheduleCard(model: model, slot: slot, version: version, today: today) }
         }
         if slots.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 12) {
                 CardHeading(title: "Nothing scheduled")
-                Hint("Assign routines to weekdays, set a rotation, or build a program block in Edit schedule.")
+                if model.records.currentRoutines.isEmpty { RoutineStartingPoints() }
+                else { Hint("Assign routines to weekdays, set a rotation, or build a program block in Edit schedule.") }
             }
             .panel()
         }

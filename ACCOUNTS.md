@@ -1,6 +1,6 @@
 # Account setup
 
-Accounts are optional. Until you finish steps 1 to 3, the app works offline and says sign-in is not set up yet. Steps 4 to 7 each turn on one more way to sign in or recover.
+Accounts are optional. Until you finish steps 1 to 3, the app works offline and says sign-in is not set up yet. Steps 4 and 5 each turn on one more way to sign in.
 
 This repository is public. Only the project address and the **publishable** key go in the app. Never copy a `sb_secret_` or `service_role` key into it.
 
@@ -24,7 +24,7 @@ This repository is public. Only the project address and the **publishable** key 
    - Reset password: `<p>Your Setline password reset code is {{ .Token }}</p>`
 4. Add your own email sender under **SMTP Settings**. The built-in one only delivers to members of your Supabase team, a few messages an hour. That is enough to try it yourself.
 
-Leave any setting that requires the current password for a password change off. Phone recovery cannot work with it.
+Leave any setting that requires the current password for a password change off. Password reset cannot work with it.
 
 ## 4. Sign in with Apple
 
@@ -42,15 +42,7 @@ Needs a paid Apple Developer membership.
 3. Add this authorized redirect URI: `https://your-project-ref.supabase.co/auth/v1/callback`
 4. In Supabase, enable the **Google** provider and paste the client ID and secret there. The secret stays in Supabase.
 
-## 6. Phone recovery
-
-1. Get an account with an SMS provider that Supabase supports, such as Twilio. Texts cost money.
-2. In Supabase, enable the **Phone** provider, enter the SMS details, and keep phone confirmation on.
-3. Limit the countries your SMS provider sends to, and check the SMS limits under **Authentication → Rate Limits**. This keeps strangers from running up your bill.
-
-A person can only recover by phone after adding and confirming the number in **Settings → Account**.
-
-## 7. Try it
+## 6. Try it
 
 On an iPhone: create an account, enter the emailed code, log a workout, and check that **Settings** shows a new saved time. Then sign in on a second device or simulator and check the workout arrives. Also try a password reset, Apple, Google, and **Delete account** with a test account.
 
@@ -59,6 +51,7 @@ On an iPhone: create an account, enter the emailed code, log a workout, and chec
 - The iPhone keeps its own copy and works offline. It saves a few seconds after a change and when the app closes. An open workout is saved after it ends.
 - Each account holds one saved copy. If the iPhone and the account both changed, the app asks which to keep, and keeps the other under **Replaced data**.
 - One copy can be up to 20 MB. The sample history uses about 12 KB per workout, so that is roughly 1,600 workouts.
+- Signing in on a new iPhone loads everything in the account: workouts, routines, schedule, programs, custom exercises, goals, profile, bodyweight and check-ins. An iPhone that already has its own training asks which to keep. Reminders and other notification settings are set per iPhone.
 - Progress photos and links to them stay on the iPhone. Sample data is never saved to an account.
 
 ## Known limits

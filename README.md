@@ -10,6 +10,8 @@ Schedule a saved routine from **Routines** and start it on **Today**, or choose 
 
 The active logger fills the screen and shows one exercise and one set at a time. The progress track, set tabs, and arrows move between them. Every change is saved as you make it, so closing the app and coming back reopens the workout where you left it, rest timer included. The arrow at the top minimizes it. One suggested load and rep line appears per lift. For per-side prescriptions, **Log left and right** opens separate result fields.
 
+New to Setline? **Routines → Starter plans** has ready-made plans for two to six days a week, ordered by your setup answers, or choose **Build your own**. A plan’s workouts are ordinary routines you can edit or delete. **Exercise library** has 193 exercises, and you can add your own.
+
 **Routines** opens on **Schedule**. Choose **Edit schedule** to set your week start, switch to a rolling seven-day view, assign weekdays, set a rotation, or build a program block. Mark each program week and assign the versions containing your targets. Use **Move session** or **Skip session** on the calendar. A rotation advances when you finish its session with recorded sets or explicitly skip it. A missed day holds your place.
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
@@ -34,13 +36,13 @@ Use **Add progress photos** after finishing a workout, or link photos from the s
 
 ## Backups and sharing
 
-Open **Settings → Data portability** to export workout CSV, bodyweight CSV, or a versioned full backup. Restore previews the file and replaces the local profile only after confirmation. Full backups restore in the client that created them. Routine files work across iPhone and browser, and equivalent imports keep a single copy. Use **Share routine** or **Share workout summary** to see what you are about to share.
+Open **Settings → Your data → Export or restore**. **Use in another app** exports workouts and bodyweight as CSV in pounds or kilograms; the workout file follows the Strong app’s column layout. You can also export a versioned full backup, or a CSV with every recorded detail. Restore previews the file and replaces the local profile only after confirmation. Full backups restore in the client that created them. Routine files work across iPhone and browser, and equivalent imports keep a single copy. Use **Share routine** or **Share workout summary** to see what you are about to share.
 
-Full backups and account saves have optional controls for notes, bodyweight, readiness, forecasts, and device-photo references. On iPhone, the profile from setup (name, sex, birth date, height, body fat, experience and main goal) stays out of backup files unless you include it; signing in to an account always saves it. Photo files are excluded. References are off by default and may need relinking on another device. CSV uses kilograms, seconds, and meters, with separate columns for different kinds of load and side-specific results. Exported files contain readable data, so choose a private location for personal backups.
+Full backups and account saves have optional controls for notes, bodyweight, readiness, forecasts, and device-photo references. On iPhone, the profile from setup (name, sex, birth date, height, body fat, experience and main goal) stays out of backup files unless you include it; signing in to an account always saves it. Photo files are excluded. References are off by default and may need relinking on another device. The detailed CSV uses kilograms, seconds, and meters, with separate columns for different kinds of load and side-specific results. Exported files contain readable data, so choose a private location for personal backups.
 
 ## Accounts
 
-The iPhone app can sign in with email, Apple, or Google through your own Supabase project, recover by email or phone, and keep training data saved to the account. It works fully without one. [ACCOUNTS.md](ACCOUNTS.md) has the setup steps.
+The iPhone app can sign in with email, Apple, or Google through your own Supabase project, recover by email, and keep training data saved to the account. It works fully without one. [ACCOUNTS.md](ACCOUNTS.md) has the setup steps.
 
 The browser preview has a separate self-hosted account service with manual backups under **Settings → Account storage**.
 

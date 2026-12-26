@@ -142,8 +142,15 @@ struct LoggingExercisePicker: View {
             List {
                 ForEach(ExerciseLibraryQuery(name: search).results(catalog: model.catalog, custom: model.records.exercises,
                     preferences: model.records.exercisePreferences ?? [:])) { exercise in
-                    NavigationLink(exercise.name) {
+                    NavigationLink {
                         LoggingExerciseSetup(model: model, exercise: exercise, button: button, add: add, close: { dismiss() })
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(exercise.name)
+                            if let muscles = exercise.profile?.primary, !muscles.isEmpty {
+                                Text(muscles.map(\.label).joined(separator: ", ")).font(.caption).foregroundStyle(Palette.muted)
+                            }
+                        }
                     }
                 }
             }
@@ -194,6 +201,12 @@ private struct LoggingExerciseSetup: View {
         }
         .panelForm()
         .navigationTitle(exercise.name)
-        .onAppear { if exercise.profile != nil && exercise.profile?.equipmentKind == nil { choice = .bodyweight } }
+        .onAppear {
+            let usual = exercise.usualVariant(equipment: model.records.equipment)
+            choice = MeasurementChoice(usual.measurement)
+            if case .weightReps(let loadBasis, _) = usual.measurement { basis = loadBasis }
+            counting = usual.measurement.repCounting ?? .total
+            equipmentID = usual.equipment?.id
+        }
     }
 }

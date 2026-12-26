@@ -191,6 +191,7 @@ struct SetupWheel: View {
 /// A large tappable answer.
 struct SetupTile<Art: View>: View {
     let title: String
+    var note: String? = nil
     let selected: Bool
     var horizontal = false
     let choose: () -> Void
@@ -201,8 +202,11 @@ struct SetupTile<Art: View>: View {
         Button { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { choose() } } label: {
             layout {
                 art().accessibilityHidden(true)
-                Text(title).font(.headline).foregroundStyle(selected ? Palette.ink : Palette.text)
-                    .multilineTextAlignment(horizontal ? .leading : .center).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: horizontal ? .leading : .center, spacing: 3) {
+                    Text(title).font(.headline).foregroundStyle(selected ? Palette.ink : Palette.text)
+                    if let note { Text(note).font(.footnote).foregroundStyle(Palette.muted) }
+                }
+                .multilineTextAlignment(horizontal ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                 if horizontal { Spacer(minLength: 0) }
             }
             .padding(12).frame(maxWidth: .infinity, maxHeight: horizontal ? nil : .infinity).frame(minHeight: 60)
