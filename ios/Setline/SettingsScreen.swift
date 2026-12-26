@@ -24,7 +24,6 @@ struct SettingsScreen: View {
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
 
     var body: some View {
-        PageHeading(title: "Settings")
         AccountCard()
         ProfileCard(model: model, unit: $unit, start: model.isSample ? nil : startSetup)
         VStack(alignment: .leading, spacing: 12) {

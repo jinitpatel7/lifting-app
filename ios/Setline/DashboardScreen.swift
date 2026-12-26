@@ -10,7 +10,6 @@ struct DashboardScreen: View {
     var body: some View {
         let _ = scenePhase
         let today = WorkoutDate(Date()), summary = model.summary(on: today)
-        PageHeading(title: "Dashboard")
         DashboardVolumeCard(facts: summary.facts, settings: model.records.scheduleSettings, today: today, unit: unit)
         DashboardDials(streak: summary.streak, records: model.records)
         DashboardTrendCard(lift: summary.lifts.first, unit: unit)

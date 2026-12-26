@@ -8,7 +8,6 @@ struct HistoryScreen: View {
 
     var body: some View {
         @Bindable var router = router
-        PageHeading(title: "History")
         SelectionControl(label: "History view", selection: $router.history, options: HistoryTab.allCases, title: \.rawValue)
         switch router.history {
         case .overview: HistoryOverview(model: model, unit: unit, filter: $filter)
