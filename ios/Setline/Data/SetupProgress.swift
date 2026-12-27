@@ -53,17 +53,17 @@ enum SetupState: Equatable, RawRepresentable {
         }
     }
 
-    /// Before the first question, a profile that is already there means there is nothing to ask.
-    func settled(hasProfile: Bool) -> Self { hasProfile && (self == .account || self == .ready) ? .done : self }
+    /// Before the first question, saved data that is already there means there is nothing to ask.
+    func settled(hasData: Bool) -> Self { hasData && (self == .account || self == .ready) ? .done : self }
 
     /// `synced` means the account's data has arrived. `busy` covers sheets and open workouts, which setup must not interrupt.
-    func isShown(hasProfile: Bool, signedIn: Bool, synced: Bool, isSample: Bool, busy: Bool) -> Bool {
+    func isShown(hasData: Bool, signedIn: Bool, synced: Bool, isSample: Bool, busy: Bool) -> Bool {
         guard !isSample else { return false }
         switch self {
         case .none, .done: return false
         case .step: return true
-        case .account: return !hasProfile && !busy && signedIn && synced
-        case .ready: return !hasProfile && !busy && (!signedIn || synced)
+        case .account: return !hasData && !busy && signedIn && synced
+        case .ready: return !hasData && !busy && (!signedIn || synced)
         }
     }
 }

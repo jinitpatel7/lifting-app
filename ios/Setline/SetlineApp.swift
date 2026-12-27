@@ -78,15 +78,18 @@ struct SetlineRoot: View {
         .onChange(of: personal.records) { reminders.refresh(records: personal.records); account.recordsChanged() }
         .onChange(of: account.question?.id) { if account.question != nil, welcomed || personal.records != TrainingRecords(), !showsSample, router.sheet == nil, !router.workoutOpen { router.sheet = .account } }
         .onChange(of: account.user?.id) { if account.user != nil, setup == .ready { setup = .account } }
-        .onChange(of: personal.records.profile != nil, initial: true) { setup = setup.settled(hasProfile: personal.records.profile != nil) }
+        .onChange(of: hasData, initial: true) { setup = setup.settled(hasData: hasData) }
         .onChange(of: reminders.preferences) { reminders.refresh(records: personal.records) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             reminders.refresh(records: personal.records, force: true)
         }
     }
 
+    /// Anything saved, not only a profile: someone can skip every profile question and still have a plan and workouts.
+    private var hasData: Bool { personal.records != TrainingRecords() }
+
     private var setupShown: Bool {
-        personal.isReady && setup.isShown(hasProfile: personal.records.profile != nil, signedIn: account.user != nil,
+        personal.isReady && setup.isShown(hasData: hasData, signedIn: account.user != nil,
             synced: account.settled && account.activity == .idle && account.question == nil, isSample: showsSample,
             busy: router.sheet != nil || router.workoutOpen || personal.records.activeSession != nil)
     }
