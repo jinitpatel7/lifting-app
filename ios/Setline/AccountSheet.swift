@@ -120,7 +120,7 @@ final class AccountForm {
             defer { busy = false }
             do { try await work() }
             catch SupabaseError.cancelled {}
-            catch { message = error.localizedDescription; if let message { AccessibilityNotification.Announcement(message).post() } }
+            catch { Haptics.play(.error); message = error.localizedDescription; if let message { AccessibilityNotification.Announcement(message).post() } }
         }
     }
 }

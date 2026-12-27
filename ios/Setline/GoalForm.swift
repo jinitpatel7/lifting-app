@@ -84,7 +84,7 @@ struct GoalForm: View {
     private func save() {
         do {
             let goal = try draft.goal(goals: model.records.goals ?? [], summary: model.summary())
-            if model.saveGoal(goal) { return dismiss() }
+            if model.saveGoal(goal) { Haptics.play(.success); return dismiss() }
             // Shown here, so the app's own storage alert does not repeat it.
             problem = model.storageError
             model.storageError = nil

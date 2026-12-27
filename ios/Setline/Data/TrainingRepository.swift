@@ -60,7 +60,7 @@ enum TrainingDataError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedSchema(let version): "This training data needs a version of Setline that supports schema \(version)."
+        case .unsupportedSchema(let version): "This training data needs a version of Biggz that supports schema \(version)."
         case .invalidRecord(let reason), .unknownRecord(let reason), .conflictingRecord(let reason): reason
         case .activeSessionExists: "Finish the active workout before starting another."
         case .sessionFinished: "This workout is already complete."
@@ -499,7 +499,7 @@ final class TrainingRepository {
 
     func addPhotoReference(_ reference: DevicePhotoReference) throws {
         guard reference.location.isValid else {
-            throw TrainingDataError.invalidRecord("Use a Photos library identifier or a relative path in Setline’s local storage.")
+            throw TrainingDataError.invalidRecord("Use a Photos library identifier or a relative path in Biggz’s local storage.")
         }
         let subjectExists: Bool = switch reference.subject {
         case nil: true

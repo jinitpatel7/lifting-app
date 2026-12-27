@@ -12,7 +12,6 @@ struct WorkoutLogger: View {
     @State private var sheet: LoggerSheet?
     @State private var confirm: LoggerConfirm?
     @State private var notice: String?
-    @State private var logged = 0
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -34,7 +33,6 @@ struct WorkoutLogger: View {
             }
             .background(Palette.background.ignoresSafeArea())
             .foregroundStyle(Palette.text).tint(Palette.accent)
-            .sensoryFeedback(.success, trigger: logged)
             .sheet(item: $sheet) { present($0, session: session) }
             .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                 titleVisibility: .visible, presenting: confirm) { item in
@@ -71,7 +69,7 @@ struct WorkoutLogger: View {
             }
             .font(.footnote).foregroundStyle(Palette.muted).monospacedDigit()
             if !focus.open.isEmpty {
-                LoggerTrack(exercises: focus.open, current: focus.exercise?.id, row: focus.row?.id, name: { name($0, in: session) }) { show($0) }
+                LoggerTrack(exercises: focus.open, current: focus.exercise?.id, row: focus.row?.id, name: { name($0, in: session) }) { Haptics.play(.select); show($0) }
             }
         }
         .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8)
@@ -148,7 +146,7 @@ struct WorkoutLogger: View {
     }
 
     private func move(_ symbol: String, _ label: String, to id: UUID?) -> some View {
-        Button { if let id { show(id) } } label: {
+        Button { if let id { Haptics.play(.select); show(id) } } label: {
             Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).foregroundStyle(Palette.purple).disabled(id == nil).opacity(id == nil ? 0.3 : 1).accessibilityLabel(label)
@@ -163,7 +161,7 @@ struct WorkoutLogger: View {
             ForEach(exercise.rows) { row in
                 let result = session.performedSets.first { $0.id == row.id }
                 let detail = row.status == .skipped ? "Skipped" : result.map { LoggerText.result($0, unit: unit, effort: false).replacingOccurrences(of: " \(unit.rawValue)", with: "") } ?? ""
-                Button { show(exercise.id, set: row.id) } label: {
+                Button { Haptics.play(.select); show(exercise.id, set: row.id) } label: {
                     tab((row.purpose == .warmUp ? "W" : "") + String(exercise.number(of: row)), detail: detail, status: row.status, selected: row.id == current)
                 }
                 .buttonStyle(.plain)
@@ -303,6 +301,11 @@ struct WorkoutLogger: View {
 
     private func change(_ session: WorkoutSession, _ action: WorkoutLogChange) {
         notice = nil
+        switch action {
+        // Typing stays quiet, and finishing a set has its own feel.
+        case .complete, .editSet, .editRest, .sessionNotes, .exerciseNotes, .trackRest: break
+        default: Haptics.play(.tap)
+        }
         withAnimation(calm ? nil : .easeOut(duration: 0.2)) { model.logChange(session.id, action) }
     }
 
@@ -319,9 +322,9 @@ struct WorkoutLogger: View {
     private func complete(_ session: WorkoutSession, exercise: WorkoutExerciseLog, row: WorkoutSetRow) {
         change(session, .complete(exercise.id, row.id, unit))
         guard model.storageError == nil else { return }
-        logged += 1
         // Stay on this exercise while it has sets left. Supersets and finished exercises follow the plan.
         let left = model.records.activeSession?.workoutLog?.exercises.first { $0.id == exercise.id }?.rows.contains { $0.status == .pending } == true
+        Haptics.play(left ? .setLogged : .exerciseDone)
         let grouped = session.plan.groups?.contains { $0.exerciseIDs.contains(exercise.id) } == true
         show(left && !grouped ? exercise.id : nil)
     }

@@ -48,7 +48,7 @@ final class WorkoutReminderCoordinator: ObservableObject {
             _ = try await center.requestAuthorization(options: [.alert, .sound])
             queue(latestPlan, force: true)
         } catch {
-            self.error = "Setline couldn’t request notification permission. Try again."
+            self.error = "Biggz couldn’t request notification permission. Try again."
         }
     }
 
@@ -97,7 +97,7 @@ final class WorkoutReminderCoordinator: ObservableObject {
                 try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
             } catch {
                 center.removePendingNotificationRequests(withIdentifiers: [reminder.id])
-                issue = "Some reminders couldn’t be scheduled. Reopen Setline to retry."
+                issue = "Some reminders couldn’t be scheduled. Reopen Biggz to retry."
             }
         }
         let delivered = await center.deliveredNotifications().map { $0.request.identifier }

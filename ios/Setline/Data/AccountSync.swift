@@ -212,7 +212,7 @@ enum AccountSyncResult: Equatable {
 final class AccountSyncEngine {
     enum Failure: Error, LocalizedError {
         case storage
-        var errorDescription: String? { "Setline can't read its data on this iPhone." }
+        var errorDescription: String? { "Biggz can't read its data on this iPhone." }
     }
     private let client: SupabaseClient
     let folder: AccountFolder

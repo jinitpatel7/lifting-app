@@ -194,7 +194,7 @@ extension TrainingModel {
     func routineProblem(unless saved: Bool) -> String? {
         if saved { return nil }
         defer { storageError = nil }
-        return storageError ?? "Setline couldn’t save your change."
+        return storageError ?? "Biggz couldn’t save your change."
     }
 }
 

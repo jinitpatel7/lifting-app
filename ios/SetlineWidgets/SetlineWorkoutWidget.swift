@@ -30,7 +30,7 @@ struct SetlineWorkoutWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Setline", systemImage: "dumbbell.fill").font(.headline)
+                    Label("Biggz", systemImage: "dumbbell.fill").font(.headline)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     WorkoutActivityTimer(state: context.state)
@@ -42,12 +42,12 @@ struct SetlineWorkoutWidget: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: "dumbbell.fill").accessibilityLabel("Setline workout")
+                Image(systemName: "dumbbell.fill").accessibilityLabel("Biggz workout")
             } compactTrailing: {
                 if context.state.timer != nil { WorkoutActivityTimer(state: context.state).frame(maxWidth: 52) }
                 else { Image(systemName: context.state.paused ? "pause.fill" : "figure.strengthtraining.traditional") }
             } minimal: {
-                Image(systemName: "dumbbell.fill").accessibilityLabel("Setline workout")
+                Image(systemName: "dumbbell.fill").accessibilityLabel("Biggz workout")
             }
             .widgetURL(context.state.openURL)
         }

@@ -87,7 +87,7 @@ struct WeeklyAnalytics {
 }
 
 enum WorkoutAnalytics {
-    static let formulaHelp = "Epley uses load × (1 + reps ÷ 30) for 2–10 reps. A single uses its recorded load. Setline estimates only bilateral free-weight working sets. The estimate assumes a hard set and varies with effort, technique, and exercise."
+    static let formulaHelp = "Epley uses load × (1 + reps ÷ 30) for 2–10 reps. A single uses its recorded load. Biggz estimates only bilateral free-weight working sets. The estimate assumes a hard set and varies with effort, technique, and exercise."
     static let study = URL(string: "https://efyc.fahce.unlp.edu.ar/article/download/efyce222/15809?inline=1")
 
     struct ProgramContext {

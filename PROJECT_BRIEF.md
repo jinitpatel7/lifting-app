@@ -1,8 +1,8 @@
-# Setline project brief
+# Biggz project brief
 
 ## Product and stage
 
-Setline helps experienced lifters follow their own routines, record performance, and review exercise-specific progress. Workouts are always authored by the lifter. The latest passes activate the workout score and add evidence-based progression decisions. **View sample data** opens the separately stored sample week anchored on November 17, 2026.
+Biggz helps experienced lifters follow their own routines, record performance, and review exercise-specific progress. Workouts are always authored by the lifter. The latest passes activate the workout score and add evidence-based progression decisions. **View sample data** opens the separately stored sample week anchored on November 17, 2026.
 
 - **Today / Log** shows the training week or a rolling seven-day window. It distinguishes planned, active, completed, skipped, missed, and moved sessions. It also offers daily bodyweight, optional readiness, front/back muscle maps, and an expandable workout score proposal.
 - **Routines** creates, edits, duplicates, categorizes, and schedules manually authored plans. It shows the current plan and its saved version history, and opens the Exercise Library.

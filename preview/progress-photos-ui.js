@@ -3,7 +3,7 @@ import { photosOn, readDevicePhoto } from './device-photos.js';
 
 const button = (title, action, value = '') => `<button type="button" class="secondary" data-action="photos-${action}" data-value="${html(value)}">${title}</button>`;
 const preview = (link) => `<div class="photo-preview" data-photo-preview="${html(link.id)}"><p>Loading photo</p></div>`;
-const privacy = '<p class="builder-hint">Setline stores file links. Your device’s photo-sync settings separately control whether originals are kept in your personal cloud library.</p>';
+const privacy = '<p class="builder-hint">Biggz stores file links. Your device’s photo-sync settings separately control whether originals are kept in your personal cloud library.</p>';
 
 export function renderPhotoArea(links, day, sessionID, canLink = true) {
   const relevant = photosOn(links, day).filter(link => link.sessionID === sessionID);
@@ -22,7 +22,7 @@ export function renderManagePhotos(links, context, supported) {
       ${context.pendingRemove === link.id ? '<p>Remove this link? The original file stays on your device.</p>' +
         button('Confirm remove link', 'confirm-remove', link.id) + button('Cancel removal', 'cancel-remove') : button('Remove link', 'remove', link.id)}</div>`).join('')}
     ${relevant.length ? '' : '<p class="builder-hint">No linked progress photos.</p>'}
-    ${privacy}<p class="builder-hint">Photo content is excluded from Setline exports and sharing.</p>
+    ${privacy}<p class="builder-hint">Photo content is excluded from Biggz exports and sharing.</p>
     <p id="photo-error" class="entry-error" role="alert"></p>
     ${context.returnToFinish ? button('Back to workout summary', 'back-finish', context.sessionID) : ''}
   </div>`;

@@ -12,7 +12,7 @@ export function createDevicePhotoStore(indexedDB, currentScope = () => null) {
       request.onupgradeneeded = () => request.result.createObjectStore(storeName, { keyPath: 'id' });
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Close other Setline tabs and reopen photo links.'));
+      request.onblocked = () => reject(new Error('Close other Biggz tabs and reopen photo links.'));
     });
   }
   async function transaction(mode, work) {

@@ -243,7 +243,7 @@ export function parseDataFile(source) {
 }
 
 export function validateBackup(file) {
-  require(file?.format === 'setline-backup' && file.version === 1, 'This Setline backup version is unsupported.');
+  require(file?.format === 'setline-backup' && file.version === 1, 'This Biggz backup version is unsupported.');
   require(file.platform === 'preview', 'This backup was made for the iPhone app. Restore it there.');
   require(dateTime(file.createdAt) && object(file.payload), 'The backup header is invalid.');
   const { plans, weights, library, preferences, photos } = file.payload;
@@ -350,7 +350,7 @@ export function routineFile(version, includeNotes = false, lookup = () => null) 
 }
 
 export function validateRoutine(file) {
-  require(file?.format === 'setline-routine' && file.version === 1, 'This Setline routine file is unsupported.');
+  require(file?.format === 'setline-routine' && file.version === 1, 'This Biggz routine file is unsupported.');
   validatePlan(file);
   return file;
 }

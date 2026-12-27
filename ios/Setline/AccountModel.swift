@@ -16,7 +16,7 @@ extension TrainingModel: AccountLocalData {
         guard !isSample, updateUserData({ try $0.restoreBackup(backup) }) else {
             let reason = storageError
             storageError = nil
-            throw TrainingDataError.invalidRecord(reason ?? "Setline couldn't save the account's data on this iPhone.")
+            throw TrainingDataError.invalidRecord(reason ?? "Biggz couldn't save the account's data on this iPhone.")
         }
         guard let settings else { return }
         let defaults = UserDefaults.standard
@@ -182,6 +182,7 @@ final class AccountModel {
         needsSignIn = false
         restored = true
         self.user = user
+        Haptics.play(.success)
         await sync()
     }
 

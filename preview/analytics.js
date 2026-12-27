@@ -8,7 +8,7 @@ export const dashboardStats = { workouts: 'Workouts with logged sets', sets: 'Wo
   volume: 'Free-weight and added-load volume', duration: 'Logged exercise duration', distance: 'Logged distance' };
 export const analyticsDefaults = { visible: Object.keys(metrics), dashboard: ['workouts', 'plan'],
   plateauEnabled: true, plateauMetric: 'estimate', plateauSessions: 4, plateauPercent: 2, breakDays: 14 };
-export const estimateHelp = 'Epley uses load × (1 + reps ÷ 30) for 2–10 reps. A single uses its recorded load. Setline estimates only bilateral free-weight working sets. The estimate assumes a hard set and varies with effort, technique, and exercise.';
+export const estimateHelp = 'Epley uses load × (1 + reps ÷ 30) for 2–10 reps. A single uses its recorded load. Biggz estimates only bilateral free-weight working sets. The estimate assumes a hard set and varies with effort, technique, and exercise.';
 export const estimateSource = 'https://efyc.fahce.unlp.edu.ar/article/download/efyce222/15809?inline=1';
 export const normalizedAnalytics = settings => ({ ...analyticsDefaults, ...settings });
 

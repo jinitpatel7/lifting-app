@@ -38,7 +38,7 @@ enum SupabaseError: Error, Equatable, LocalizedError {
         case .invalidResponse: return "The account service sent an unexpected reply."
         case .badCallback: return "Google sign-in didn't finish. Try again."
         case .cancelled: return nil
-        case .unsupportedBackup: return "Update Setline to use this account's data."
+        case .unsupportedBackup: return "Update Biggz to use this account's data."
         case .service(let code, let status):
             switch code {
             case "invalid_credentials": return "That email or password is wrong."

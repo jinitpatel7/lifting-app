@@ -185,9 +185,9 @@ function renderHeader() {
   const destination = theme() === 'dark' ? 'light' : 'dark';
   header.innerHTML = `
     <div class="topbar-inner">
-      <a class="brand" href="#today" aria-label="Setline home">
+      <a class="brand" href="#today" aria-label="Biggz home">
         <span class="brand-mark">${icon('mark', 23)}</span>
-        <span>Setline<span class="brand-dot">.</span></span>
+        <span>Biggz<span class="brand-dot">.</span></span>
       </a>
       <div class="top-actions">
         ${catalog.length ? `<button type="button" class="sample${state.sampleMode ? ' is-on' : ''}" data-action="sample-mode"

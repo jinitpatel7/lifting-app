@@ -28,7 +28,7 @@ struct MainTabBar: View {
             }
             .allowsHitTesting(false)
         }
-        .sensoryFeedback(.selection, trigger: taps)
+        .haptic(.select, trigger: taps)
         #if DEBUG
         .modifier(BarPreview())
         #endif

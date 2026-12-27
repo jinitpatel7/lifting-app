@@ -11,7 +11,7 @@ struct LoadingScreen: View {
     var body: some View {
         VStack(spacing: 18) {
             barbell.frame(maxWidth: 400)
-            Text("Setline").font(.panel(32, relativeTo: .largeTitle).weight(.bold)).foregroundStyle(Palette.ink)
+            Text("Biggz").font(.panel(32, relativeTo: .largeTitle).weight(.bold)).foregroundStyle(Palette.ink)
             Rectangle().fill(Palette.strong).frame(width: 192, height: 6)
                 .overlay(alignment: .leading) { Rectangle().fill(Palette.mark).frame(width: 192 * fill) }
             Text("Loading your log").font(.callout).foregroundStyle(Palette.text)
@@ -20,7 +20,7 @@ struct LoadingScreen: View {
         .background { LoadingGrid().ignoresSafeArea() }
         .contentShape(Rectangle())
         .onTapGesture(perform: finish)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Setline is loading").accessibilityHint("Skips the intro")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Biggz is loading").accessibilityHint("Skips the intro")
         .accessibilityAddTraits(.isButton).accessibilityAction { finish() }
         .task { await play() }
     }
@@ -32,6 +32,7 @@ struct LoadingScreen: View {
         try? await Task.sleep(for: .milliseconds(350))
         for count in 1...3 {
             withAnimation(.timingCurve(0.2, 0.9, 0.3, 1, duration: 0.4)) { loaded = count }
+            Haptics.play(.tick)
             try? await Task.sleep(for: .milliseconds(170))
         }
         try? await Task.sleep(for: .milliseconds(400))

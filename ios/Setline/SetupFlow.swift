@@ -36,7 +36,7 @@ struct SetupFlow: View {
         .frame(maxWidth: 520).frame(maxWidth: .infinity)
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(Palette.text)
-        .sensoryFeedback(.success, trigger: saved)
+        .haptic(.success, trigger: saved)
         .onAppear { if state != .step(step) { state = .step(step) } }
         .onChange(of: unit) { draft = SetupDraft(records: model.records, unit: unit) }
     }

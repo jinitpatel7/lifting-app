@@ -203,12 +203,11 @@ struct LoggerStepper: View {
     }
 
     private func button(_ symbol: String, _ verb: String, _ next: String?) -> some View {
-        Button { if let next, next != value { set(next) } } label: {
+        Button { if let next, next != value { Haptics.play(.select); set(next) } } label: {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(Palette.purple)
                 .frame(width: 58, height: 54).background(Palette.lavender, in: RoundedRectangle(cornerRadius: panelRadius)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(next == nil).opacity(next == nil ? 0.4 : 1)
-        .sensoryFeedback(.selection, trigger: value)
         .accessibilityLabel("\(verb) \(label.lowercased())")
     }
 }

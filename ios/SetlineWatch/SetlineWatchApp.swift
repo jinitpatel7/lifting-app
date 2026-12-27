@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 @main
 @MainActor
@@ -34,6 +35,7 @@ private struct WatchWorkoutView: View {
                         Text(workout.name).font(.headline)
                         Text("\(workout.completedSets) logged · \(workout.pendingSets) left")
                             .font(.caption).foregroundStyle(.secondary)
+                            .sensoryFeedback(.success, trigger: workout.completedSets)
                         if workout.paused { Text("Workout paused on iPhone").font(.caption) }
                     }
                     if let timer = workout.timer {
@@ -58,7 +60,7 @@ private struct WatchWorkoutView: View {
                             }
                         }
                     } else if workout.pendingSets > 0 {
-                        Text("Open Setline on iPhone to review the remaining sets.").font(.caption)
+                        Text("Open Biggz on iPhone to review the remaining sets.").font(.caption)
                     }
                     Section {
                         Button(workout.pendingSets > 0 ? "End early" : "Finish workout") {
@@ -75,7 +77,7 @@ private struct WatchWorkoutView: View {
                             }
                     }
                 } else {
-                    Text(connection.outbox.state == nil ? "Open Setline on your iPhone to sync a workout." :
+                    Text(connection.outbox.state == nil ? "Open Biggz on your iPhone to sync a workout." :
                         "No active workout. Start one on your iPhone.")
                 }
                 Section {
@@ -85,7 +87,7 @@ private struct WatchWorkoutView: View {
                     Button(waiting ? "Retry sync" : "Refresh") { connection.refresh() }
                 }
             }
-            .navigationTitle("Setline")
+            .navigationTitle("Biggz")
         }
     }
 
@@ -111,6 +113,11 @@ private struct WatchRestTimer: View {
             let now = Date()
             Text(timerInterval: now...max(now, deadline), countsDown: true)
                 .monospacedDigit()
+                .task(id: deadline) {
+                    let left = deadline.timeIntervalSinceNow
+                    guard left > 0, (try? await Task.sleep(for: .seconds(left))) != nil else { return }
+                    WKInterfaceDevice.current().play(.notification)
+                }
         } else if let remaining = timer.pausedSecondsRemaining {
             Text("Paused · \(remaining) sec").monospacedDigit()
         }
@@ -176,7 +183,7 @@ private struct WatchSetEditor: View {
                     if connection.outbox.pending != nil { dismiss() }
                 }.disabled(!valid || connection.outbox.pending != nil)
             }
-        }.navigationTitle(set.exerciseName)
+        }.navigationTitle(set.exerciseName).sensoryFeedback(.selection, trigger: input.reps)
     }
 
     private var isCurrent: Bool { cursor == connection.outbox.state?.cursor }

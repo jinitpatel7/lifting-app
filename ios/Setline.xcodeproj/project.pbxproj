@@ -151,6 +151,7 @@
 		100000000000000000009036 /* StarterPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009035 /* StarterPlans.swift */; };
 		100000000000000000009038 /* StarterPlansScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009037 /* StarterPlansScreen.swift */; };
 		100000000000000000009040 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009039 /* Assets.xcassets */; };
+		100000000000000000009042 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009041 /* Haptics.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -166,6 +167,7 @@
 /* Begin PBXFileReference section */
 		100000000000000000000201 /* SetlineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineApp.swift; sourceTree = "<group>"; };
 		100000000000000000000202 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		100000000000000000009041 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		100000000000000000000203 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		100000000000000000000210 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000211 /* TrainingRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TrainingRecords.swift; path = Data/TrainingRecords.swift; sourceTree = "<group>"; };
@@ -383,6 +385,7 @@
 				100000000000000000002001 /* AppRouter.swift */,
 				100000000000000000000201 /* SetlineApp.swift */,
 				100000000000000000000202 /* Models.swift */,
+				100000000000000000009041 /* Haptics.swift */,
 				100000000000000000000203 /* Design.swift */,
 				100000000000000000000211 /* TrainingRecords.swift */,
 				100000000000000000000212 /* TrainingRepository.swift */,
@@ -593,6 +596,7 @@
 				100000000000000000002002 /* AppRouter.swift in Sources */,
 				100000000000000000000101 /* SetlineApp.swift in Sources */,
 				100000000000000000000102 /* Models.swift in Sources */,
+				100000000000000000009042 /* Haptics.swift in Sources */,
 				100000000000000000000103 /* Design.swift in Sources */,
 				100000000000000000000110 /* TrainingRecords.swift in Sources */,
 				100000000000000000000111 /* TrainingRepository.swift in Sources */,
@@ -679,7 +683,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Setline/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				MARKETING_VERSION = 0.1.0;
@@ -699,7 +703,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Setline/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				MARKETING_VERSION = 0.1.0;
@@ -745,7 +749,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SetlineWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).watchkitapp";
 				PRODUCT_NAME = "Setline Watch";
@@ -766,7 +770,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SetlineWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SETLINE_PHONE_BUNDLE_IDENTIFIER).watchkitapp";
 				PRODUCT_NAME = "Setline Watch";
@@ -787,7 +791,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SetlineWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 0.1.0;
@@ -810,7 +814,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SetlineWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				INFOPLIST_KEY_CFBundleDisplayName = Biggz;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 0.1.0;

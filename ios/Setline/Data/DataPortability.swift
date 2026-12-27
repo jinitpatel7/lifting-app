@@ -74,7 +74,7 @@ struct SetlineBackup: Codable {
         guard bytes.count <= sizeLimit else { throw TrainingDataError.invalidRecord("Choose a file up to 20 MB.") }
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: bytes), header.format == "setline-backup", header.version == 1 else {
-            throw TrainingDataError.invalidRecord("This Setline backup version is unsupported.")
+            throw TrainingDataError.invalidRecord("This Biggz backup version is unsupported.")
         }
         guard header.platform == "ios" else { throw TrainingDataError.invalidRecord("This backup was made for the browser preview. Restore it there.") }
         guard let backup = try? decoder.decode(Self.self, from: bytes),

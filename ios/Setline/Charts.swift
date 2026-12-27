@@ -89,6 +89,7 @@ private extension View {
                 Rectangle().fill(.clear).contentShape(Rectangle()).gesture(SpatialTapGesture().onEnded { tap in
                     guard let anchor = proxy.plotFrame else { return }
                     let frame = geometry[anchor]
+                    Haptics.play(.select)
                     select(CGPoint(x: tap.location.x - frame.minX, y: tap.location.y - frame.minY), proxy, frame)
                 })
             }

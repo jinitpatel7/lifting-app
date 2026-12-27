@@ -263,7 +263,7 @@ private struct SetupWeekly: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Workouts per week").accessibilityValue("\(count)")
         .accessibilityAdjustableAction { count = min(7, max(1, count + ($0 == .increment ? 1 : -1))) }
-        .sensoryFeedback(.selection, trigger: count)
+        .haptic(.select, trigger: count)
     }
 
     private func bar(_ value: Int) -> some View {
