@@ -13,7 +13,7 @@ const A = 'aaaaaaaa-0000-4000-8000-000000000001', B = 'bbbbbbbb-0000-4000-8000-0
 await db.exec(`
   create role anon nologin; create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;
   -- Supabase projects have granted new public objects to both roles by default. The migration must undo that.
@@ -27,7 +27,12 @@ await db.exec(`
   set role project_owner;
 `)
 await db.exec(readFileSync(new URL('./migrations/20261226000000_training_snapshots.sql', import.meta.url), 'utf8'))
-await db.exec('reset role')
+// Stand-ins for Vault and pg_net, which PGlite does not have.
+await db.exec(`reset role;
+  create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+  create schema net; create table net.sent (url text, body jsonb, headers jsonb);
+  create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$ insert into net.sent values (url, body, headers); select 1::bigint $$;`)
+await db.exec(readFileSync(new URL('./migrations/20261227000000_welcome_email.sql', import.meta.url), 'utf8').replace('create extension if not exists pg_net;', ''))
 
 const as = (role, user, sql, values) => db.transaction(async tx => {
   await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user ?? ''])
@@ -96,5 +101,24 @@ await test('a token that outlives its account cannot save', async () => assert.r
 await test('function settings are pinned', async () => {
   const { rows } = await db.query(`select proname, prosecdef, proconfig from pg_proc where proname in ('delete_account', 'save_training_snapshot') order by 1`)
   assert.deepEqual(rows.map(r => [r.prosecdef, r.proconfig]), [[true, ['search_path=""']], [false, ['search_path=""']]])
+})
+await test('one welcome email is queued when an address is first confirmed', async () => {
+  const C = 'cccccccc-0000-4000-8000-000000000003', D = 'dddddddd-0000-4000-8000-000000000004'
+  const sent = async () => (await db.query('select * from net.sent')).rows
+  await db.query('insert into auth.users values ($1, $2, null)', [C, 'c@example.com'])
+  await db.query('update auth.users set email_confirmed_at = now() where id = $1', [C])
+  assert.equal((await sent()).length, 0, 'Nothing is sent before Vault is filled in.')
+  await db.exec(`insert into vault.decrypted_secrets values ('welcome_email_url', 'https://example.com/welcome'), ('welcome_email_secret', 'shh');
+    update auth.users set email_confirmed_at = null where id = '${C}'`)
+  assert.equal((await sent()).length, 0)
+  await db.query('update auth.users set email_confirmed_at = now() where id = $1', [C])
+  await db.query('update auth.users set email_confirmed_at = now(), email = $2 where id = $1', [C, 'new@example.com'])
+  await db.query('insert into auth.users values ($1, $2, now())', [D, 'd@example.com'])
+  assert.deepEqual((await sent()).map(r => r.body.email), ['c@example.com', 'd@example.com'])
+  assert.equal((await sent())[0].headers['x-welcome-secret'], 'shh')
+})
+await test('a failing welcome email never blocks a sign-up', async () => {
+  await db.exec('drop function net.http_post')
+  await db.query('insert into auth.users values ($1, $2, now())', ['eeeeeeee-0000-4000-8000-000000000005', 'e@example.com'])
 })
 console.log(`${count} checks passed`)
