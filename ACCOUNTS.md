@@ -26,6 +26,17 @@ This repository is public. Only the project address and the **publishable** key 
 
 Leave any setting that requires the current password for a password change off. Password reset cannot work with it.
 
+### Welcome email
+
+Optional. A person gets one email when their address is first confirmed. If it cannot be sent, signing up still works.
+
+1. Deploy `supabase/functions/welcome-email` with **Verify JWT** off. The function checks its own shared secret.
+2. Give the function these secrets: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, and a long random `WELCOME_SECRET`. It connects on port 465, because Supabase functions cannot use 587.
+3. Run [the welcome email migration](supabase/migrations/20261227000000_welcome_email.sql) in the **SQL Editor**.
+4. In **Vault**, add `welcome_email_url` with the function's address and `welcome_email_secret` with the same `WELCOME_SECRET`.
+
+When you change the email sender, update it in both **SMTP Settings** and the function secrets.
+
 ## 4. Sign in with Apple
 
 Needs a paid Apple Developer membership.
