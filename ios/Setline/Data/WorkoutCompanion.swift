@@ -2,6 +2,8 @@ import Foundation
 
 enum WorkoutEntryRoute: Equatable, Sendable {
     case active
+    /// From the welcome email: Today, or the open workout if there is one.
+    case start
     case scheduled(WorkoutDate)
 
     init?(_ url: URL) {
@@ -10,6 +12,8 @@ enum WorkoutEntryRoute: Equatable, Sendable {
               parts.password == nil, parts.port == nil, parts.query == nil, parts.fragment == nil else { return nil }
         if parts.percentEncodedPath == "/active" {
             self = .active
+        } else if parts.percentEncodedPath == "/start" {
+            self = .start
         } else if parts.percentEncodedPath.hasPrefix("/scheduled/"),
                   let day = WorkoutDate(String(parts.percentEncodedPath.dropFirst("/scheduled/".count))) {
             self = .scheduled(day)
@@ -22,6 +26,8 @@ enum WorkoutEntryRoute: Equatable, Sendable {
         switch self {
         case .active:
             return WorkoutLockScreenState.activeWorkoutURL
+        case .start:
+            return URL(string: "setline://workout/start")!
         case .scheduled(let day):
             var parts = URLComponents()
             parts.scheme = "setline"

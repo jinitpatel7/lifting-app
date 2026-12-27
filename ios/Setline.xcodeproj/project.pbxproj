@@ -150,6 +150,7 @@
 		100000000000000000009034 /* MainTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009033 /* MainTabBar.swift */; };
 		100000000000000000009036 /* StarterPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009035 /* StarterPlans.swift */; };
 		100000000000000000009038 /* StarterPlansScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009037 /* StarterPlansScreen.swift */; };
+		100000000000000000009040 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000009039 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -211,6 +212,7 @@
 		100000000000000000000257 /* SetlineWorkoutWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetlineWorkoutWidget.swift; sourceTree = "<group>"; };
 		100000000000000000000254 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		100000000000000000000258 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		100000000000000000009039 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../Assets.xcassets; sourceTree = "<group>"; };
 		100000000000000000000255 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		100000000000000000000256 /* Setline Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Setline Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000259 /* SetlineWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SetlineWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -427,6 +429,7 @@
 		100000000000000000000403 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				100000000000000000009039 /* Assets.xcassets */,
 				100000000000000000009029 /* Outfit.ttf */,
 				100000000000000000009027 /* Outfit-OFL.txt */,
 				100000000000000000009025 /* BodyMapAtlas.json */,
@@ -499,6 +502,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000009040 /* Assets.xcassets in Resources */,
 				100000000000000000009030 /* Outfit.ttf in Resources */,
 				100000000000000000009028 /* Outfit-OFL.txt in Resources */,
 				100000000000000000009026 /* BodyMapAtlas.json in Resources */,
@@ -670,6 +674,7 @@
 		100000000000000000000801 /* Debug */ = {
 			isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000009001 /* Setline.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -689,6 +694,7 @@
 		100000000000000000000802 /* Release */ = {
 			isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000009001 /* Setline.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
