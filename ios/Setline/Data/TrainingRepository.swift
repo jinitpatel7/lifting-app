@@ -287,7 +287,10 @@ final class TrainingRepository {
     private func appendVersion(_ version: RoutineVersion, at index: Int?) throws {
         try commit { next in
             next.routineVersions.append(version)
-            if let index { next.routines[index].currentVersionID = version.id }
+            if let index {
+                next.followEdit(from: next.routines[index].currentVersionID, to: version.id, today: WorkoutDate(version.createdAt))
+                next.routines[index].currentVersionID = version.id
+            }
             else { next.routines.append(RoutineRecord(id: version.routineID, createdAt: version.createdAt, currentVersionID: version.id)) }
         }
     }
@@ -839,6 +842,7 @@ extension TrainingRepository {
         try commit { records in
             records.routineVersions.append(updated)
             records.routines[routinePosition].currentVersionID = updated.id
+            records.followEdit(from: current.id, to: updated.id, today: WorkoutDate(date))
             records.sessions[sessionPosition].routineUpdateBaseID = updated.id
         }
         return updated

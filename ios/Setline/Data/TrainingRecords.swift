@@ -307,7 +307,7 @@ struct WorkoutSession: Codable, Equatable, Identifiable {
 struct ScheduledWorkout: Codable, Equatable, Identifiable {
     var id = UUID()
     var localDate: WorkoutDate
-    let routineVersionID: UUID
+    var routineVersionID: UUID
     var programBlockID: UUID? = nil
     var createdAt = Date()
     var sourceKey: String? = nil

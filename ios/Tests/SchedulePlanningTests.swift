@@ -82,4 +82,73 @@ final class SchedulePlanningTests: XCTestCase {
             XCTAssertEqual(session.plan.exercises[0].prescription.reps?.minimum, 3)
         }
     }
+
+    func testEditingARoutineMovesUpcomingDaysToTheNewVersion() async throws {
+        try await MainActor.run {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SetlineEdit-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = TrainingFiles(directory: directory)
+            let exercise = Exercise(name: "Press")
+            let store = try TrainingRepository(files: files, catalog: [exercise])
+            let start = try XCTUnwrap(WorkoutDate("2026-11-16")), today = start.offset(7)
+            func noon(_ day: WorkoutDate) -> Date { day.localNoon }
+            @MainActor func save(_ id: UUID, _ name: String, reps: Int, on day: WorkoutDate) throws -> RoutineVersion {
+                let row = PlannedExercise(variant: ExerciseVariant(exercise: exercise, equipment: nil, measurement: .bodyweight(reps: .total)),
+                    prescription: SetPrescription(sets: 1, reps: RepRange(minimum: reps, maximum: reps)))
+                return try store.saveRoutine(id: id, name: name, exercises: [row], at: noon(day))
+            }
+            let pressID = UUID(), otherID = UUID()
+            let original = try save(pressID, "Press", reps: 5, on: start)
+            let other = try save(otherID, "Other", reps: 5, on: start)
+            try store.assignWeekday(WeekdayAssignment(weekday: start.weekday, versionID: original.id, start: start))
+            try store.saveRotation(RoutineRotation(start: start, interval: 1, versionIDs: [other.id, original.id]), today: start)
+            let block = ProgramBlock(name: "Block", firstDay: start, lastDay: start.offset(27))
+            try store.addProgramBlock(block)
+            let program = ScheduledWorkout(localDate: today.offset(2), routineVersionID: original.id, programBlockID: block.id)
+            let single = ScheduledWorkout(localDate: today.offset(2), routineVersionID: original.id)
+            let missed = ScheduledWorkout(localDate: today.offset(-2), routineVersionID: original.id)
+            for entry in [program, single, missed] { try store.addScheduledWorkout(entry) }
+
+            // Finish today's weekday workout and skip a rotation step, then edit.
+            @MainActor func slots(_ day: WorkoutDate, _ prefix: String) -> [ScheduleOccurrence] {
+                store.records.scheduled(on: [day], today: today).filter { ($0.record?.sourceKey ?? $0.id).hasPrefix(prefix) }
+            }
+            let due = try XCTUnwrap(slots(today, "weekday").first)
+            let session = try store.startScheduled(due.id, on: today, at: noon(today))
+            try store.finishSession(session.id, early: true, at: noon(today).addingTimeInterval(60))
+            let step = try XCTUnwrap(slots(today, "rotation").first)
+            XCTAssertEqual(step.versionID, other.id)
+            try store.skipSchedule(step.id, on: today, today: today)
+
+            let edited = try save(pressID, "Press", reps: 8, on: today)
+            XCTAssertEqual(slots(today, "weekday").map(\.status), [.completed], "A finished day is not due again.")
+            XCTAssertEqual(slots(today, "weekday").map(\.versionID), [original.id])
+            XCTAssertEqual(slots(start, "weekday").map(\.versionID), [original.id])
+            XCTAssertEqual(slots(today.offset(7), "weekday").map(\.versionID), [edited.id])
+            XCTAssertEqual(slots(today.offset(1), "rotation").map(\.versionID), [edited.id], "The rotation keeps its place.")
+            @MainActor func version(_ entry: ScheduledWorkout) -> UUID? { store.records.schedule.first { $0.id == entry.id }?.routineVersionID }
+            XCTAssertEqual(version(single), edited.id)
+            XCTAssertEqual(version(program), original.id)
+            XCTAssertEqual(version(missed), original.id)
+
+            // A second edit the same day and one a week later keep each day's own plan.
+            let again = try save(pressID, "Press", reps: 10, on: today)
+            let later = try save(pressID, "Press", reps: 12, on: today.offset(8))
+            let rule = try XCTUnwrap(store.records.weekdayRules?.first)
+            XCTAssertEqual([start, today.offset(7), today.offset(14)].map(rule.versionID(on:)), [original.id, again.id, later.id])
+
+            // An older version picked on purpose stays put.
+            try store.assignWeekday(WeekdayAssignment(weekday: today.offset(3).weekday, versionID: original.id, start: today))
+            _ = try save(pressID, "Press", reps: 15, on: today.offset(9))
+            XCTAssertEqual(store.records.weekdayRules?.last?.versionID, original.id)
+            try SetlineBackup.validate(TrainingRepository(files: files, catalog: [exercise]).records)
+        }
+    }
+}
+
+private extension WorkoutDate {
+    var localNoon: Date {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) ?? .distantPast
+    }
 }
