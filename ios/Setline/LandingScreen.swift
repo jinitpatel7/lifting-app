@@ -18,7 +18,7 @@ struct LandingScreen: View {
             ScrollView {
                 VStack(spacing: 14) {
                     LandingDial().frame(maxWidth: 360).frame(minHeight: 210, maxHeight: .infinity)
-                    Text("Setline").font(.panel(44, relativeTo: .largeTitle).weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                    Text("Biggz").font(.panel(44, relativeTo: .largeTitle).weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                     controls
                 }
                 .padding(.horizontal, 20).padding(.vertical, 12)

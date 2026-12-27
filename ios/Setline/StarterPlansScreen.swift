@@ -155,6 +155,7 @@ private struct StarterPlanDetails: View {
         let weekdays = scheduling ? chosen : nil
         problem = model.routineProblem(unless: model.addStarterPlan(plan, weekdays: weekdays))
         guard problem == nil else { return }
+        Haptics.play(.success)
         router.scheduleDay = nil
         router.showRoutines(scheduling ? .schedule : .routines)
         added()

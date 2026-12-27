@@ -53,7 +53,7 @@ struct MuscleFigure: View {
                 .onTapGesture { location in
                     let scale = Self.scale(geometry.size)
                     let point = CGPoint(x: (location.x - geometry.size.width / 2) / scale, y: (location.y - Self.top(geometry.size)) / scale)
-                    if let group = art.group(at: point, reach: 14 / scale) { select?(group) }
+                    if let group = art.group(at: point, reach: 14 / scale) { Haptics.play(.select); select?(group) }
                 }
                 .allowsHitTesting(select != nil)
             }

@@ -35,7 +35,7 @@ struct SetupRuler: View {
             .accessibilityAdjustableAction { move(by: $0 == .increment ? 1 : -1) }
             face
         }
-        .sensoryFeedback(.selection, trigger: value)
+        .haptic(.select, trigger: value)
         .onChange(of: value) { if grabbed == nil, position != value { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { position = value } } }
     }
 
@@ -182,7 +182,7 @@ struct SetupWheel: View {
         .onAppear { centered = value }
         .onChange(of: centered) { if let centered, centered != value, values.contains(centered) { choose(centered) } }
         .onChange(of: value) { if centered != value { centered = value } }
-        .sensoryFeedback(.selection, trigger: value)
+        .haptic(.select, trigger: value)
         .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(label(value))
         .accessibilityAdjustableAction { choose(min(values.upperBound, max(values.lowerBound, value + ($0 == .increment ? 1 : -1)))) }
     }
@@ -215,7 +215,7 @@ struct SetupTile<Art: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: selected)
+        .haptic(.select, trigger: selected)
     }
 
     private var layout: AnyLayout { horizontal ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10)) }

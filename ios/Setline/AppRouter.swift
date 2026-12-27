@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 enum MainTab: String, CaseIterable, Identifiable {
-    case routines = "Routines", dashboard = "Dashboard", today = "Today", history = "History", settings = "Settings"
+    case routines = "Routines", dashboard = "Dashboard", today = "Today", history = "Analytics", settings = "Settings"
 
     var id: Self { self }
     var icon: String {
@@ -57,9 +57,9 @@ final class AppRouter {
     var tab: MainTab = .today
     var history: HistoryTab = .overview
     var routines: RoutinesTab = .schedule
-    /// Set to open History, Sessions on a date. The screen clears it.
+    /// Set to open Analytics, Sessions on a date. The screen clears it.
     var historyDay: WorkoutDate?
-    /// Set to open History, Lifts on an exercise. The screen clears it.
+    /// Set to open Analytics, Lifts on an exercise. The screen clears it.
     var historyLift: UUID?
     /// The day selected on Schedule. Nil means today.
     var scheduleDay: WorkoutDate?
@@ -71,9 +71,9 @@ final class AppRouter {
 
     init() {
         #if DEBUG
-        // Launch arguments for screenshots, for example: -openTab History -openSection Milestones
+        // Launch arguments for screenshots, for example: -openTab Analytics -openSection Milestones. The old tab name, History, still works.
         let defaults = UserDefaults.standard
-        tab = defaults.string(forKey: "openTab").flatMap(MainTab.init) ?? .today
+        tab = defaults.string(forKey: "openTab").flatMap { $0 == "History" ? .history : MainTab(rawValue: $0) } ?? .today
         history = defaults.string(forKey: "openSection").flatMap(HistoryTab.init) ?? .overview
         routines = defaults.string(forKey: "openSection").flatMap(RoutinesTab.init) ?? .schedule
         switch defaults.string(forKey: "openSheet") {

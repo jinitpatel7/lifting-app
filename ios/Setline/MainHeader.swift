@@ -14,7 +14,7 @@ struct MainHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LogoMark().frame(width: 38, height: 34).accessibilityHidden(true)
+            LogoMark().frame(width: 34, height: 34).accessibilityHidden(true)
             // Sample mode swaps the app's name for the way out, so the bar never grows.
             if isSample { leaveSample } else if !typeSize.isAccessibilitySize { wordmark }
             Spacer(minLength: 0)
@@ -33,7 +33,7 @@ struct MainHeader: View {
     }
 
     private var wordmark: some View {
-        Text("Setline").font(.headline).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.muted)
+        Text("Biggz").font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Palette.ink)
     }
 
     private var title: some View {
@@ -69,22 +69,28 @@ struct MainHeader: View {
     }
 }
 
-/// The app's logo: plates on a bar that grow like a chart. The same shapes as the app icon.
+/// The app's logo on its tile: plates on a bar that grow like a chart. White on purple in dark mode, and the app icon's colors in light mode.
 struct LogoMark: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let dark = colorScheme == .dark
+        let plate = dark ? Color.white : Color(red: 0.486, green: 0.302, blue: 1)
         Canvas { context, size in
-            // Drawn on the icon's 404 by 352 artwork, centered and scaled to fit.
-            let scale = min(size.width / 404, size.height / 352)
+            // Drawn on the icon's 512-point artwork.
+            let scale = min(size.width, size.height) / 512
             func bar(_ x: Double, _ width: Double, _ height: Double, _ radius: Double, _ color: Color) {
-                let rect = CGRect(x: size.width / 2 + (x - 202) * scale, y: (size.height - height * scale) / 2, width: width * scale, height: height * scale)
+                let rect = CGRect(x: x * scale, y: (256 - height / 2) * scale, width: width * scale, height: height * scale)
                 context.fill(Path(roundedRect: rect, cornerRadius: radius * scale), with: .color(color))
             }
-            bar(0, 56, 40, 10, Palette.ink)
-            bar(68, 76, 140, 14, Palette.mark.opacity(0.55))
-            bar(156, 76, 244, 14, Palette.mark)
-            bar(244, 76, 352, 14, Palette.mark)
-            bar(332, 72, 40, 10, Palette.ink)
+            bar(54, 56, 40, 10, .white)
+            bar(122, 76, 140, 14, dark ? Color(red: 0.788, green: 0.722, blue: 1) : Color(red: 0.294, green: 0.2, blue: 0.6))
+            bar(210, 76, 244, 14, plate)
+            bar(298, 76, 352, 14, plate)
+            bar(386, 72, 40, 10, .white)
         }
+        .background(dark ? Color(red: 0.416, green: 0.239, blue: 0.941) : Color(red: 0.067, green: 0.086, blue: 0.075),
+                    in: RoundedRectangle(cornerRadius: panelRadius))
     }
 }
 

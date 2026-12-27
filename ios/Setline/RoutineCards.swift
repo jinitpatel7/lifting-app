@@ -153,7 +153,7 @@ private struct RoutineCard: View {
         .panel()
         .confirmationDialog("Delete \(version.name)?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete routine", role: .destructive) { _ = model.deleteRoutine(version.routineID) }
-        } message: { Text("It also comes off your schedule. Finished workouts stay in History.") }
+        } message: { Text("It also comes off your schedule. Finished workouts stay in Analytics.") }
     }
 
     private var facts: String {

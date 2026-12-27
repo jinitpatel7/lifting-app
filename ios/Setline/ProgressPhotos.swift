@@ -4,7 +4,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private let photoPrivacy = "Setline keeps links only. Your Photos settings control whether originals sync to iCloud."
+private let photoPrivacy = "Biggz keeps links only. Your Photos settings control whether originals sync to iCloud."
 
 @MainActor
 final class ProgressPhotoAccess: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
@@ -155,7 +155,7 @@ private struct PhotoAccessControls: View {
                     }
                 }.buttonStyle(.borderless)
             case .denied:
-                Text("Photo access is off. Setline keeps your links while previews are unavailable.").font(.caption)
+                Text("Photo access is off. Biggz keeps your links while previews are unavailable.").font(.caption)
                 Button("Open Settings") { openSettings() }.buttonStyle(.borderless)
             case .restricted:
                 Text("Photo access is restricted by this device.").font(.caption)
@@ -251,7 +251,7 @@ struct ProgressPhotosSheet: View {
                 }
                 Section {
                     Text(photoPrivacy).font(.caption).foregroundStyle(Palette.muted)
-                    Text("Photo content is excluded from Setline exports and sharing.").font(.caption).foregroundStyle(Palette.muted)
+                    Text("Photo content is excluded from Biggz exports and sharing.").font(.caption).foregroundStyle(Palette.muted)
                     if needsSettings {
                         Button("Open device settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }

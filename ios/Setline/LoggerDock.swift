@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Every set of the workout, grouped by exercise. Tapping a group opens it.
 struct LoggerTrack: View {
@@ -72,8 +71,15 @@ struct LoggerRest: View {
         .lineLimit(1).minimumScaleFactor(0.7)
         .task(id: Countdown(start: rest.countdownStartedAt, extra: rest.extensionSeconds, paused: log.clock?.pausedAt)) {
             let left = rest.remaining(active: session.workoutTimes(at: Date(), clock: log.clock).active)
-            guard !paused, left > 0, (try? await Task.sleep(for: .seconds(left))) != nil else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            guard !paused, left > 0 else { return }
+            // Counts the last three seconds, then calls the next set.
+            let ticks = min(3, left - 1)
+            guard (try? await Task.sleep(for: .seconds(left - ticks))) != nil else { return }
+            for _ in 0..<ticks {
+                Haptics.play(.tick)
+                guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            }
+            Haptics.play(.restOver)
         }
     }
 

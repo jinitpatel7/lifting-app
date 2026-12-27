@@ -17,13 +17,13 @@ private struct ShareableRoutine: Transferable {
     let data: Data
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .json) { $0.data }
-            .suggestedFileName("setline-routine.json")
+            .suggestedFileName("biggz-routine.json")
     }
 }
 
 /// A spreadsheet that is only written once the person picks where it goes.
 private struct TrainingSpreadsheet: Transferable {
-    enum Kind: String { case workouts = "setline-workouts", bodyweight = "setline-bodyweight", detail = "setline-all-sets" }
+    enum Kind: String { case workouts = "biggz-workouts", bodyweight = "biggz-bodyweight", detail = "biggz-all-sets" }
     let kind: Kind
     let records: TrainingRecords
     let unit: WeightUnit
@@ -62,7 +62,7 @@ struct PortabilitySheet: View {
     @State private var exporting = false
     @State private var output: PortabilityFile?
     @State private var contentType: UTType = .json
-    @State private var filename = "setline-backup"
+    @State private var filename = "biggz-backup"
     @State private var status: String?
     @State private var failed = false
 
@@ -98,7 +98,7 @@ struct PortabilitySheet: View {
             }
             Section("Full backup") {
                 DisclosureGroup("What to include") { privacyOptions }
-                Button("Export full backup") { safely { export(try backup().data, type: .json, name: "setline-backup") } }
+                Button("Export full backup") { safely { export(try backup().data, type: .json, name: "biggz-backup") } }
             }
             Section("Every recorded detail") {
                 spreadsheet(.detail, "Export all set data", icon: "tablecells")
@@ -249,7 +249,7 @@ struct RoutineSharePreview: View {
             }
             .navigationTitle("Share routine")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .fileExporter(isPresented: $exporting, document: output, contentType: .json, defaultFilename: "setline-routine") { result in
+            .fileExporter(isPresented: $exporting, document: output, contentType: .json, defaultFilename: "biggz-routine") { result in
                 if case .failure(let error) = result { self.error = error.localizedDescription }
                 output = nil
             }

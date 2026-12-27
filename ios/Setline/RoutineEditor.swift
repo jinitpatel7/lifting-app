@@ -170,7 +170,7 @@ struct RoutineEditor: View {
                                   groups: groups, expectedVersionID: original?.id)
             }
             error = model.routineProblem(unless: saved)
-            if saved { dismiss() }
+            if saved { Haptics.play(.success); dismiss() }
         } catch { self.error = error.localizedDescription }
     }
 }

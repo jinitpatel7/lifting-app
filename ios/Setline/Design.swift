@@ -193,7 +193,7 @@ struct SelectionControl<Option: Identifiable & Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options) { option in
                 let selected = option == selection
-                Button { selection = option } label: {
+                Button { if option != selection { Haptics.play(.select) }; selection = option } label: {
                     Text(option[keyPath: title]).font(.subheadline.weight(.medium)).lineLimit(1).fixedSize()
                         .padding(.horizontal, options.count > 4 ? 6 : 10)
                         .frame(maxWidth: .infinity, minHeight: 44)

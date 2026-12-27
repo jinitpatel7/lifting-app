@@ -19,6 +19,7 @@ struct SettingsScreen: View {
     @Binding var opaque: Bool
     @Binding var unit: WeightUnit
     let reminders: WorkoutReminderCoordinator
+    @AppStorage(Haptics.key) private var haptics = true
     var startSetup: () -> Void = {}
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceTransparency) private var systemOpaque
@@ -32,6 +33,8 @@ struct SettingsScreen: View {
             SettingsRule()
             SettingsToggle(title: "Reduce transparency",
                 note: systemOpaque ? "Already on in your iPhone settings." : "Use a solid background for navigation.", isOn: $opaque)
+            SettingsRule()
+            SettingsToggle(title: "Vibration", note: "Feel logged sets, the end of rest and taps.", isOn: $haptics)
         }
         .panel()
         VStack(alignment: .leading, spacing: 12) {

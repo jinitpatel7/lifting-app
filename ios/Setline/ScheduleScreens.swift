@@ -357,7 +357,7 @@ private struct ScheduleDatePage: View {
                 RoutineProblem(text: problem)
                 Button("\(button) \(WorkoutDate(date).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))") {
                     problem = save()
-                    if problem == nil { dismiss() }
+                    if problem == nil { Haptics.play(.success); dismiss() }
                 }
                 .buttonStyle(PrimaryButton(fullWidth: true))
             }

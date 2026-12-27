@@ -56,5 +56,5 @@ struct WorkoutRestIntent: LiveActivityIntent {
 enum WorkoutRestIntentError: LocalizedError {
     case openSetline
 
-    var errorDescription: String? { "Open Setline to control the current rest timer." }
+    var errorDescription: String? { "Open Biggz to control the current rest timer." }
 }

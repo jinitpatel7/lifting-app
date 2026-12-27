@@ -96,7 +96,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
             outbox = next
             return true
         } catch {
-            message = "Setline could not save the Watch update. Try again."
+            message = "Biggz could not save the Watch update. Try again."
             return false
         }
     }
@@ -121,7 +121,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
         case .outdated: message = "The workout changed on iPhone. Review the latest set before retrying."
         case .workoutEnded: message = "This workout has ended on iPhone."
         case .invalidAction: message = "iPhone could not apply that entry. Review the current values."
-        case .unsupportedVersion: message = "Update Setline on both devices."
+        case .unsupportedVersion: message = "Update Biggz on both devices."
         }
     }
 

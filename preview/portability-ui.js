@@ -67,7 +67,7 @@ export function createPortabilityUI({ dialog, show, storage, photos, read, refre
 
   function exportPanel() {
     panel = 'export';
-    present('Data portability', `<p>Download files or import a Setline backup or routine. The files you save can contain training data.</p>
+    present('Data portability', `<p>Download files or import a Biggz backup or routine. The files you save can contain training data.</p>
       <fieldset class="stack"><legend>Full backup options</legend>${options(backupDefaults, backupLabels)}</fieldset><p class="builder-hint">${refHelp}</p>
       ${button('Download full backup', 'backup-export', 'primary')}
       <fieldset class="stack"><legend>Workout CSV options</legend>${option('csvNotes', 'Include personal notes', false)}${option('csvEffort', 'Include actual effort', false)}</fieldset>
@@ -162,12 +162,12 @@ export function createPortabilityUI({ dialog, show, storage, photos, read, refre
         case 'account': return accountPanel();
         case 'routine': selection = profile().plans.routines.find(item => item.id === value)?.versions.at(-1); if (selection) routinePanel(); return;
         case 'summary': selection = profile().plans.sessions.find(item => item.id === value && item.completedAt); if (selection) summaryPanel(); return;
-        case 'backup-export': return exportJSON('setline-backup.json', backup());
-        case 'workouts-csv': return download('setline-workouts.csv', workoutsCSV(profile().plans, { notes: get('csvNotes').csvNotes, effort: get('csvEffort').csvEffort }), 'text/csv');
-        case 'weight-csv': return download('setline-bodyweight.csv', bodyweightCSV(profile().weights), 'text/csv');
-        case 'routine-export': return exportJSON('setline-routine.json', routineFile(selection, get('notes').notes, lookup));
+        case 'backup-export': return exportJSON('biggz-backup.json', backup());
+        case 'workouts-csv': return download('biggz-workouts.csv', workoutsCSV(profile().plans, { notes: get('csvNotes').csvNotes, effort: get('csvEffort').csvEffort }), 'text/csv');
+        case 'weight-csv': return download('biggz-bodyweight.csv', bodyweightCSV(profile().weights), 'text/csv');
+        case 'routine-export': return exportJSON('biggz-routine.json', routineFile(selection, get('notes').notes, lookup));
         case 'summary-copy': await navigator.clipboard.writeText(dialog.querySelector('#data-summary-preview').textContent); announce('Summary copied.'); return;
-        case 'summary-export': return download('setline-workout-summary.txt', dialog.querySelector('#data-summary-preview').textContent, 'text/plain');
+        case 'summary-export': return download('biggz-workout-summary.txt', dialog.querySelector('#data-summary-preview').textContent, 'text/plain');
         case 'routine-import': {
           const local = profile();
           const result = addImportedRoutine(pending, local.plans, local.library, catalog);

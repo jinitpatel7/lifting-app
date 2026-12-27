@@ -36,7 +36,7 @@ struct FinishRecords: View {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { landed = true }
             withAnimation(.easeOut(duration: 0.9).delay(0.2)) { burst = true }
         }
-        .sensoryFeedback(.success, trigger: landed)
+        .haptic(.record, trigger: landed)
     }
 }
 

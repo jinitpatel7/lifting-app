@@ -115,7 +115,7 @@ struct HistoryFinishView: View {
 
     private var actions: some View {
         VStack(spacing: 8) {
-            Button("View in history") { viewHistory(session.localDate) }.buttonStyle(PrimaryButton(fullWidth: true))
+            Button("View in Analytics") { viewHistory(session.localDate) }.buttonStyle(PrimaryButton(fullWidth: true))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 150), spacing: 8)], spacing: 8) {
                 Button("Share summary") { sheet = .share }.accessibilityLabel("Share workout summary")
                 Button("Add photos") { sheet = .photos }.accessibilityLabel("Add progress photos")

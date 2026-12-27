@@ -74,6 +74,13 @@ struct SetlineRoot: View {
             if scenePhase == .background { account.enterBackground() }
             if scenePhase == .active { reminders.refresh(records: personal.records, force: true) }
         }
+        // Only a workout that began or ended just now, not one that came back with the app or the sample.
+        .onChange(of: model.records.activeSession?.id) { old, new in
+            func recent(_ date: Date?) -> Bool { date.map { abs($0.timeIntervalSinceNow) < 3 } ?? false }
+            if new != nil { if recent(model.records.activeSession?.startedAt) { Haptics.play(.start) } }
+            else if recent(model.records.sessions.first(where: { $0.id == old })?.completedAt) { Haptics.play(.success) }
+        }
+        .onChange(of: model.storageError) { if model.storageError != nil { Haptics.play(.error) } }
         .onChange(of: unit) { PhoneWorkoutDevices.shared.requestRefresh() }
         .onChange(of: personal.records) { reminders.refresh(records: personal.records); account.recordsChanged() }
         .onChange(of: account.question?.id) { if account.question != nil, welcomed || personal.records != TrainingRecords(), !showsSample, router.sheet == nil, !router.workoutOpen { router.sheet = .account } }

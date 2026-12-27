@@ -97,8 +97,8 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
         guard let watch else { watchStatus = "Apple Watch is unavailable on this device"; return }
         guard watch.activationState == .activated else { watchStatus = "Connecting to Apple Watch"; return }
         if !watch.isPaired { watchStatus = "Pair an Apple Watch in the Watch app" }
-        else if !watch.isWatchAppInstalled { watchStatus = "Install Setline from the Watch app" }
-        else { watchStatus = watch.isReachable ? "Apple Watch reachable" : "Setline installed on Apple Watch" }
+        else if !watch.isWatchAppInstalled { watchStatus = "Install Biggz from the Watch app" }
+        else { watchStatus = watch.isReachable ? "Apple Watch reachable" : "Biggz installed on Apple Watch" }
     }
 
     private func refresh() async {
@@ -138,7 +138,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
                 UserDefaults.standard.set(projection.sessionID.uuidString, forKey: lastActivityKey)
                 activityError = nil
             } catch {
-                activityError = "Setline could not start the Lock Screen activity."
+                activityError = "Biggz could not start the Lock Screen activity."
             }
         }
     }

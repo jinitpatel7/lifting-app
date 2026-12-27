@@ -20,7 +20,7 @@ final class TrainingModel {
         self.files = files
         self.isSample = isSample
         guard let files else {
-            userLoadError = "Setline couldn’t find its local storage."
+            userLoadError = "Biggz couldn’t find its local storage."
             storageError = userLoadError
             return
         }
@@ -30,7 +30,7 @@ final class TrainingModel {
             records = repository.records
         } catch {
             userLoadError = (error as? TrainingDataError)?.localizedDescription
-                ?? "Setline couldn’t read its local data. Reopen the app to try again."
+                ?? "Biggz couldn’t read its local data. Reopen the app to try again."
             storageError = userLoadError
         }
     }
@@ -184,7 +184,7 @@ final class TrainingModel {
             return true
         } catch {
             storageError = (error as? TrainingDataError)?.localizedDescription
-                ?? "Setline couldn’t save your change on this device. Try again."
+                ?? "Biggz couldn’t save your change on this device. Try again."
             return false
         }
     }

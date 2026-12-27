@@ -74,7 +74,7 @@ struct SetlineBackup: Codable {
         guard bytes.count <= sizeLimit else { throw TrainingDataError.invalidRecord("Choose a file up to 20 MB.") }
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: bytes), header.format == "setline-backup", header.version == 1 else {
-            throw TrainingDataError.invalidRecord("This Setline backup version is unsupported.")
+            throw TrainingDataError.invalidRecord("This Biggz backup version is unsupported.")
         }
         guard header.platform == "ios" else { throw TrainingDataError.invalidRecord("This backup was made for the browser preview. Restore it there.") }
         guard let backup = try? decoder.decode(Self.self, from: bytes),
@@ -129,7 +129,7 @@ struct SetlineBackup: Codable {
         try require(Set(records.bodyweightEntries.map(\.localDate)).count == weights.count && records.bodyweightEntries.allSatisfy { $0.mass.kilograms > 0 },
             "Bodyweight entries have duplicate dates or invalid values.")
         try require(Set(records.readiness.map(\.localDate)).count == records.readiness.count, "Readiness entries have duplicate dates.")
-        try require(records.analyticsSettings?.valid != false, "Analytics settings are invalid.")
+        try require(records.analyticsSettings?.valid != false, "Chart settings are invalid.")
         try TrainingGoal.validate(records.goals ?? [])
         try records.profile?.validate()
         try require(records.scoreWeights?.valid != false, "Workout score weights are invalid.")

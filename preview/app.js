@@ -74,7 +74,7 @@ const keeper = sampleKeeper(localStorage);
 const photoStore = createDevicePhotoStore(window.indexedDB, storage.photoScope);
 const tabs = [
   ['today', 'Today', 'Today / Log'], ['routines', 'Routines', 'Routines'],
-  ['history', 'History', 'History / Progress'], ['tools', 'Tools', 'Tools'], ['settings', 'Settings', 'Settings'],
+  ['history', 'Analytics', 'Analytics / Progress'], ['tools', 'Tools', 'Tools'], ['settings', 'Settings', 'Settings'],
 ];
 
 function readStorage(load, fallback) {
@@ -185,9 +185,9 @@ function renderHeader() {
   const destination = theme() === 'dark' ? 'light' : 'dark';
   header.innerHTML = `
     <div class="topbar-inner">
-      <a class="brand" href="#today" aria-label="Setline home">
+      <a class="brand" href="#today" aria-label="Biggz home">
         <span class="brand-mark">${icon('mark', 23)}</span>
-        <span>Setline<span class="brand-dot">.</span></span>
+        <span>Biggz<span class="brand-dot">.</span></span>
       </a>
       <div class="top-actions">
         ${catalog.length ? `<button type="button" class="sample${state.sampleMode ? ' is-on' : ''}" data-action="sample-mode"
@@ -308,7 +308,7 @@ function exerciseTrend(id) {
 const historyViews = [['overview', 'Overview'], ['milestones', 'Milestones'], ['lifts', 'Lifts'], ['body', 'Body'], ['sessions', 'Sessions']];
 function historyPage() {
   const view = historyViews.some(([id]) => id === state.history) ? state.history : 'overview';
-  const heading = sectionTitle('History') + `<div class="view-switch">${segment('history', historyViews, view)}</div>`;
+  const heading = sectionTitle('Analytics') + `<div class="view-switch">${segment('history', historyViews, view, 'Analytics view')}</div>`;
   const names = Object.fromEntries(Object.entries(anatomy?.regions ?? {}).map(([key, region]) => [key, region.name]));
   const filters = () => renderHistoryFilters(state.planRecords.sessions, state.historyView.filters);
   const pages = {
@@ -353,8 +353,8 @@ function toolsPage() {
   return renderTools(state.tools, state.unit, recentLifts());
 }
 
-function segment(group, values, selected) {
-  return `<div class="segmented" role="group" aria-label="${group}">${values.map(([value, label]) => `<button type="button" data-action="${group}" data-value="${value}" aria-pressed="${selected === value}">${label}</button>`).join('')}</div>`;
+function segment(group, values, selected, label = group) {
+  return `<div class="segmented" role="group" aria-label="${label}">${values.map(([value, text]) => `<button type="button" data-action="${group}" data-value="${value}" aria-pressed="${selected === value}">${text}</button>`).join('')}</div>`;
 }
 
 function settingsPage() {
@@ -1561,7 +1561,7 @@ document.addEventListener('click', event => {
         state.planRecords = routineStore.saveAnalytics(readAnalyticsSettings(main.querySelector('#analytics-options'), state.planRecords.analyticsSettings));
         view.settingsOpen = true;
         render({ focus });
-        announce('Analytics settings saved.');
+        announce('Chart settings saved.');
       } catch (error) {
         main.querySelector('#analytics-error').textContent = error.message;
       }

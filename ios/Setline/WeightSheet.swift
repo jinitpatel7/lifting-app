@@ -69,6 +69,7 @@ struct WeightSheet: View {
         let kept = model.bodyweight(on: day).flatMap { shown($0) == entry ? $0 : nil }
         guard let kilograms = kept ?? unit.kilograms(for: entry), model.recordBodyweight(kilograms, on: day) else { return }
         model.storageError = nil
+        Haptics.play(.success)
         dismiss()
     }
 }
