@@ -15,22 +15,22 @@ const matches = (given: string, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+// Email apps drop setline:// links, so the button goes through the start-workout function.
+const start = `${need('SUPABASE_URL')}/functions/v1/start-workout`
+
 const text = `Welcome to Setline
 
 Your account is verified.
 
-Your workouts, routines and progress now save to your account. Sign in on a new iPhone and they load on their own.
-
-Progress photos stay on your iPhone.
+Start a workout: ${start}
 `
 
 const html = `<div style="background:#101512;padding:32px 16px;font-family:-apple-system,Helvetica,Arial,sans-serif">
   <div style="max-width:440px;margin:0 auto;background:#171d1a;border:1px solid #2c3531;border-top:3px solid #6d3df2;padding:28px">
-    <p style="margin:0 0 20px;color:#a78bfa;font-size:14px;font-weight:600">Setline</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="padding:0 2px 0 0;vertical-align:middle"><div style="width:5px;height:4px;background:#ffffff;border-radius:1px;font-size:0;line-height:0">&nbsp;</div></td><td style="padding:0 2px 0 0;vertical-align:middle"><div style="width:7px;height:13px;background:#4b3399;border-radius:2px;font-size:0;line-height:0">&nbsp;</div></td><td style="padding:0 2px 0 0;vertical-align:middle"><div style="width:7px;height:23px;background:#7c4dff;border-radius:2px;font-size:0;line-height:0">&nbsp;</div></td><td style="padding:0 2px 0 0;vertical-align:middle"><div style="width:7px;height:33px;background:#7c4dff;border-radius:2px;font-size:0;line-height:0">&nbsp;</div></td><td style="padding:0 2px 0 0;vertical-align:middle"><div style="width:7px;height:4px;background:#ffffff;border-radius:1px;font-size:0;line-height:0">&nbsp;</div></td><td style="padding:0 0 0 8px;vertical-align:middle;color:#a78bfa;font-size:15px;font-weight:600">Setline</td></tr></table>
     <h1 style="margin:0 0 12px;color:#ffffff;font-size:26px;line-height:1.2">Welcome to Setline</h1>
-    <p style="margin:0 0 20px;color:#ffffff;font-size:16px">Your account is verified.</p>
-    <p style="margin:0 0 12px;color:#b9c4be;font-size:15px;line-height:1.5">Your workouts, routines and progress now save to your account. Sign in on a new iPhone and they load on their own.</p>
-    <p style="margin:0;color:#b9c4be;font-size:15px;line-height:1.5">Progress photos stay on your iPhone.</p>
+    <p style="margin:0 0 20px;color:#ffffff;font-size:16px;line-height:1.5">Your account is verified.</p>
+    <a href="${start}" style="display:block;padding:15px 20px;background:#6d3df2;color:#ffffff;font-size:16px;font-weight:600;text-align:center;text-decoration:none">Start a workout</a>
   </div>
 </div>`
 

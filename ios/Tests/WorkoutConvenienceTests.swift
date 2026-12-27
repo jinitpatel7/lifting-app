@@ -195,6 +195,7 @@ final class WorkoutConvenienceTests: XCTestCase {
         XCTAssertEqual(requests.first?.localTime.hour, 1)
         XCTAssertEqual(WorkoutEntryRoute(try XCTUnwrap(requests.first?.route.url)), .scheduled(sunday))
         XCTAssertEqual(WorkoutEntryRoute(WorkoutEntryRoute.active.url), .active)
+        XCTAssertEqual(WorkoutEntryRoute(WorkoutEntryRoute.start.url), .start)
         for invalid in ["https://workout/active", "setline://workout/active?finish=true", "setline://workout/scheduled/2026-11-31"] {
             XCTAssertNil(WorkoutEntryRoute(try XCTUnwrap(URL(string: invalid))))
         }

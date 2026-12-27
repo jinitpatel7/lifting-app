@@ -188,7 +188,7 @@ struct SetlineRoot: View {
         if showsSample { setSample(false) }
         router.sheet = nil
         switch route {
-        case .active:
+        case .active, .start:
             router.tab = .today
             router.workoutOpen = personal.records.activeSession != nil
         case .scheduled(let date):

@@ -14,8 +14,7 @@ struct MainHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).background(Palette.action, in: RoundedRectangle(cornerRadius: panelRadius)).accessibilityHidden(true)
+            LogoMark().frame(width: 38, height: 34).accessibilityHidden(true)
             // Sample mode swaps the app's name for the way out, so the bar never grows.
             if isSample { leaveSample } else if !typeSize.isAccessibilitySize { wordmark }
             Spacer(minLength: 0)
@@ -67,6 +66,25 @@ struct MainHeader: View {
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(label).accessibilityShowsLargeContentViewer { Label(label, systemImage: icon) }
+    }
+}
+
+/// The app's logo: plates on a bar that grow like a chart. The same shapes as the app icon.
+struct LogoMark: View {
+    var body: some View {
+        Canvas { context, size in
+            // Drawn on the icon's 404 by 352 artwork, centered and scaled to fit.
+            let scale = min(size.width / 404, size.height / 352)
+            func bar(_ x: Double, _ width: Double, _ height: Double, _ radius: Double, _ color: Color) {
+                let rect = CGRect(x: size.width / 2 + (x - 202) * scale, y: (size.height - height * scale) / 2, width: width * scale, height: height * scale)
+                context.fill(Path(roundedRect: rect, cornerRadius: radius * scale), with: .color(color))
+            }
+            bar(0, 56, 40, 10, Palette.ink)
+            bar(68, 76, 140, 14, Palette.mark.opacity(0.55))
+            bar(156, 76, 244, 14, Palette.mark)
+            bar(244, 76, 352, 14, Palette.mark)
+            bar(332, 72, 40, 10, Palette.ink)
+        }
     }
 }
 
