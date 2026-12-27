@@ -19,10 +19,10 @@ This repository is public. Only the project address and the **publishable** key 
 
 1. In **Authentication → URL Configuration**, add this redirect URL: `setline://auth/callback**`
 2. In **Authentication → Sign In / Providers → Email**, keep **Confirm email** on. It also stops people finding out who has an account. Set the minimum password length to 8 and the code length to 6.
-3. In **Authentication → Emails**, change two templates to send a code instead of a link:
+3. Add your own email sender under **Authentication → Emails → SMTP Settings**. Free projects cannot change the email templates without one, and the built-in sender only delivers to members of your Supabase team, a few messages an hour.
+4. In **Authentication → Emails**, change two templates to send a code instead of a link. The app asks for a code, so creating an account and resetting a password do not work until this is done:
    - Confirm signup: `<p>Your Setline code is {{ .Token }}</p>`
    - Reset password: `<p>Your Setline password reset code is {{ .Token }}</p>`
-4. Add your own email sender under **SMTP Settings**. The built-in one only delivers to members of your Supabase team, a few messages an hour. That is enough to try it yourself.
 
 Leave any setting that requires the current password for a password change off. Password reset cannot work with it.
 
