@@ -129,7 +129,7 @@ struct SetlineBackup: Codable {
         try require(Set(records.bodyweightEntries.map(\.localDate)).count == weights.count && records.bodyweightEntries.allSatisfy { $0.mass.kilograms > 0 },
             "Bodyweight entries have duplicate dates or invalid values.")
         try require(Set(records.readiness.map(\.localDate)).count == records.readiness.count, "Readiness entries have duplicate dates.")
-        try require(records.analyticsSettings?.valid != false, "Analytics settings are invalid.")
+        try require(records.analyticsSettings?.valid != false, "Chart settings are invalid.")
         try TrainingGoal.validate(records.goals ?? [])
         try records.profile?.validate()
         try require(records.scoreWeights?.valid != false, "Workout score weights are invalid.")

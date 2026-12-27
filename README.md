@@ -4,7 +4,7 @@ Biggz is an offline iPhone-first training log for experienced lifters who plan t
 
 Open **Routines → Exercise Library** to search the built-in catalog, add custom exercises, or browse substitutions. Tap a region on the Today muscle map to identify its muscles and open a filtered library.
 
-Open **Routines → Workouts → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **History → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
+Open **Routines → Workouts → New routine** in personal mode to build a plan. Drag exercise rows to reorder them. The routine options contain **Edit routine**, **Duplicate routine**, and **Version history**. Use **Analytics → Sessions → Repeat workout** to start from a completed plan and reference its recorded results.
 
 Schedule a saved routine from **Routines** and start it on **Today**, or choose **Start empty workout**. Use the workout bar to return to the active session from any tab. **Complete set** records the displayed values, and **Undo completion** returns the set to pending. **End early** saves completed results alongside skipped and unfinished rows.
 
@@ -16,7 +16,7 @@ New to Biggz? **Routines → Starter plans** has ready-made plans for two to six
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-**History** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
+**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
 
 A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
 
@@ -24,15 +24,15 @@ A streak counts consecutive weeks that reach your weekly workout goal, so rest d
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 
-Expand **Workout score** at finish or in History to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
+Expand **Workout score** at finish or in Analytics to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
 
 Open **Calorie inputs** on a finished workout to choose an activity and enter its duration. A weigh-in on that workout’s date lets Biggz show estimated gross calories using the Adult Compendium. [Compendium activity table](https://pacompendium.com/conditioning-exercise/)
 
 Weight and rep suggestions appear only in the active logger. **Review progression** opens the exercise rules, where a change can apply once or to the routine. Historical sessions and already scheduled versions retain their saved plans.
 
-Log bodyweight from **Today**. In **History → Body**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **History → Sessions** also offers weigh-in editing for the selected date.
+Log bodyweight from **Today**. In **Analytics → Body**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **Analytics → Sessions** also offers weigh-in editing for the selected date.
 
-Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in History. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps only the device references. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
+Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in Analytics. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps only the device references. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
 
 ## Backups and sharing
 

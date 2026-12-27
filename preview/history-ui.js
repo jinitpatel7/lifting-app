@@ -166,7 +166,7 @@ export function renderFinishSummary(session, sessions, unit, entries, weights, r
     ${sessionTiles(session, unit)}
     ${changes.length ? `<section><h3>Top sets against last time</h3><ul class="lift-moves">${changes.map((change, index) => { const [kind, text] = liftMove(change, unit);
       return `<li style="--i:${index}"><span>${html(change.row.exercise.name)}</span><strong>${html(resultBrief({ ...change.best, rir: null, rpe: null, failure: false }, change.row, unit))}</strong><em class="${kind}"><i aria-hidden="true">${arrows[kind]}</i> ${text}</em></li>`; }).join('')}</ul></section>` : ''}
-    ${renderSessionEnergy(session, entries)}<div class="builder-actions">${prior ? button('Compare sessions', 'history-compare', session.id) : ''}${button('View in history', 'history-view-finished', session.id)}</div></div>`;
+    ${renderSessionEnergy(session, entries)}<div class="builder-actions">${prior ? button('Compare sessions', 'history-compare', session.id) : ''}${button('View in Analytics', 'history-view-finished', session.id)}</div></div>`;
 }
 
 export function renderComparison(session, candidates, selectedID, scopeID, unit) {

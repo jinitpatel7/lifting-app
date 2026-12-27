@@ -311,7 +311,7 @@ private struct SetupLift: View {
 
     var body: some View {
         let known = model.catalog.filter { Self.names.contains($0.name) }
-        // A goal for another lift can come from History, and stays selectable here.
+        // A goal for another lift can come from Analytics, and stays selectable here.
         let lifts = Self.names.compactMap { name in known.first { $0.name == name }.map { ($0.id, $0.name) } }
             + (draft.liftID.flatMap { id in known.contains { $0.id == id } ? nil : [(id, draft.liftName ?? "")] } ?? [])
         VStack(spacing: roomy ? 20 : 8) {

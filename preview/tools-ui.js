@@ -48,5 +48,5 @@ export function renderTools(tools, unit, lifts) {
       <p class="builder-hint">${tools.saved ? 'Using the bar and plates saved in your workout log.' : 'Using a standard plate set. Edit it to match your gym.'}</p>
       <div id="tool-bar" aria-live="polite">${barResult(tools, unit)}</div></section>
     <section class="surface settings-card"><h2>Rep max</h2><div class="builder-fields">${input(`Weight lifted (${unit})`, 'load', tools.load)}${input('Reps', 'reps', tools.reps, 'numeric')}</div>
-      <div id="tool-max" aria-live="polite">${repMaxResult(tools, unit)}</div><p class="builder-hint">Epley formula, the same one History uses. It assumes a hard set, and gets less reliable as reps climb.</p></section></div>`;
+      <div id="tool-max" aria-live="polite">${repMaxResult(tools, unit)}</div><p class="builder-hint">Epley formula, the same one Analytics uses. It assumes a hard set, and gets less reliable as reps climb.</p></section></div>`;
 }

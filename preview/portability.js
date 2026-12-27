@@ -108,7 +108,7 @@ function validatePlans(plans) {
   if (plans.scheduleSettings != null) require(whole(plans.scheduleSettings.weekStart, 0, 6) &&
     ['week', 'rolling'].includes(plans.scheduleSettings.mode), 'Training calendar settings are invalid.');
   if (plans.analyticsSettings != null) {
-    require(Array.isArray(plans.analyticsSettings.visible) && Array.isArray(plans.analyticsSettings.dashboard), 'Analytics settings are invalid.');
+    require(Array.isArray(plans.analyticsSettings.visible) && Array.isArray(plans.analyticsSettings.dashboard), 'Chart settings are invalid.');
     validateAnalytics(plans.analyticsSettings);
   }
   if (plans.scoreWeights != null) validateScoreWeights(plans.scoreWeights);
