@@ -173,7 +173,7 @@ final class TrainerProfileTests: XCTestCase {
 
     func testWhoSeesSetup() {
         func shown(_ state: SetupState, profile: Bool = false, signedIn: Bool = false, synced: Bool = false, sample: Bool = false, busy: Bool = false) -> Bool {
-            state.isShown(hasProfile: profile, signedIn: signedIn, synced: synced, isSample: sample, busy: busy)
+            state.isShown(hasData: profile, signedIn: signedIn, synced: synced, isSample: sample, busy: busy)
         }
         XCTAssertFalse(shown(.none), "People who used Setline before setup are not stopped")
         XCTAssertTrue(shown(.ready))
@@ -185,9 +185,9 @@ final class TrainerProfileTests: XCTestCase {
         // Answers saved so far must not end a setup that was closed halfway.
         XCTAssertTrue(shown(.step(.height), profile: true)); XCTAssertFalse(shown(.step(.height), profile: true, sample: true))
         XCTAssertFalse(shown(.done))
-        XCTAssertEqual(SetupState.account.settled(hasProfile: true), .done)
-        XCTAssertEqual(SetupState.step(.height).settled(hasProfile: true), .step(.height))
-        XCTAssertEqual(SetupState.none.settled(hasProfile: true), .none)
-        XCTAssertEqual(SetupState.ready.settled(hasProfile: false), .ready)
+        XCTAssertEqual(SetupState.account.settled(hasData: true), .done)
+        XCTAssertEqual(SetupState.step(.height).settled(hasData: true), .step(.height))
+        XCTAssertEqual(SetupState.none.settled(hasData: true), .none)
+        XCTAssertEqual(SetupState.ready.settled(hasData: false), .ready)
     }
 }
