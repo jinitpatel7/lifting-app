@@ -61,7 +61,7 @@ private struct DashboardDials: View {
         VStack(alignment: .leading, spacing: 8) {
             CardHeading(title: "Streak")
             Spacer(minLength: 0)
-            Entrance { HeroNumber(value: $0 < 1 ? "0" : "\(streak.current)", unit: streak.current == 1 ? "week" : "weeks") }
+            Entrance { HeroNumber(value: $0 < 1 ? "0" : "\(streak.current)", unit: streak.current == 1 ? "day" : "days") }
             Spacer(minLength: 0)
             GoalPips(done: streak.thisWeek, total: streak.goal)
             Hint("\(streak.thisWeek) of \(streak.goal) workouts this week")

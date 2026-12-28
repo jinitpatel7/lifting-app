@@ -31,7 +31,7 @@ struct HistorySessions: View {
         let missed = SessionMissed.list(model.records, month: month, today: WorkoutDate(Date()))
         VStack(spacing: 12) {
             if !model.records.sessions.isEmpty { HistoryFilters(model: model, filter: $filter) }
-            SessionCalendar(month: $month, selected: $day, sessions: entries, photoDates: Set(model.records.progressPhotoDates),
+            SessionCalendar(month: $month, selected: $day, weekStart: model.records.scheduleSettings?.weekStart ?? .monday, sessions: entries, photoDates: Set(model.records.progressPhotoDates),
                 weightDates: Set(model.records.bodyweightEntries.map(\.localDate)), missed: Set(missed.map(\.date)))
             dayCard(entries.filter { $0.localDate == day }, missed: missed.filter { $0.date == day })
             ForEach(entries.filter { $0.localDate == day }) { session in
