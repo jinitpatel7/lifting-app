@@ -338,3 +338,90 @@ extension TrainingRepository {
         }
     }
 }
+
+/// Everything Today asks for: what is due, what is done, and the order it is shown in.
+struct TodayPlan {
+    enum Item: CaseIterable { case workout, bodyweight, checkIn }
+    enum Section { case workout, bodyweight, checkIn, muscles }
+    enum Status { case due, done, none }
+    enum WorkoutState { case inProgress, due, finished, skipped, rest, unplanned, noRoutines }
+
+    let workout: WorkoutState
+    /// The session underway.
+    let session: WorkoutSession?
+    /// The last workout finished today, scheduled or not.
+    let finished: WorkoutSession?
+    /// The first open slot, or the first of the day once none are open.
+    let slot: ScheduleOccurrence?
+    let version: RoutineVersion?
+    /// The plans the muscle map colors.
+    let targets: [RoutineVersion]
+    /// Open slots beyond the one shown.
+    let more: Int
+    let weighed: Bool
+    let checkedIn: Bool
+
+    init(_ records: TrainingRecords, on day: WorkoutDate) {
+        let slots = records.scheduled(on: [day], today: day).filter { $0.status != .moved && records.version($0.versionID) != nil }
+        let open = slots.filter { $0.status == .planned || $0.status == .rescheduled }
+        let first = open.first ?? slots.first
+        session = records.activeSession
+        finished = records.sessions.filter { $0.completedAt != nil && $0.localDate == day && ($0.scheduleID != nil || !$0.performedSets.isEmpty) }
+            .max { $0.startedAt < $1.startedAt }
+        slot = first
+        version = first.flatMap { records.version($0.versionID) }
+        targets = session.map { [$0.plan] } ?? (slots.isEmpty ? finished.map { [$0.plan] } ?? [] : slots.compactMap { records.version($0.versionID) })
+        // The open session may belong to none of these slots, but one of them still waits after it.
+        more = max(0, open.count - (session == nil ? 1 : 0))
+        weighed = records.bodyweight(on: day) != nil
+        checkedIn = records.readiness.contains { $0.localDate == day }
+        workout = if session != nil { .inProgress }
+            else if !open.isEmpty { .due }
+            else if finished != nil { .finished }
+            else if !slots.isEmpty { .skipped }
+            else if records.currentRoutines.isEmpty { .noRoutines }
+            else if records.hasSchedule(after: day) { .rest }
+            else { .unplanned }
+    }
+
+    func status(_ item: Item) -> Status {
+        switch item {
+        case .workout:
+            switch workout {
+            case .inProgress, .due: .due
+            case .finished: .done
+            case .skipped, .rest, .unplanned, .noRoutines: .none
+            }
+        case .bodyweight: weighed ? .done : .due
+        case .checkIn: checkedIn ? .done : .due
+        }
+    }
+
+    var done: Int { Item.allCases.filter { status($0) == .done }.count }
+    var due: Int { Item.allCases.filter { status($0) == .due }.count }
+    /// A rest day has two things to do, not three with one missing.
+    var total: Int { done + due }
+
+    /// Due items first, then the calm workout card and the muscle map, then what is done.
+    var sections: [Section] {
+        let start = status(.workout) == .due || workout == .noRoutines
+        return (start ? [.workout] : []) + (weighed ? [] : [.bodyweight]) + (checkedIn ? [] : [.checkIn])
+            + (start ? [] : [.workout]) + [.muscles] + (weighed ? [.bodyweight] : []) + (checkedIn ? [.checkIn] : [])
+    }
+}
+
+extension TrainingRecords {
+    /// Whether any workout is still planned on a later day, which makes an empty day a rest day.
+    func hasSchedule(after day: WorkoutDate) -> Bool {
+        func open(_ end: WorkoutDate?) -> Bool { end.map { day.offset(1) < $0 } ?? true }
+        return (weekdayRules ?? []).contains { open($0.endBefore) } || (rotations ?? []).contains { open($0.endBefore) }
+            || schedule.contains { $0.localDate > day && $0.skippedOn == nil }
+    }
+
+    /// The middle length of the routine's last five timed workouts, in whole minutes.
+    func typicalMinutes(routineID: UUID) -> Int? {
+        let times = sessions.filter { $0.routineSnapshot.routineID == routineID && $0.completedAt != nil && !$0.performedSets.isEmpty }
+            .sorted { $0.startedAt > $1.startedAt }.lazy.compactMap { WorkoutHistory.metrics($0).duration }.filter { $0 >= 60 }.prefix(5).sorted()
+        return times.isEmpty ? nil : Int((times[times.count / 2] / 60).rounded())
+    }
+}

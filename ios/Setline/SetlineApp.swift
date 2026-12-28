@@ -128,7 +128,8 @@ struct SetlineRoot: View {
                        toggleAppearance: { appearance = colorScheme == .dark ? .light : .dark })
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MainTabBar(tab: $router.tab, session: model.records.activeSession, solid: opaque || systemOpaque, resume: { router.workoutOpen = true })
+            MainTabBar(tab: $router.tab, session: model.records.activeSession,
+                       due: TodayPlan(model.records, on: WorkoutDate(Date())).due > 0, solid: opaque || systemOpaque, resume: { router.workoutOpen = true })
         }
         .background(Palette.background.ignoresSafeArea())
         .foregroundStyle(Palette.text)

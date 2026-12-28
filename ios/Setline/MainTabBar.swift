@@ -4,6 +4,8 @@ import SwiftUI
 struct MainTabBar: View {
     @Binding var tab: MainTab
     let session: WorkoutSession?
+    /// Whether today still has something to do, shown as a dot from the other tabs.
+    let due: Bool
     /// Reduce Transparency, or the same choice in Settings.
     let solid: Bool
     let resume: () -> Void
@@ -37,7 +39,7 @@ struct MainTabBar: View {
     private var tabs: some View {
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(MainTab.allCases) { item in
-                TabItem(item: item, selected: item == tab, space: space) {
+                TabItem(item: item, selected: item == tab, due: due && item == .today && item != tab, space: space) {
                     if item != tab { taps += 1; tab = item }
                 }
             }
@@ -87,6 +89,7 @@ private struct TabSpot: Hashable {
 private struct TabItem: View {
     let item: MainTab
     let selected: Bool
+    let due: Bool
     let space: Namespace.ID
     let select: () -> Void
 
@@ -102,6 +105,7 @@ private struct TabItem: View {
                         Color.clear.frame(width: 54, height: 54)
                             .matchedGeometryEffect(id: TabSpot(tab: item, part: .glow), in: space)
                     }
+                    .overlay(alignment: .topTrailing) { if due { Circle().fill(Palette.accent).frame(width: 8, height: 8).offset(x: 6) } }
                     .accessibilityHidden(true)
                 // The empty line keeps every icon level when a long label shrinks to fit.
                 Text(" ").frame(maxWidth: .infinity)
@@ -117,7 +121,7 @@ private struct TabItem: View {
             .contentShape(.interaction, TabTarget(raised: raised)).contentShape(.accessibility, Rectangle())
         }
         .buttonStyle(TabPress())
-        .accessibilityLabel(item.rawValue)
+        .accessibilityLabel(item.rawValue).accessibilityValue(due ? "To do" : "")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(item.rawValue, systemImage: item.icon) }
     }
