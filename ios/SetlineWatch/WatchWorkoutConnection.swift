@@ -8,6 +8,10 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
     @Published private(set) var reachable = false
     @Published private(set) var message: String?
 
+    /// The last time the iPhone itself confirmed the workout, rather than a copy saved on the Watch.
+    private(set) var lastHeard: Date?
+    var workoutChanged: (() -> Void)?
+
     private let watch: WCSession? = WCSession.isSupported() ? .default : nil
     private let storageURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
         .appendingPathComponent("SetlineWatch", isDirectory: true).appendingPathComponent("WorkoutOutbox.json")
@@ -49,7 +53,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
                 Task { @MainActor in
                     guard let self else { return }
                     self.refreshing = false
-                    self.receiveState(state, freshConnection: true)
+                    self.receiveState(state, freshConnection: true, live: true)
                     self.flush()
                 }
             }, errorHandler: { [weak self] _ in
@@ -94,6 +98,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
             try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: storageURL, options: .atomic)
             outbox = next
+            workoutChanged?()
             return true
         } catch {
             message = "Biggz could not save the Watch update. Try again."
@@ -101,11 +106,14 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
         }
     }
 
-    private func receiveState(_ data: Data?, freshConnection: Bool = false) {
+    private func receiveState(_ data: Data?, freshConnection: Bool = false, live: Bool = false) {
         guard let state = WorkoutWatchWire.decode(WorkoutCompanionState.self, from: data) else { return }
+        // Set before saving, so the change is judged with both the new workout and its time.
+        if live { lastHeard = Date() }
         var next = outbox
         next.observe(state, freshConnection: freshConnection)
-        _ = persist(next)
+        let changed = next != outbox
+        if persist(next), live, !changed { workoutChanged?() }
     }
 
     private func receiveReply(_ data: Data?, retry: String?) {
@@ -114,6 +122,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
             return
         }
         guard let reply = WorkoutWatchWire.decode(WorkoutCompanionReply.self, from: data) else { return }
+        lastHeard = Date()
         var next = outbox
         guard let outcome = next.acknowledge(reply), persist(next) else { return }
         switch outcome {
@@ -174,7 +183,7 @@ final class WatchWorkoutConnection: NSObject, ObservableObject, WCSessionDelegat
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let data = applicationContext[WorkoutWatchWire.state] as? Data
-        Task { @MainActor in self.receiveState(data) }
+        Task { @MainActor in self.receiveState(data, live: true) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {

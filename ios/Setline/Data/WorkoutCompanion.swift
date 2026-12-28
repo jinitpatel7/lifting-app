@@ -63,6 +63,8 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
     let paused: Bool
     private(set) var rows: [WorkoutCompanionSet]
     let timer: WorkoutCompanionTimer?
+    /// Start time moved later by any pauses, so counting up from it gives training time. Nil while paused.
+    private(set) var activeSince: Date? = nil
     private var completedTotal: Int? = nil
     private var pendingTotal: Int? = nil
 
@@ -86,6 +88,7 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
         let isPaused = log.clock?.pausedAt != nil
         paused = isPaused
         let times = session.workoutTimes(at: now, clock: log.clock)
+        activeSince = isPaused ? nil : now.addingTimeInterval(-times.active)
         timer = log.rest.map { WorkoutCompanionTimer(rest: $0, active: times.active, paused: isPaused, now: now) }
         let entries = Dictionary(uniqueKeysWithValues: session.plan.exercises.map { ($0.id, $0.variant) })
         let sequence = log.sequence(groups: session.plan.groups ?? [])

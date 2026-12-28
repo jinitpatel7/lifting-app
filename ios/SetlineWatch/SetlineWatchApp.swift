@@ -1,25 +1,39 @@
+import HealthKit
 import SwiftUI
 import WatchKit
 
 @main
 @MainActor
 struct SetlineWatchApp: App {
-    @StateObject private var connection = WatchWorkoutConnection()
+    @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            WatchWorkoutView(connection: connection)
+            WatchWorkoutView(connection: delegate.connection, screen: delegate.screen)
                 .onChange(of: scenePhase, initial: true) {
-                    if scenePhase == .active { connection.refresh() }
+                    if scenePhase == .active { delegate.connection.refresh() }
+                    delegate.screen.setForeground(scenePhase == .active)
                 }
         }
-        .backgroundTask(.watchConnectivity) { await connection.receiveInBackground() }
+        .backgroundTask(.watchConnectivity) { await delegate.connection.receiveInBackground() }
     }
+}
+
+@MainActor
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+    let connection = WatchWorkoutConnection()
+    private(set) lazy var screen = WatchScreenSession(connection: connection)
+
+    func applicationDidFinishLaunching() { _ = screen }
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) { screen.launchedByPhone(workoutConfiguration) }
+    func handleActiveWorkoutRecovery() { screen.recover() }
 }
 
 private struct WatchWorkoutView: View {
     @ObservedObject var connection: WatchWorkoutConnection
+    @ObservedObject var screen: WatchScreenSession
+    @Environment(\.isLuminanceReduced) private var dimmed
     @State private var finishing: FinishRequest?
 
     private struct FinishRequest {
@@ -28,6 +42,19 @@ private struct WatchWorkoutView: View {
     }
 
     var body: some View {
+        // The stack stays alive underneath, so a wrist raise returns to the same set and typed values.
+        ZStack {
+            workoutStack
+                .opacity(glance == nil ? 1 : 0)
+                .allowsHitTesting(glance == nil)
+                .accessibilityHidden(glance != nil)
+            if let glance { WatchGlanceView(workout: glance, unit: connection.outbox.state?.displayUnit ?? .standard) }
+        }
+    }
+
+    private var glance: WorkoutCompanionWorkout? { dimmed ? connection.outbox.state?.workout : nil }
+
+    private var workoutStack: some View {
         NavigationStack {
             List {
                 if let state = connection.outbox.state, let workout = state.workout {
@@ -62,12 +89,18 @@ private struct WatchWorkoutView: View {
                     } else if workout.pendingSets > 0 {
                         Text("Open Biggz on iPhone to review the remaining sets.").font(.caption)
                     }
+                    if screen.rules.permission == .denied {
+                        Text("To keep Biggz on screen, allow Workouts for Biggz in the Health app.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else if screen.canRetry {
+                        Button("Keep on screen") { screen.retry() }
+                    }
                     Section {
                         Button(workout.pendingSets > 0 ? "End early" : "Finish workout") {
                             finishing = FinishRequest(cursor: state.cursor, early: workout.pendingSets > 0)
                         }.disabled(waiting)
                             .confirmationDialog("Finish this workout?", isPresented: Binding(
-                                get: { finishing != nil }, set: { if !$0 { finishing = nil } }
+                                get: { finishing != nil && !dimmed }, set: { if !$0 && !dimmed { finishing = nil } }
                             ), titleVisibility: .visible, presenting: finishing) { request in
                                 Button(request.early ? "End early and save" : "Finish and save", role: .destructive) {
                                     connection.submit(.finish(early: request.early), for: request.cursor)
@@ -113,11 +146,6 @@ private struct WatchRestTimer: View {
             let now = Date()
             Text(timerInterval: now...max(now, deadline), countsDown: true)
                 .monospacedDigit()
-                .task(id: deadline) {
-                    let left = deadline.timeIntervalSinceNow
-                    guard left > 0, (try? await Task.sleep(for: .seconds(left))) != nil else { return }
-                    WKInterfaceDevice.current().play(.notification)
-                }
         } else if let remaining = timer.pausedSecondsRemaining {
             Text("Paused · \(remaining) sec").monospacedDigit()
         }

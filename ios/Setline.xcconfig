@@ -1,3 +1,8 @@
 // Settings for the Setline app target. The included file is private to your Mac and optional.
 // Without it the app builds and works without accounts.
+
+// HealthKit lets the iPhone open Biggz on the Watch when a workout starts. A free Apple team can sign it.
+// Supabase.xcconfig can replace this with Setline.entitlements, which adds Sign in with Apple.
+CODE_SIGN_ENTITLEMENTS = Setline/SetlineFree.entitlements
+
 #include? "Supabase.xcconfig"
