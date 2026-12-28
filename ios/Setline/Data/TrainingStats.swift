@@ -20,7 +20,12 @@ struct SetFact {
     let primary: Set<MuscleGroup>
     let secondary: Set<MuscleGroup>
     let group: MovementGroup
+    /// A compound lift, the kind the strength index follows.
+    let main: Bool
+    /// One side of per-side work.
     let reps: Int?
+    /// Both sides of per-side work.
+    let allReps: Double?
     let rir: Double?
     let volume: Double?
     let estimate: Double?
@@ -41,7 +46,6 @@ struct WeekFact: Identifiable {
     var workouts = 0
     var sets = 0
     var volume = 0.0
-    var minutes = 0.0
     var id: WorkoutDate { start }
 }
 
@@ -161,6 +165,8 @@ enum TrainingStats {
     static let areas: [(String, Set<MuscleGroup>)] = [("Chest", [.chest]), ("Back", [.lats, .traps, .lowerBack]), ("Shoulders", [.shoulders]),
         ("Arms", [.biceps, .triceps, .forearms]), ("Legs", [.quads, .hamstrings, .glutes, .calves, .shins, .adductors]), ("Core", [.core])]
 
+    private static let mainPatterns: Set<MovementPattern> = [.horizontalPush, .verticalPush, .horizontalPull, .verticalPull, .squat, .hinge, .lunge]
+
     static func dayLevel(_ sets: Int) -> Int { sets < 8 ? 1 : sets < 14 ? 2 : sets < 20 ? 3 : 4 }
     static func muscleLevel(_ sets: Double) -> Int { sets <= 0 ? 0 : sets < 5 ? 1 : sets < 10 ? 2 : sets < 15 ? 3 : 4 }
 
@@ -180,7 +186,8 @@ enum TrainingStats {
                 let secondary = Set(profile?.secondary ?? []).subtracting(primary)
                 for set in results[row.id] ?? [] where WorkoutAnalytics.loggedPurpose(set, row: row, session: session) == .working {
                     sets.append(SetFact(exerciseID: exercise.id, name: exercise.name, primary: primary, secondary: secondary,
-                        group: MovementGroup(profile?.pattern), reps: reps(set), rir: reserve(set),
+                        group: MovementGroup(profile?.pattern), main: (profile?.pattern).map(mainPatterns.contains) ?? false,
+                        reps: reps(set), allReps: WorkoutHistory.totalReps(set.repetitions), rir: reserve(set),
                         volume: row.isStation ? nil : WorkoutHistory.volume(set, exercise: row),
                         estimate: WorkoutAnalytics.estimatedMax(set, row: row, purpose: .working)))
                 }
@@ -214,7 +221,6 @@ enum TrainingStats {
             weeks[index].workouts += 1
             weeks[index].sets += session.sets.count
             weeks[index].volume += session.volume
-            weeks[index].minutes += session.minutes ?? 0
         }
         return weeks
     }
@@ -327,11 +333,21 @@ enum TrainingStats {
     }
 
     /// Direct sets a week by body area. A set counts once per area even when it lists two muscles there.
-    static func areaBalance(_ facts: [SessionFact], weeks: Int) -> [AreaBalance] {
+    static func areaBalance(_ facts: [SessionFact], weeks: Double) -> [AreaBalance] {
         let sets = facts.flatMap(\.sets)
         return areas.map { label, muscles in
-            AreaBalance(label: label, value: Double(sets.filter { !$0.primary.isDisjoint(with: muscles) }.count) / Double(max(1, weeks)))
+            AreaBalance(label: label, value: Double(sets.filter { !$0.primary.isDisjoint(with: muscles) }.count) / max(1, weeks))
         }
+    }
+
+    /// Direct sets by body area this week, beside the average of up to four full weeks before it. The average is nil in a first week.
+    static func areaPace(_ facts: [SessionFact], today: WorkoutDate, settings: ScheduleSettings?) -> [(label: String, now: Double, average: Double?)] {
+        guard let first = facts.first else { return [] }
+        let start = weekStart(today, settings: settings)
+        let weeks = min(4, weekStart(first.date, settings: settings).distance(to: start) / 7), before = start.offset(-28)
+        let now = areaBalance(facts.filter { $0.date >= start && $0.date <= today }, weeks: 1)
+        let usual = areaBalance(facts.filter { $0.date >= before && $0.date < start }, weeks: Double(weeks))
+        return zip(now, usual).map { ($0.label, $0.value, weeks > 0 ? $1.value : nil) }
     }
 
     /// Weekly sets per muscle, secondary work at half weight, for the body replay.
@@ -431,9 +447,11 @@ enum TrendLine {
     struct Point: Equatable { let x: Double; let y: Double }
 
     /// Needs four readings at three different times. Fewer would only trace the readings themselves.
-    static func fit(_ readings: [Point], samples: Int = 32) -> [Point] {
+    /// The line stops at zero, like the counts and weights it follows, unless the readings are `signed`, such as a change in percent.
+    static func fit(_ readings: [Point], samples: Int = 32, signed: Bool = false) -> [Point] {
         let points = readings.filter { $0.x.isFinite && $0.y.isFinite }.sorted { $0.x < $1.x }
         guard points.count >= 4, Set(points.map(\.x)).count >= 3, let first = points.first?.x, let last = points.last?.x, samples > 1 else { return [] }
+        let floor = signed || points.contains { $0.y < 0 } ? -Double.infinity : 0
         let near = max(4, Int((Double(points.count) * 0.7).rounded(.up)))
         return (0..<samples).map { index in
             let x = first + (last - first) * Double(index) / Double(samples - 1)
@@ -453,8 +471,14 @@ enum TrendLine {
                 together += weight * (point.x - meanX) * (point.y - meanY)
             }
             let slope = spread > (last - first) * (last - first) * 1e-9 ? together / spread : 0
-            return Point(x: x, y: meanY + slope * (x - meanX))
+            return Point(x: x, y: max(floor, meanY + slope * (x - meanX)))
         }
+    }
+
+    /// Which way a fitted line runs from end to end. Under 2% counts as level.
+    static func direction(_ line: [Point]) -> StatChange.Direction? {
+        guard let first = line.first?.y, let last = line.last?.y else { return nil }
+        return abs(last - first) <= max(abs(first), abs(last)) * 0.02 ? .same : last > first ? .up : .down
     }
 }
 
@@ -472,5 +496,241 @@ struct StatChange: Equatable {
         guard let percent, direction != .same else { return nil }
         let size = abs(percent)
         return size < 0.1 ? "<0.1%" : "\(size.formatted(.number.precision(.fractionLength(size < 10 ? 0...1 : 0...0))))%"
+    }
+}
+
+/// How far back Overview looks. The raw values are the ones saved before there was an "All".
+enum StatRange: Int, CaseIterable, Identifiable {
+    case month = 4, quarter = 12, half = 26, year = 52, all = 0
+    var id: Self { self }
+    var title: String {
+        switch self { case .month: "1M"; case .quarter: "3M"; case .half: "6M"; case .year: "1Y"; case .all: "All" }
+    }
+    /// Full weeks or months before the current one. Nil goes back to the first workout.
+    fileprivate var weeks: Int? { switch self { case .month: 4; case .quarter: 13; case .half: 26; case .year: 52; case .all: nil } }
+    fileprivate var months: Int? { self == .year ? 12 : nil }
+}
+
+enum StatMetric: String, CaseIterable, Identifiable {
+    case frequency, strength, records, duration, sets, reps, volume, sessionVolume, setsPerWorkout, repsPerSet, reserve, density
+    var id: Self { self }
+    /// Adds up over time, so it is charted and headed by its total.
+    var isTotal: Bool { [.sets, .reps, .volume, .records].contains(self) }
+    var needsTime: Bool { self == .duration || self == .density }
+}
+
+/// Running sums for a stretch of training. Volume is in kilograms.
+struct StatTally {
+    var weeks = 0.0
+    var workouts = 0.0, sets = 0.0, records = 0.0
+    /// Reps over both sides, and over one side for reps per set.
+    var reps = 0.0, sideReps = 0.0, countedSets = 0.0
+    var volume = 0.0, loadedWorkouts = 0.0
+    var minutes = 0.0, timedWorkouts = 0.0, timedSets = 0.0
+    var reserve = 0.0, ratedSets = 0.0
+
+    mutating func add(_ fact: SessionFact) {
+        workouts += 1
+        sets += Double(fact.sets.count)
+        for set in fact.sets {
+            reps += set.allReps ?? 0
+            if let count = set.reps { sideReps += Double(count); countedSets += 1 }
+            if let rir = set.rir { reserve += rir; ratedSets += 1 }
+        }
+        if fact.volume > 0 { volume += fact.volume; loadedWorkouts += 1 }
+        if let time = fact.minutes, time > 0 { minutes += time; timedWorkouts += 1; timedSets += Double(fact.sets.count) }
+    }
+
+    static func + (a: Self, b: Self) -> Self {
+        var sum = a
+        for path in [\Self.weeks, \.workouts, \.sets, \.records, \.reps, \.sideReps, \.countedSets, \.volume, \.loadedWorkouts,
+                     \.minutes, \.timedWorkouts, \.timedSets, \.reserve, \.ratedSets] { sum[keyPath: path] += b[keyPath: path] }
+        return sum
+    }
+
+    /// Totals become a weekly average, records a monthly one. Nil when nothing in the stretch can answer.
+    func average(_ metric: StatMetric) -> Double? {
+        func share(_ value: Double, _ count: Double) -> Double? { count > 0 ? value / count : nil }
+        switch metric {
+        case .frequency: return share(workouts, weeks)
+        case .sets: return share(sets, weeks)
+        case .reps: return share(reps, weeks)
+        case .volume: return share(volume, weeks)
+        case .records: return weeks > 0 ? records / max(1, weeks * 7 / 30.4375) : nil
+        case .duration: return share(minutes, timedWorkouts)
+        case .density: return share(timedSets * 60, minutes)
+        case .sessionVolume: return share(volume, loadedWorkouts)
+        case .setsPerWorkout: return share(sets, workouts)
+        case .repsPerSet: return share(sideReps, countedSets)
+        // A few rated sets say little about the rest.
+        case .reserve: return ratedSets * 2 >= sets ? share(reserve, ratedSets) : nil
+        case .strength: return nil
+        }
+    }
+
+    func total(_ metric: StatMetric) -> Double? {
+        switch metric { case .sets: sets; case .reps: reps; case .volume: volume; case .records: records; default: nil }
+    }
+}
+
+struct StatPoint: Equatable {
+    /// Position on the time axis: one step per week or month.
+    let index: Int
+    let date: WorkoutDate
+    let value: Double
+    /// The week or month still under way.
+    let running: Bool
+}
+
+struct StatReading {
+    let metric: StatMetric
+    let points: [StatPoint]
+    let fit: [TrendLine.Point]
+    /// Position of the newest week or month, whether or not it has a point.
+    let last: Int
+    /// Everything in the range, for metrics that add up.
+    let total: Double?
+    /// Over full weeks or months only, unless there are none yet.
+    let average: Double?
+    /// True while the current week or month is all there is.
+    let soFar: Bool
+    let change: StatChange?
+}
+
+/// One range of training in weekly or monthly steps, beside the equal stretch before it.
+struct StatReport {
+    let monthly: Bool
+    let start: WorkoutDate
+    let end: WorkoutDate
+    /// Workouts in the range, and the ones in its full weeks or months.
+    let facts: [SessionFact]
+    let settled: [SessionFact]
+    let prior: [SessionFact]
+    let weeks: Double
+    let priorWeeks: Double
+    let readings: [StatMetric: StatReading]
+
+    /// `all` runs oldest first and ignores the dates in `from` and `to`, so a chart cut short still knows when training began.
+    /// `trimmed` means an exercise or equipment filter removed sets, so workout time no longer matches them.
+    init(_ all: [SessionFact], records: [PersonalRecord], range: StatRange, today: WorkoutDate, settings: ScheduleSettings?,
+         from: WorkoutDate? = nil, to: WorkoutDate? = nil, trimmed: Bool = false) {
+        let end = min(today, to ?? today)
+        let known = all.filter { fact in fact.date <= end && (from.map { fact.date >= $0 } ?? true) }
+        guard let first = all.first, !known.isEmpty else {
+            monthly = false; start = end; self.end = end; facts = []; settled = []; prior = []; weeks = 0; priorWeeks = 0; readings = [:]
+            return
+        }
+        // Dates become day numbers once, so nothing below parses text.
+        func day(_ date: WorkoutDate) -> Int { Int((date.calendarDate.timeIntervalSinceReferenceDate / 86400).rounded()) }
+        func month(_ date: WorkoutDate) -> Int {
+            let parts = date.key.split(separator: "-").compactMap { Int($0) }
+            return parts[0] * 12 + parts[1] - 1
+        }
+        let origin = max(first.date, from ?? first.date)
+        let endDay = day(end), originWeek = day(TrainingStats.weekStart(origin, settings: settings))
+        let monthly = (range == .year || range == .all) && endDay - day(origin) > 183
+        let thisWeek = day(TrainingStats.weekStart(end, settings: settings)), thisMonth = month(end)
+        // Slot 0 holds the last day of the range and earlier ones are negative.
+        func slot(_ date: WorkoutDate) -> Int { monthly ? month(date) - thisMonth : Int((Double(day(date) - thisWeek) / 7).rounded(.down)) }
+        func opening(_ slot: Int) -> WorkoutDate {
+            guard monthly else { return WorkoutDate(Date(timeIntervalSinceReferenceDate: Double(thisWeek + slot * 7) * 86400), timeZone: .gmt) }
+            let value = thisMonth + slot
+            return WorkoutDate(String(format: "%04d-%02d-01", value / 12, value % 12 + 1)) ?? end
+        }
+        func length(_ slot: Int) -> Double {
+            guard monthly else { return 1 }
+            return max(1, Double(min(day(opening(slot + 1)) - 1, endDay) - max(day(opening(slot)), originWeek) + 1) / 7)
+        }
+        let closed = end < today && day(opening(1)) == endDay + 1
+        let oldest = slot(origin), limit = (monthly ? range.months : range.weeks) ?? -oldest + 1
+        let low = max(oldest, closed ? 1 - limit : -limit)
+        // Half of the earlier stretch is enough to compare, because everything compared is a rate.
+        let priorLow = max(oldest, low - limit), compares = (low - priorLow) * 2 >= limit && low > priorLow
+
+        var tallies = (low...0).map { StatTally(weeks: length($0)) }
+        var before = StatTally(weeks: compares ? (priorLow..<low).reduce(0) { $0 + length($1) } : 0)
+        var facts: [SessionFact] = [], settled: [SessionFact] = [], prior: [SessionFact] = []
+        var bests: [UUID: [Int: Double]] = [:], days: [UUID: Int] = [:], mains: Set<UUID> = []
+        for fact in known {
+            let place = slot(fact.date)
+            if place < low {
+                if compares, place >= priorLow { before.add(fact); prior.append(fact) }
+                continue
+            }
+            let index = place - low
+            tallies[index].add(fact)
+            facts.append(fact)
+            if closed || place < 0 { settled.append(fact) }
+            var lifted: Set<UUID> = []
+            for set in fact.sets {
+                guard let estimate = set.estimate else { continue }
+                bests[set.exerciseID, default: [:]][index] = max(bests[set.exerciseID]?[index] ?? 0, estimate)
+                if set.main { mains.insert(set.exerciseID) }
+                if lifted.insert(set.exerciseID).inserted { days[set.exerciseID, default: 0] += 1 }
+            }
+        }
+        for record in records where record.date <= end && record.date >= origin {
+            let place = slot(record.date)
+            if place >= low { tallies[place - low].records += 1 } else if compares, place >= priorLow { before.records += 1 }
+        }
+
+        let done = closed ? tallies[...] : tallies.dropLast()
+        let full = done.reduce(StatTally(), +), whole = tallies.reduce(StatTally(), +)
+        let fresh = full.workouts == 0
+        let dates = tallies.indices.map { opening($0 + low) }
+        func isRunning(_ index: Int) -> Bool { !closed && index == tallies.count - 1 }
+        func points(_ value: (Int) -> Double?) -> [StatPoint] {
+            tallies.indices.compactMap { index in value(index).map { StatPoint(index: index, date: dates[index], value: $0, running: isRunning(index)) } }
+        }
+        let last = tallies.count - 1
+        func fit(_ points: [StatPoint], signed: Bool = false) -> [TrendLine.Point] {
+            TrendLine.fit(points.filter { !$0.running }.map { TrendLine.Point(x: Double($0.index), y: $0.value) }, signed: signed)
+        }
+        var readings: [StatMetric: StatReading] = [:]
+        for metric in StatMetric.allCases where metric != .strength && !(trimmed && metric.needsTime) {
+            switch metric {
+            case .volume where whole.loadedWorkouts == 0, .reps where whole.countedSets == 0, .records where records.isEmpty: continue
+            default: break
+            }
+            let marks = points { metric.isTotal ? tallies[$0].total(metric) : tallies[$0].average(metric) }
+            guard !marks.isEmpty, let average = fresh ? whole.average(metric) : full.average(metric) ?? marks.last?.value else { continue }
+            let change = fresh || before.workouts == 0 ? nil : full.average(metric).flatMap { now in before.average(metric).map { StatChange(now: now, before: $0) } }
+            readings[metric] = StatReading(metric: metric, points: marks, fit: fit(marks), last: last, total: whole.total(metric), average: average, soFar: fresh, change: change)
+        }
+        let index = points(Self.strength(bests, days: days, mains: mains, count: tallies.count))
+        let steady = index.filter { !$0.running }
+        if index.count > 1, let latest = (steady.count > 1 ? steady : index).last?.value {
+            readings[.strength] = StatReading(metric: .strength, points: index, fit: fit(index, signed: true), last: last, total: nil, average: latest,
+                soFar: steady.count < 2, change: StatChange(now: 100 + latest, before: 100))
+        }
+        self.monthly = monthly; self.start = dates[0]; self.end = end
+        self.facts = facts; self.settled = fresh ? facts : settled; self.prior = prior
+        self.weeks = fresh ? whole.weeks : full.weeks; self.priorWeeks = before.weeks; self.readings = readings
+    }
+
+    /// Median change in estimated 1RM, in percent, over the five most-trained main lifts, each against its own first step in the range.
+    /// A lift skipped for a step keeps its last value, so the mix of lifts doesn't move the line.
+    private static func strength(_ bests: [UUID: [Int: Double]], days: [UUID: Int], mains: Set<UUID>, count: Int) -> (Int) -> Double? {
+        let repeated = bests.filter { $0.value.count > 1 }, main = repeated.filter { mains.contains($0.key) }
+        let lifts = main.isEmpty ? repeated : main
+        // A lift picked up late would enter at zero and drag the figure down.
+        let early = lifts.filter { ($0.value.keys.min() ?? 0) * 2 <= count }
+        let chosen = (early.isEmpty ? lifts : early).sorted {
+            (days[$0.key] ?? 0, $1.key.uuidString) > (days[$1.key] ?? 0, $0.key.uuidString)
+        }.prefix(5).map(\.value)
+        var values = [Double?](repeating: nil, count: count)
+        var baselines = [Double?](repeating: nil, count: chosen.count), latest = baselines
+        for step in 0..<count {
+            var trained = false
+            for (place, lift) in chosen.enumerated() {
+                guard let best = lift[step] else { continue }
+                trained = true
+                baselines[place] = baselines[place] ?? best
+                latest[place] = best
+            }
+            let changes = zip(latest, baselines).compactMap { now, base in now.flatMap { now in base.map { 100 * (now / $0 - 1) } } }.sorted()
+            if trained { values[step] = (changes[(changes.count - 1) / 2] + changes[changes.count / 2]) / 2 }
+        }
+        return { values[$0] }
     }
 }

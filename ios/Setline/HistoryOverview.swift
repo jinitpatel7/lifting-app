@@ -1,15 +1,71 @@
 import SwiftUI
 
-private enum OverviewRange: Int, CaseIterable, Identifiable {
-    case month = 4, quarter = 12, half = 26, year = 52
-    var id: Self { self }
+extension StatMetric {
     var title: String {
         switch self {
-        case .month: "4 weeks"
-        case .quarter: "12 weeks"
-        case .half: "6 months"
-        case .year: "1 year"
+        case .frequency: "Workouts"
+        case .strength: "Strength"
+        case .records: "New records"
+        case .duration: "Workout length"
+        case .sets: "Total sets"
+        case .reps: "Total reps"
+        case .volume: "Total volume"
+        case .sessionVolume: "Volume per workout"
+        case .setsPerWorkout: "Sets per workout"
+        case .repsPerSet: "Reps per set"
+        case .reserve: "Reps in reserve"
+        case .density: "Sets per hour"
         }
+    }
+
+    /// One short line for the opened chart, where the title leaves a question.
+    var note: String? {
+        switch self {
+        case .strength: "Median change in estimated 1RM across your most-trained lifts."
+        case .volume, .sessionVolume: "Weight times reps. Machine and cable sets are left out because stations differ."
+        case .reps: "Both sides count for one-sided work."
+        case .density: "Working sets for each hour of active time."
+        case .reserve: "Average of the sets you rated."
+        default: nil
+        }
+    }
+
+    func plotted(_ value: Double, unit: WeightUnit) -> Double { self == .volume || self == .sessionVolume ? value / unit.kilogramsPerUnit : value }
+
+    func number(_ value: Double, unit: WeightUnit) -> String {
+        let shown = plotted(value, unit: unit)
+        switch self {
+        case .strength: return (value > 0 ? "+" : "") + "\(value.formatted(.number.precision(.fractionLength(0...1))))%"
+        case .sets, .reps, .volume, .sessionVolume, .duration: return shown.formatted(.number.precision(.fractionLength(0)))
+        default: return shown.formatted(.number.precision(.fractionLength(0...1)))
+        }
+    }
+
+    /// What follows a figure. Totals and averages of the same thing read differently.
+    func suffix(_ unit: WeightUnit, average: Bool = false) -> String {
+        switch self {
+        case .frequency: "a week"
+        case .records: average ? "a month" : ""
+        case .sets, .reps: average ? "a week" : ""
+        case .volume, .sessionVolume: unit.rawValue
+        case .duration: "min"
+        default: ""
+        }
+    }
+
+    func text(_ value: Double, unit: WeightUnit) -> String { [number(value, unit: unit), suffix(unit)].filter { !$0.isEmpty }.joined(separator: " ") }
+}
+
+extension StatTile {
+    /// `weekly` heads a total with its weekly average, for screens that have no range control.
+    init(_ reading: StatReading, in stats: StatReport, unit: WeightUnit, title: String? = nil, weekly: Bool = false, open: @escaping () -> Void) {
+        let metric = reading.metric, average = weekly || !metric.isTotal
+        self.init(title: title ?? metric.title, value: metric.number((average ? reading.average : reading.total ?? reading.average) ?? 0, unit: unit),
+            // One unfinished week isn't a rate yet.
+            suffix: reading.soFar && (metric == .frequency || metric.isTotal && metric != .volume) ? "" : metric.suffix(unit, average: average), points: reading.points, fit: reading.fit, last: reading.last,
+            until: stats.end < WorkoutDate(Date()) ? stats.end.short : "Today", change: reading.change,
+            leadsWithChange: metric == .strength, soFar: reading.soFar ? stats.monthly ? "This month so far" : "This week so far" : nil,
+            plotted: { metric.plotted($0, unit: unit) }, open: open)
     }
 }
 
@@ -18,31 +74,71 @@ struct HistoryOverview: View {
     let unit: WeightUnit
     @Binding var filter: HistoryFilter
     @Environment(AppRouter.self) private var router
-    @AppStorage("overviewWeeks") private var range: OverviewRange = .quarter
+    // The key and values predate "All", so an earlier choice carries over.
+    @AppStorage("overviewWeeks") private var range: StatRange = .quarter
+    @State private var opened: OpenedStat?
+
+    private struct OpenedStat: Identifiable {
+        let metric: StatMetric
+        let range: StatRange
+        let filter: HistoryFilter
+        var id: StatMetric { metric }
+    }
+
+    private static let groups: [(String, [StatMetric])] = [("Progress", [.frequency, .strength, .duration, .records]),
+        ("Work done", [.sets, .sessionVolume, .volume, .reps]), ("How you train", [.setsPerWorkout, .repsPerSet, .reserve, .density])]
 
     var body: some View {
-        if !model.records.sessions.isEmpty { HistoryFilters(model: model, filter: $filter) }
-        if model.summary().facts.isEmpty { empty } else {
-            SelectionControl(label: "Time range", selection: $range, options: OverviewRange.allCases, title: \.title)
-            let report = OverviewReport(model, filter: filter, weeks: range.rawValue, today: WorkoutDate(Date()))
-            if report.facts.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    CardHeading(title: "No workouts in this range")
-                    Hint("Pick a longer range or clear the filters.")
+        Group {
+            if !model.records.sessions.isEmpty { HistoryFilters(model: model, filter: $filter) }
+            if model.summary().facts.isEmpty { empty } else {
+                SelectionControl(label: "Time range", selection: $range, options: StatRange.allCases, title: \.title)
+                let report = model.overview(range, filter: filter)
+                if report.facts.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        CardHeading(title: "No workouts in this range")
+                        Hint("Pick a longer range or clear the filters.")
+                    }
+                    .panel()
+                } else {
+                    // Lazy, so each chart draws in as it scrolls into view.
+                    LazyVStack(spacing: 12) {
+                        ForEach(Self.groups, id: \.0) { group in tiles(group.0, group.1, report) }
+                        OverviewSection(title: "Muscles")
+                        OverviewWork(report: report)
+                        if report.lifts.contains(where: { $0.points.count > 1 }) || report.scores.count > 1 {
+                            OverviewSection(title: "Lifts")
+                            OverviewLifts(report: report, unit: unit)
+                        }
+                        OverviewSection(title: "Habits")
+                        OverviewHabits(report: report)
+                    }
+                    .id(range)
                 }
-                .panel()
-            } else {
-                // Lazy, so each chart draws in as it scrolls into view.
-                LazyVStack(spacing: 12) {
-                    OverviewReadings(report: report, unit: unit)
-                    OverviewWork(report: report, unit: unit)
-                    OverviewLifts(report: report, unit: unit)
-                    OverviewHabits(report: report)
+            }
+            if !model.records.sessions.isEmpty { WeeklyRecapCard(model: model, unit: unit) }
+        }
+        .onChange(of: router.historyStat, initial: true) {
+            guard let metric = router.historyStat else { return }
+            router.historyStat = nil
+            // Dashboard tiles show the last three months, unfiltered.
+            opened = OpenedStat(metric: metric, range: .quarter, filter: HistoryFilter())
+        }
+        .background {
+            Color.clear.sheet(item: $opened) { StatSheet(model: model, unit: unit, metric: $0.metric, filter: $0.filter, range: $0.range) }
+        }
+    }
+
+    @ViewBuilder private func tiles(_ title: String, _ metrics: [StatMetric], _ report: OverviewReport) -> some View {
+        let readings = metrics.compactMap { report.stats.readings[$0] }
+        if !readings.isEmpty {
+            OverviewSection(title: title)
+            StatGrid {
+                ForEach(readings, id: \.metric) { reading in
+                    StatTile(reading, in: report.stats, unit: unit) { opened = OpenedStat(metric: reading.metric, range: range, filter: filter) }
                 }
-                .id(range)
             }
         }
-        if !model.records.sessions.isEmpty { WeeklyRecapCard(model: model, unit: unit) }
     }
 
     private var empty: some View {
@@ -57,12 +153,93 @@ struct HistoryOverview: View {
     }
 }
 
-/// Everything Overview draws for one range and filter, beside the period before it.
-private struct OverviewReport {
-    let weeks: Int
-    let facts: [SessionFact]
-    let prior: [SessionFact]
-    let series: [WeekFact]
+private struct OverviewSection: View {
+    let title: String
+    var body: some View {
+        Text(title).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 10).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One statistic at full size: tap the chart to read it, or scroll through every step.
+private struct StatSheet: View {
+    let model: TrainingModel
+    let unit: WeightUnit
+    let metric: StatMetric
+    let filter: HistoryFilter
+    @State var range: StatRange
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let stats = model.overview(range, filter: filter).stats
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    SelectionControl(label: "Time range", selection: $range, options: StatRange.allCases, title: \.title)
+                    if let reading = stats.readings[metric] {
+                        chart(reading, monthly: stats.monthly).id(range)
+                        steps(reading, monthly: stats.monthly)
+                    } else {
+                        VStack(alignment: .leading, spacing: 4) { CardHeading(title: "Not enough to show"); Hint("Pick a longer range.") }.panel()
+                    }
+                }
+                .padding(16)
+            }
+            .background(Palette.background).foregroundStyle(Palette.text)
+            .navigationTitle(metric.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .tint(Palette.accent)
+    }
+
+    private func chart(_ reading: StatReading, monthly: Bool) -> some View {
+        let running = reading.points.last.flatMap { $0.running ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HeroNumber(value: metric.number((reading.total ?? reading.average) ?? 0, unit: unit), unit: reading.soFar && metric == .frequency ? "" : metric.suffix(unit))
+                if metric.isTotal, let average = reading.average, !reading.soFar {
+                    Text("\(metric.text(average, unit: unit)) \(metric == .records ? "a month" : "a week") on average").font(.subheadline).foregroundStyle(Palette.muted)
+                }
+                if reading.soFar { Hint(monthly ? "This month so far" : "This week so far") }
+                else if metric != .strength, let change = reading.change {
+                    HStack(spacing: 6) { ChangeBadge(change: change, since: "the period before"); Text("on the period before").font(.caption).foregroundStyle(Palette.muted).accessibilityHidden(true) }
+                }
+            }
+            LinePlot(title: monthly ? "By month" : "By week", points: reading.points.filter { !$0.running }.map { mark($0, monthly) },
+                running: running.map { mark($0, monthly) }, signed: metric == .strength, note: metric.note, height: 260)
+        }
+        .panel()
+    }
+
+    private func mark(_ point: StatPoint, _ monthly: Bool) -> PlotPoint {
+        PlotPoint(date: point.date, value: metric.plotted(point.value, unit: unit), tip: "\(label(point, monthly)): \(metric.text(point.value, unit: unit))")
+    }
+
+    private func label(_ point: StatPoint, _ monthly: Bool) -> String {
+        point.running ? monthly ? "This month so far" : "This week so far"
+            : monthly ? point.date.formatted(.dateTime.month(.wide).year()) : "Week of \(point.date.short)"
+    }
+
+    private func steps(_ reading: StatReading, monthly: Bool) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(reading.points.reversed(), id: \.index) { point in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(label(point, monthly)).font(.subheadline)
+                    Spacer(minLength: 6)
+                    Text(metric.text(point.value, unit: unit)).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit()
+                }
+                .padding(.vertical, 10)
+                .overlay(alignment: .top) { if point.index != reading.points.last?.index { Rectangle().fill(Palette.border).frame(height: 1) } }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .panel()
+    }
+}
+
+/// Everything Overview and Dashboard draw for one range and filter, beside the period before it.
+struct OverviewReport {
+    let stats: StatReport
     let replay: [MuscleWeek]
     let muscles: [MuscleSetCount]
     let movement: [MovementGroup: Int]
@@ -70,37 +247,47 @@ private struct OverviewReport {
     let reps: [StatBand]
     let effort: [StatBand]
     let days: [(weekday: TrainingWeekday, count: Int)]
+    /// The most-trained lifts, cut to the range.
     let lifts: [LiftSeries]
     let scores: [DatedValue]
-    let lengths: [DatedValue]
+    var facts: [SessionFact] { stats.facts }
 
     @MainActor
-    init(_ model: TrainingModel, filter: HistoryFilter, weeks: Int, today: WorkoutDate) {
+    init(_ model: TrainingModel, filter: HistoryFilter, range: StatRange, today: WorkoutDate) {
         let data = model.records, settings = data.scheduleSettings
-        let first = TrainingStats.weekStart(today, settings: settings).offset((1 - weeks) * 7)
-        let before = first.offset(-weeks * 7)
-        let profiles = Dictionary(model.library.map { ($0.id, $0.profile) }, uniquingKeysWith: { first, _ in first })
-        let all = TrainingStats.facts(data, filter: filter) { profiles[$0] ?? nil }
-        let facts = all.filter { $0.date >= first && $0.date <= today }
-        let prior = all.filter { $0.date >= before && $0.date < first }
-        self.weeks = weeks
-        self.facts = facts
-        self.prior = prior
-        series = TrainingStats.weekly(facts, count: weeks, today: today, settings: settings)
-        replay = TrainingStats.muscleWeeks(facts, count: min(weeks, 26), today: today, settings: settings)
+        // The dates are applied to the steps instead, so averages still know when training began.
+        var open = filter
+        open.from = nil
+        open.to = nil
+        let trimmed = open.exerciseID != nil || !open.equipment.isEmpty
+        let all: [SessionFact], records: [PersonalRecord], strength: [LiftSeries]
+        if open == HistoryFilter() {
+            let summary = model.summary(on: today)
+            (all, records, strength) = (summary.facts, summary.records, summary.lifts)
+        } else {
+            let profiles = Dictionary(model.library.map { ($0.id, $0.profile) }, uniquingKeysWith: { first, _ in first })
+            let found = TrainingStats.facts(data, filter: open) { profiles[$0] ?? nil }
+            // A workout that planned the lift but never did it isn't a workout for that lift.
+            all = trimmed ? found.filter { !$0.sets.isEmpty } : found
+            records = TrainingStats.recordTimeline(data, filter: open)
+            strength = TrainingStats.strength(data, filter: open)
+        }
+        let stats = StatReport(all, records: records, range: range, today: today, settings: settings, from: filter.from, to: filter.to, trimmed: trimmed)
+        self.stats = stats
+        let facts = stats.facts, start = filter.from.map { max($0, stats.start) } ?? stats.start
+        let weeks = TrainingStats.weekStart(stats.start, settings: settings).distance(to: stats.end) / 7 + 1
+        replay = TrainingStats.muscleWeeks(facts, count: min(weeks, 26), today: stats.end, settings: settings)
         muscles = TrainingStats.muscles(facts)
         movement = TrainingStats.movement(facts)
-        areas = zip(TrainingStats.areaBalance(facts, weeks: weeks), TrainingStats.areaBalance(prior, weeks: weeks)).map {
+        areas = zip(TrainingStats.areaBalance(stats.settled, weeks: stats.weeks), TrainingStats.areaBalance(stats.prior, weeks: stats.priorWeeks)).map {
             RadarPlot.Axis(label: $0.label, value: $0.value, previous: $1.value)
         }
         reps = TrainingStats.repBands(facts)
         effort = TrainingStats.effortBands(facts)
         days = TrainingStats.weekdays(facts, start: settings?.weekStart ?? .monday)
-        lengths = facts.compactMap { fact in fact.minutes.map { DatedValue(date: fact.date, value: $0) } }
-        guard !facts.isEmpty else { lifts = []; scores = []; return }
-        lifts = Array(TrainingStats.strength(data, filter: filter).map { lift in
-            LiftSeries(id: lift.id, name: lift.name, points: lift.points.filter { $0.date >= first })
-        }.filter { $0.points.count > 1 }.prefix(6))
+        lifts = facts.isEmpty ? [] : Array(strength.map { lift in
+            LiftSeries(id: lift.id, name: lift.name, points: lift.points.filter { $0.date >= start && $0.date <= stats.end })
+        }.filter { !$0.points.isEmpty }.sorted { $0.points.count > $1.points.count }.prefix(6))
         let sessions = Dictionary(data.sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         scores = facts.compactMap { fact in
             guard case .available(let score) = model.score(sessions[fact.id]).availability else { return nil }
@@ -109,62 +296,24 @@ private struct OverviewReport {
     }
 }
 
+extension LiftSeries {
+    /// Latest against first in the series. Nil for a single reading.
+    var change: StatChange? { points.count > 1 ? points.first.flatMap { first in points.last.map { StatChange(now: $0.value, before: first.value) } } : nil }
+}
+
 private func whole(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) }
 private func plural(_ count: Int, _ word: String) -> String { "\(count.formatted()) \(word)\(count == 1 ? "" : "s")" }
 
-private struct OverviewReadings: View {
-    let report: OverviewReport
-    let unit: WeightUnit
-
-    var body: some View {
-        ReadingGrid {
-            tile("Workouts", { _ in 1 }, whole)
-            tile("Working sets", { Double($0.sets.count) }, whole)
-            tile("Volume (\(unit.rawValue))", { $0.volume / unit.kilogramsPerUnit }) {
-                $0 >= 10_000 ? $0.formatted(.number.notation(.compactName).precision(.fractionLength(0...1))) : whole($0)
-            }
-            tile("Active time", { ($0.minutes ?? 0) / 60 }) { $0.formatted(.number.precision(.fractionLength(0...1))) + " h" }
-        }
-    }
-
-    private func tile(_ label: String, _ pick: (SessionFact) -> Double, _ format: (Double) -> String) -> some View {
-        let value = report.facts.reduce(0) { $0 + pick($1) }, old = report.prior.reduce(0) { $0 + pick($1) }
-        let change = old > 0 ? Int((100 * (value - old) / old).rounded()) : nil
-        let note = change.map { $0 == 0 ? "Same as previous period" : "\($0 > 0 ? "Up" : "Down") \(abs($0))% on previous period" }
-        return ReadingTile(label: label, value: format(value), note: note ?? "No earlier period to compare")
-    }
-}
-
 private struct OverviewWork: View {
     let report: OverviewReport
-    let unit: WeightUnit
 
     var body: some View {
         RadarPlot(title: "Muscle balance", axes: report.areas, note: "Direct sets a week.").panel()
         if report.replay.count > 1 { OverviewReplay(weeks: report.replay).panel() }
-        volume.panel()
-        sets.panel()
-        movement.panel()
         RowPlot(title: "Sets by muscle", rows: report.muscles.map {
             .init(label: $0.muscle.label, value: Double($0.direct), extra: Double($0.indirect), text: "\($0.direct) + \($0.indirect)")
         }, legend: ("Primary", "Secondary")).panel()
-    }
-
-    private var volume: some View {
-        let items = report.series.enumerated().map { index, week in
-            PlotItem(id: index, label: week.start.short, value: week.volume / unit.kilogramsPerUnit, tip: "Week of \(week.start.short): \(unit.total(week.volume)) \(unit.rawValue)")
-        }
-        return ColumnPlot(title: "Weekly volume", items: items, readout: "This week: \(unit.total(report.series.last?.volume ?? 0)) \(unit.rawValue)",
-            highlight: items.count - 1, note: "Weight times reps. Machine and cable sets are left out because stations differ.")
-    }
-
-    private var sets: some View {
-        let items = report.series.enumerated().map { index, week in
-            PlotItem(id: index, label: week.start.short, value: Double(week.sets), tip: "Week of \(week.start.short): \(plural(week.sets, "set"))")
-        }
-        let average = Double(report.movement.values.reduce(0, +)) / Double(report.weeks)
-        return ColumnPlot(title: "Weekly working sets", items: items, readout: "\(average.formatted(.number.precision(.fractionLength(0...1)))) a week on average",
-            highlight: items.count - 1)
+        movement.panel()
     }
 
     private var movement: some View {
@@ -182,10 +331,11 @@ private struct OverviewLifts: View {
     let unit: WeightUnit
 
     var body: some View {
-        if !report.lifts.isEmpty {
+        let lifts = report.lifts.filter { $0.points.count > 1 }
+        if !lifts.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 CardHeading(title: "Estimated 1RM by lift")
-                ForEach(report.lifts, content: chart)
+                ForEach(lifts, content: chart)
             }
             .panel()
         }
@@ -198,10 +348,9 @@ private struct OverviewLifts: View {
     }
 
     private func chart(_ lift: LiftSeries) -> some View {
-        let first = lift.points.first?.value ?? 0, latest = lift.points.last?.value ?? 0, change = latest - first
-        return LinePlot(title: lift.name, points: lift.points.map {
+        LinePlot(title: lift.name, points: lift.points.map {
             PlotPoint(date: $0.date, value: $0.value / unit.kilogramsPerUnit, tip: "\($0.date.short): \(unit.load($0.value))")
-        }, readout: "\(unit.load(latest)) (\(change < 0 ? "−" : "+")\(unit.load(abs(change))))", height: 112)
+        }, readout: unit.load(lift.points.last?.value ?? 0), change: lift.change, height: 112)
     }
 }
 
@@ -212,7 +361,6 @@ private struct OverviewHabits: View {
         reps.panel()
         effort.panel()
         days.panel()
-        lengths.panel()
     }
 
     private var reps: some View {
@@ -236,17 +384,6 @@ private struct OverviewHabits: View {
             PlotItem(id: index, label: String(day.weekday.label.prefix(3)), value: Double(day.count), tip: "\(day.weekday.label): \(plural(day.count, "workout"))")
         }
         return ColumnPlot(title: "Training days", items: items, readout: busiest.map { "Most often \($0.weekday.label)" })
-    }
-
-    @ViewBuilder private var lengths: some View {
-        if report.lengths.isEmpty {
-            bare("Session length", "Workouts with a recorded duration appear here.")
-        } else {
-            let average = report.lengths.reduce(0) { $0 + $1.value } / Double(report.lengths.count)
-            LinePlot(title: "Session length", points: report.lengths.map {
-                PlotPoint(date: $0.date, value: $0.value, tip: "\($0.date.short): \(whole($0.value)) min")
-            }, readout: "\(whole(average)) min on average")
-        }
     }
 
     private func bands(_ bands: [StatBand], tip: (StatBand) -> String) -> [PlotItem] {

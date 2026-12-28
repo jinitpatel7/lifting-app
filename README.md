@@ -16,11 +16,11 @@ New to Biggz? **Routines → Starter plans** has ready-made plans for two to six
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year as month calendars, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, repeat, or delete a workout, or to add one you missed.
+**Analytics** has five views. **Overview** shows a tile for each statistic, from workouts a week to reps per set, over 1 month to all time with a line of best fit. It also has a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year as month calendars, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, repeat, or delete a workout, or to add one you missed.
 
 A streak counts the days since a run of workouts began, rest days included. It ends when the gap between training days is longer than your weekly workout goal allows: five days at the default of three workouts a week.
 
-**Dashboard** gathers weekly volume, your streak, the last workout score, a strength trend, and the latest records. **Today** opens with what is left to do: the workout, bodyweight, and the check-in. Finished items move below the muscle map.
+**Dashboard** gathers this week's workouts, your streak, a strength trend, sets by body area, averages, the last workout score, and the latest records. **Today** opens with what is left to do: the workout, bodyweight, and the check-in. Finished items move below the muscle map.
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 

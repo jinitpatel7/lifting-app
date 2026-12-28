@@ -61,6 +61,8 @@ final class AppRouter {
     var historyDay: WorkoutDate?
     /// Set to open Analytics, Lifts on an exercise. The screen clears it.
     var historyLift: UUID?
+    /// Set to open Analytics, Overview on a statistic. The screen clears it.
+    var historyStat: StatMetric?
     /// The day selected on Schedule. Nil means today.
     var scheduleDay: WorkoutDate?
     var sheet: AppSheet?
@@ -92,6 +94,7 @@ final class AppRouter {
 
     func showSession(on day: WorkoutDate) { sheet = nil; workoutOpen = false; historyDay = day; history = .sessions; tab = .history }
     func showLift(_ id: UUID) { sheet = nil; historyLift = id; history = .lifts; tab = .history }
+    func showStat(_ metric: StatMetric) { historyStat = metric; history = .overview; tab = .history }
     func showHistory(_ section: HistoryTab) { history = section; tab = .history }
     func showRoutines(_ section: RoutinesTab) { routines = section; tab = .routines }
 

@@ -284,7 +284,7 @@ private struct LiftTrend: View {
         if metric == .volume || metric == .reps {
             ColumnPlot(title: title, items: known.enumerated().map { index, item in
                 PlotItem(id: index, label: item.point.date.short, value: metric.plotted(item.value, unit: unit), tip: tip(item.point, item.value))
-            }, readout: readout, highlight: known.count - 1, height: leading ? 240 : 150)
+            }, readout: readout, highlight: known.count - 1, height: leading ? 240 : 150, trend: true)
         } else {
             LinePlot(title: title, points: known.map { PlotPoint(date: $0.point.date, value: metric.plotted($0.value, unit: unit), tip: tip($0.point, $0.value)) },
                 readout: readout, target: target, note: metric == .estimate ? "From sets of 1–10 reps." : nil, height: leading ? 240 : 150)

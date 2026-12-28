@@ -4,7 +4,7 @@ enum HistoryStatus: String {
     case completed = "Completed", incomplete = "Incomplete", active = "In progress · Incomplete"
 }
 
-struct HistoryFilter {
+struct HistoryFilter: Hashable {
     var routineID: UUID?
     var exerciseID: UUID?
     var equipment: String = ""

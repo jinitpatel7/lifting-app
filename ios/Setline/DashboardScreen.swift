@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Training at a glance: volume, streak, last score, strength trend and records.
+/// Training at a glance: this week, strength, muscles, averages, then the last score and records.
 struct DashboardScreen: View {
     let model: TrainingModel
     let unit: WeightUnit
@@ -9,67 +9,144 @@ struct DashboardScreen: View {
 
     var body: some View {
         let _ = scenePhase
-        let today = WorkoutDate(Date()), summary = model.summary(on: today)
-        DashboardVolumeCard(facts: summary.facts, settings: model.records.scheduleSettings, today: today, unit: unit)
-        DashboardDials(model: model, streak: summary.streak, records: model.records)
-        DashboardTrendCard(lift: summary.lifts.first, unit: unit)
+        let today = WorkoutDate(Date()), summary = model.summary(on: today), report = model.overview(.quarter, on: today)
+        DashboardWeekCard(streak: summary.streak, often: report.stats.readings[.frequency])
+        DashboardStrengthCard(report: report, unit: unit)
+        DashboardMusclesCard(pace: TrainingStats.areaPace(summary.facts, today: today, settings: model.records.scheduleSettings))
+        DashboardAverages(report: report, unit: unit)
+        DashboardScoreCard(model: model)
         DashboardRecordsCard(records: summary.records, unit: unit)
     }
 }
 
-private struct DashboardVolumeCard: View {
-    let facts: [SessionFact]
-    let settings: ScheduleSettings?
-    let today: WorkoutDate
+/// Workouts against the goal, with the streak and the usual pace under it.
+private struct DashboardWeekCard: View {
+    let streak: TrainingStreak
+    let often: StatReading?
+    @Environment(AppRouter.self) private var router
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeading(title: "This week")
+            HeroNumber(value: "\(streak.thisWeek)", unit: "of \(streak.goal) workouts")
+            GoalPips(done: streak.thisWeek, total: streak.goal)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
+                figure("Streak", "\(streak.current)", streak.current == 1 ? "day" : "days")
+                if let often, let average = often.average, !often.soFar {
+                    Button { router.showStat(.frequency) } label: {
+                        HStack {
+                            figure("Average", StatMetric.frequency.number(average, unit: .kg), "a week")
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityHint("Opens the chart")
+                }
+            }
+            .padding(.top, 12).overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+        }
+        .panel()
+    }
+
+    private func figure(_ label: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.caption).foregroundStyle(Palette.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.title2.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+                Text(unit).font(.footnote).foregroundStyle(Palette.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// The strength index over the lifts behind it.
+private struct DashboardStrengthCard: View {
+    let report: OverviewReport
     let unit: WeightUnit
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         Group {
-            if facts.isEmpty { DashboardEmptyCard(title: "Weekly volume", text: "Your first finished workout starts this chart.") } else {
-                let weeks = TrainingStats.weekly(facts, count: 8, today: today, settings: settings)
-                ColumnPlot(title: "Weekly volume", items: weeks.enumerated().map { index, week in
-                    PlotItem(id: index, label: week.start.short, value: week.volume / unit.kilogramsPerUnit,
-                             tip: "Week of \(week.start.short): \(unit.total(week.volume)) \(unit.rawValue)")
-                }, readout: "This week: \(unit.total(weeks.last?.volume ?? 0)) \(unit.rawValue)", highlight: weeks.count - 1)
+            if report.lifts.isEmpty {
+                DashboardEmptyCard(title: "Strength trend", text: "Log a free-weight lift for 1–10 reps to begin a trend.")
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let reading = report.stats.readings[.strength] {
+                        let running = reading.points.last.flatMap { $0.running ? $0 : nil }
+                        LinePlot(title: "Strength trend", points: reading.points.filter { !$0.running }.map(mark), running: running.map(mark),
+                            change: reading.change, signed: true, note: "Percent change in estimated 1RM, last 3 months.")
+                    } else { CardHeading(title: "Strength trend") }
+                    VStack(spacing: 0) { ForEach(report.lifts.prefix(3), content: row) }
+                }
+            }
+        }
+        .panel()
+    }
+
+    private func mark(_ point: StatPoint) -> PlotPoint {
+        PlotPoint(date: point.date, value: point.value, tip: "\(point.running ? "This week" : point.date.short): \(StatMetric.strength.number(point.value, unit: unit))")
+    }
+
+    private func row(_ lift: LiftSeries) -> some View {
+        Button { router.showLift(lift.id) } label: {
+            HStack(spacing: 10) {
+                Text(lift.name).font(.subheadline).foregroundStyle(Palette.text).multilineTextAlignment(.leading)
+                Spacer(minLength: 6)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(unit.load(lift.points.last?.value ?? 0)).font(.headline).foregroundStyle(Palette.ink).monospacedDigit()
+                    if let change = lift.change { ChangeBadge(change: change, since: "three months ago") }
+                    else { Text("First result").font(.caption).foregroundStyle(Palette.muted) }
+                }
+            }
+            .padding(.vertical, 7).frame(minHeight: 44).contentShape(Rectangle())
+            .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint("Opens this lift")
+    }
+}
+
+private struct DashboardMusclesCard: View {
+    let pace: [(label: String, now: Double, average: Double?)]
+
+    var body: some View {
+        Group {
+            if pace.isEmpty { DashboardEmptyCard(title: "Sets this week", text: "Your first finished workout fills this in.") } else {
+                RowPlot(title: "Sets this week", rows: pace.map { area in
+                    .init(label: area.label, value: area.now, text: "\(Int(area.now))", marker: area.average)
+                }, markerLabel: pace.contains { $0.average != nil } ? "4-week average" : nil)
             }
         }
         .panel()
     }
 }
 
-/// Streak and last score, side by side until the text gets too large for it.
-private struct DashboardDials: View {
-    let model: TrainingModel
-    let streak: TrainingStreak
-    let records: TrainingRecords
-    @Environment(\.dynamicTypeSize) private var typeSize
+private struct DashboardAverages: View {
+    let report: OverviewReport
+    let unit: WeightUnit
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
-            streakCard.panel()
-            scoreCard.panel()
-        } else {
-            HStack(spacing: 12) {
-                streakCard.frame(maxHeight: .infinity, alignment: .top).panel()
-                scoreCard.frame(maxHeight: .infinity, alignment: .top).panel()
+        let tiles: [(StatMetric, String)] = [(.duration, "Workout length"), (.sessionVolume, "Volume per workout"), (.sets, "Sets"), (.repsPerSet, "Reps per set")]
+        if tiles.contains(where: { report.stats.readings[$0.0] != nil }) {
+            StatGrid {
+                ForEach(tiles, id: \.0) { metric, title in
+                    if let reading = report.stats.readings[metric] {
+                        StatTile(reading, in: report.stats, unit: unit, title: title, weekly: true) { router.showStat(metric) }
+                    }
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
+}
 
-    private var streakCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CardHeading(title: "Streak")
-            Spacer(minLength: 0)
-            Entrance { HeroNumber(value: $0 < 1 ? "0" : "\(streak.current)", unit: streak.current == 1 ? "day" : "days") }
-            Spacer(minLength: 0)
-            GoalPips(done: streak.thisWeek, total: streak.goal)
-            Hint("\(streak.thisWeek) of \(streak.goal) workouts this week")
-        }
-    }
+private struct DashboardScoreCard: View {
+    let model: TrainingModel
 
-    private var scoreCard: some View {
-        let last = WorkoutHistory.filtered(records.sessions).first { $0.completedAt != nil }
+    var body: some View {
+        let last = WorkoutHistory.filtered(model.records.sessions).first { $0.completedAt != nil }
         let score = model.score(last)
         var value: Int?, note = ""
         switch score.availability {
@@ -78,31 +155,9 @@ private struct DashboardDials: View {
             note = last.map { "\($0.plan.name), \($0.localDate.short)" } ?? ""
         case .unavailable(let reason): note = reason
         }
-        return VStack(alignment: .leading, spacing: 8) {
-            CardHeading(title: "Last workout score")
-            Spacer(minLength: 0)
-            ScoreGauge(value: value, label: value.map { "Workout score \($0) / 100" } ?? "No score yet").frame(maxWidth: .infinity)
-            Spacer(minLength: 0)
-            Hint(note)
-        }
-    }
-}
-
-private struct DashboardTrendCard: View {
-    let lift: LiftSeries?
-    let unit: WeightUnit
-
-    var body: some View {
-        Group {
-            if let lift, let last = lift.points.last {
-                let points = Array(lift.points.suffix(16)), change = last.value - points[0].value
-                LinePlot(title: lift.name, points: points.map {
-                    PlotPoint(date: $0.date, value: $0.value / unit.kilogramsPerUnit, tip: "\($0.date.short): \(unit.load($0.value))")
-                }, readout: unit.load(last.value) + (points.count > 1 ? " (\(change < 0 ? "−" : "+")\(unit.load(abs(change))))" : ""),
-                note: "Estimated 1RM for your most-trained lift.")
-            } else {
-                DashboardEmptyCard(title: "Strength trend", text: "Log a free-weight lift for 1–10 reps to begin a trend.")
-            }
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) { CardHeading(title: "Last workout score"); Hint(note) }.frame(maxWidth: .infinity, alignment: .leading)
+            ScoreGauge(value: value, label: value.map { "Workout score \($0) / 100" } ?? "No score yet").frame(width: 130)
         }
         .panel()
     }
