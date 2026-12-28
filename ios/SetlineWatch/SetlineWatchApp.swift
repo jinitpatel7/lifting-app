@@ -58,36 +58,35 @@ private struct WatchWorkoutView: View {
         NavigationStack {
             List {
                 if let state = connection.outbox.state, let workout = state.workout {
-                    Section {
-                        Text(workout.name).font(.headline)
-                        Text("\(workout.completedSets) logged · \(workout.pendingSets) left")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .sensoryFeedback(.success, trigger: workout.completedSets)
-                        if workout.paused { Text("Workout paused on iPhone").font(.caption) }
-                    }
-                    if let timer = workout.timer {
-                        Section("Rest") {
-                            WatchRestTimer(timer: timer)
-                            if !workout.paused {
-                                Button("Add 15 sec") { connection.submit(.rest(.extend), for: state.cursor) }.disabled(waiting)
-                                Button("Skip rest") { connection.submit(.rest(.skip), for: state.cursor) }.disabled(waiting)
-                                Button("Restart rest") { connection.submit(.rest(.restart), for: state.cursor) }.disabled(waiting)
-                            }
-                        }
-                    }
+                    if workout.paused { Text("Workout paused on iPhone").font(.caption) }
+                    else if let timer = workout.timer { WatchRestCard(timer: timer, waiting: waiting) { connection.submit(.rest($0), for: state.cursor) } }
                     if let next = workout.nextSet {
-                        Section("Next set") {
-                            setLink(next, cursor: state.cursor)
-                            if workout.rows.count > 1 {
-                                NavigationLink("Choose another set") {
-                                    List(workout.rows.dropFirst()) { set in
-                                        setLink(set, cursor: state.cursor)
-                                    }.navigationTitle("Upcoming sets")
-                                }.disabled(waiting || workout.paused)
-                            }
+                        WatchSetCard(set: next, unit: state.displayUnit ?? .standard, waiting: waiting || workout.paused) {
+                            connection.submit(.completeSet(exerciseID: next.exerciseID, setID: next.id, input: $0), for: state.cursor)
+                        }
+                        // New values from the iPhone replace what was stepped here.
+                        .id(WatchSetCard.identity(next))
+                        if workout.canPostpone == true {
+                            Button("Later", systemImage: "arrow.down.to.line") {
+                                connection.submit(.moveExercise(next.exerciseID, toEnd: true), for: state.cursor)
+                            }.disabled(waiting || workout.paused)
                         }
                     } else if workout.pendingSets > 0 {
                         Text("Open Biggz on iPhone to review the remaining sets.").font(.caption)
+                    }
+                    if let last = workout.lastLogged {
+                        Button("Undo last set", systemImage: "arrow.uturn.backward") { connection.submit(.undoSet(last), for: state.cursor) }
+                            .disabled(waiting || workout.paused)
+                    }
+                    Section {
+                        if let next = workout.nextSet {
+                            NavigationLink("All sets") {
+                                List(workout.rows) { set in setLink(set, cursor: state.cursor, current: next.exerciseID) }.navigationTitle("Sets")
+                            }.disabled(waiting || workout.paused)
+                        }
+                        Text("\(workout.completedSets) logged · \(workout.pendingSets) left")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .sensoryFeedback(.success, trigger: workout.completedSets)
                     }
                     if screen.rules.permission == .denied {
                         Text("To keep Biggz on screen, allow Workouts for Biggz in the Health app.")
@@ -126,29 +125,15 @@ private struct WatchWorkoutView: View {
 
     private var waiting: Bool { connection.outbox.pending != nil }
 
-    private func setLink(_ set: WorkoutCompanionSet, cursor: WorkoutCompanionCursor) -> some View {
+    private func setLink(_ set: WorkoutCompanionSet, cursor: WorkoutCompanionCursor, current: UUID) -> some View {
         NavigationLink {
-            WatchSetEditor(connection: connection, set: set, cursor: cursor)
+            WatchSetEditor(connection: connection, set: set, cursor: cursor, canMoveUp: set.exerciseID != current)
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(set.exerciseName)
-                Text(set.row.purpose == .warmUp ? "Warm-up" : "Working set").font(.caption2).foregroundStyle(.secondary)
+                Text(set.position ?? (set.row.purpose == .warmUp ? "Warm-up" : "Working set")).font(.caption2).foregroundStyle(.secondary)
             }
         }.disabled(waiting || connection.outbox.state?.workout?.paused == true)
-    }
-}
-
-private struct WatchRestTimer: View {
-    let timer: WorkoutCompanionTimer
-
-    var body: some View {
-        if let deadline = timer.deadline {
-            let now = Date()
-            Text(timerInterval: now...max(now, deadline), countsDown: true)
-                .monospacedDigit()
-        } else if let remaining = timer.pausedSecondsRemaining {
-            Text("Paused · \(remaining) sec").monospacedDigit()
-        }
     }
 }
 
@@ -156,14 +141,16 @@ private struct WatchSetEditor: View {
     @ObservedObject var connection: WatchWorkoutConnection
     let set: WorkoutCompanionSet
     let cursor: WorkoutCompanionCursor
+    let canMoveUp: Bool
     @State private var input: WorkoutSetInput
     @Environment(\.dismiss) private var dismiss
 
-    init(connection: WatchWorkoutConnection, set: WorkoutCompanionSet, cursor: WorkoutCompanionCursor) {
+    init(connection: WatchWorkoutConnection, set: WorkoutCompanionSet, cursor: WorkoutCompanionCursor, canMoveUp: Bool) {
+        self.canMoveUp = canMoveUp
         self.connection = connection
         self.set = set
         self.cursor = cursor
-        _input = State(initialValue: set.row.input ?? WorkoutSetInput(
+        _input = State(initialValue: set.suggested ?? set.row.input ?? WorkoutSetInput(
             unit: connection.outbox.state?.displayUnit ?? .standard, prescription: set.row.prescription))
     }
 
@@ -172,6 +159,12 @@ private struct WatchSetEditor: View {
             if !isCurrent {
                 Text("This set changed on iPhone. Go back to review it again.")
             } else {
+                if canMoveUp {
+                    Button("Do this next", systemImage: "arrow.up.to.line") {
+                        connection.submit(.moveExercise(set.exerciseID, toEnd: false), for: cursor)
+                        if connection.outbox.pending != nil { dismiss() }
+                    }.disabled(connection.outbox.pending != nil)
+                }
                 Section("Actual result") {
                     if let amountLabel {
                         TextField(sides ? "Left \(amountLabel.lowercased())" : amountLabel, text: $input.amount)
@@ -229,16 +222,7 @@ private struct WatchSetEditor: View {
         }
     }
 
-    private var valid: Bool {
-        do {
-            let measurement = set.measurement
-            let amount = try input.performedAmount(for: measurement)
-            let reps = try input.repetitions(for: measurement)
-            let right = try input.performedRightAmount(for: measurement, reps: reps)
-            _ = try input.efforts()
-            return measurement.accepts(amount) && measurement.acceptsPerformed(reps: reps, rightAmount: right)
-        } catch { return false }
-    }
+    private var valid: Bool { self.set.measurement.accepts(input) }
 
     private func adjustReps(_ step: Int) {
         let current = min(max(0, Int(input.reps) ?? 0), 100_000)

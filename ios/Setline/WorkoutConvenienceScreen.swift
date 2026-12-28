@@ -184,7 +184,7 @@ struct WorkoutConvenienceSettings: View {
 
     @ViewBuilder private var activityDetails: some View {
         SettingsRule()
-        SettingsToggle(title: "Show workout details on Lock Screen", note: "Names and set count are hidden by default.",
+        SettingsToggle(title: "Log sets from the Lock Screen", note: "Shows your sets without unlocking. Off leaves only the rest timer.",
             isOn: Binding(get: { devices.showsWorkoutDetails }, set: devices.setDetails))
         if !devices.liveActivitiesAllowed {
             Hint("Live Activities are off in iPhone Settings.")

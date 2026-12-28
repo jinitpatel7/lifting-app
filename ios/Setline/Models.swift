@@ -13,6 +13,8 @@ final class TrainingModel {
     private var repository: TrainingRepository?
     private var userLoadError: String?
     var storageError: String?
+    /// Counts sets logged, undone or moved from the Watch or Lock Screen, so the open logger can follow.
+    private(set) var outsideSteps = 0
     @ObservationIgnored var workoutDidChange: (() -> Void)?
     @ObservationIgnored private var cachedSummary: (day: WorkoutDate, value: TrainingSummary)?
 
@@ -189,21 +191,36 @@ final class TrainingModel {
         }
     }
 
-    func companionState() throws -> WorkoutCompanionState {
+    func companionState(unit: WeightUnit) throws -> WorkoutCompanionState {
         let repository = try companionRepository()
-        let state = try repository.companionState()
+        let state = try repository.companionState(unit: unit)
         if records != repository.records { records = repository.records }
         return state
     }
 
-    func receiveCompanionCommand(_ command: WorkoutCompanionCommand) throws -> WorkoutCompanionReply {
+    func receiveCompanionCommand(_ command: WorkoutCompanionCommand, unit: WeightUnit) throws -> WorkoutCompanionReply {
+        try takingOutsideChange { try $0.receiveCompanionCommand(command, unit: unit) }
+    }
+
+    func performLockAction(_ action: WorkoutLockAction, sessionID: UUID, targetID: UUID, unit: WeightUnit) throws -> Bool {
+        try takingOutsideChange { try $0.performLockAction(action, sessionID: sessionID, targetID: targetID, unit: unit) }
+    }
+
+    func lockScreenSet(_ id: UUID, unit: WeightUnit) -> WorkoutLockSet? { try? companionRepository().lockScreenSet(id, unit: unit) }
+
+    private func takingOutsideChange<T>(_ work: (TrainingRepository) throws -> T) throws -> T {
         let repository = try companionRepository()
-        let reply = try repository.receiveCompanionCommand(command)
+        let result = try work(repository)
         if records != repository.records {
+            func steps(_ records: TrainingRecords) -> [String]? {
+                records.activeSession?.workoutLog?.exercises.flatMap { exercise in exercise.rows.map { "\($0.id) \($0.status)" } }
+            }
+            let moved = steps(records) != steps(repository.records)
             records = repository.records
+            if moved { outsideSteps += 1 }
             workoutDidChange?()
         }
-        return reply
+        return result
     }
 
     private func companionRepository() throws -> TrainingRepository {

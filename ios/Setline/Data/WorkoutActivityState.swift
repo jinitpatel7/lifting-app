@@ -19,6 +19,27 @@ enum WorkoutRestAction: String, Codable, CaseIterable, Sendable {
     case extend, skip, restart
 }
 
+/// Everything a tap on the Lock Screen or Dynamic Island can do.
+enum WorkoutLockAction: String, Codable, CaseIterable, Sendable {
+    case log, later, undo, lowerAmount, raiseAmount, lowerReps, raiseReps, extendRest, endRest, resume
+}
+
+struct WorkoutLockValue: Codable, Hashable, Sendable {
+    let text: String
+    let canLower: Bool
+    let canRaise: Bool
+}
+
+/// The next set, ready to adjust and log.
+struct WorkoutLockSet: Codable, Hashable, Sendable {
+    let id: UUID
+    let position: String
+    let amount: WorkoutLockValue?
+    let reps: WorkoutLockValue?
+    let canLog: Bool
+    let canPostpone: Bool
+}
+
 struct WorkoutLockScreenState: Codable, Hashable, Sendable {
     static let activeWorkoutURL = URL(string: "setline://workout/active")!
 
@@ -29,9 +50,13 @@ struct WorkoutLockScreenState: Codable, Hashable, Sendable {
     let routineName: String?
     let nextExerciseName: String?
     let completedSets: Int?
+    /// The set that started this rest.
+    var restID: UUID? = nil
+    var nextSet: WorkoutLockSet? = nil
+    var undoID: UUID? = nil
 
     var openURL: URL { Self.activeWorkoutURL }
-    var canControlRest: Bool { !paused && timer != nil }
+    var canControlRest: Bool { !paused && timer != nil && restID != nil }
 
     /// The activity is marked stale at the rest deadline, which redraws it without an update from the app.
     func restIsDone(stale: Bool, now: Date = Date()) -> Bool {

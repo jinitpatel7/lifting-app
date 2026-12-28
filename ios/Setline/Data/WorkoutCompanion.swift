@@ -52,6 +52,9 @@ struct WorkoutCompanionSet: Codable, Equatable, Identifiable {
     let measurement: Measurement
     let row: WorkoutSetRow
     let queued: Bool
+    var position: String? = nil
+    /// Values to start from when the set has none typed and its plan leaves some blank.
+    var suggested: WorkoutSetInput? = nil
 
     var id: UUID { row.id }
 }
@@ -65,6 +68,11 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
     let timer: WorkoutCompanionTimer?
     /// Start time moved later by any pauses, so counting up from it gives training time. Nil while paused.
     private(set) var activeSince: Date? = nil
+    private(set) var lastLogged: WorkoutLoggedSet? = nil
+    /// The set that started the current rest.
+    private(set) var restID: UUID? = nil
+    /// Another exercise could go before the next one.
+    private(set) var canPostpone: Bool? = nil
     private var completedTotal: Int? = nil
     private var pendingTotal: Int? = nil
 
@@ -81,7 +89,7 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
         return copy
     }
 
-    init(session: WorkoutSession, log: WorkoutLog, now: Date) {
+    init(session: WorkoutSession, log: WorkoutLog, now: Date, history: [WorkoutSession] = [], unit: WeightUnit = .standard) {
         id = session.id
         name = session.plan.name
         startedAt = session.startedAt
@@ -90,12 +98,22 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
         let times = session.workoutTimes(at: now, clock: log.clock)
         activeSince = isPaused ? nil : now.addingTimeInterval(-times.active)
         timer = log.rest.map { WorkoutCompanionTimer(rest: $0, active: times.active, paused: isPaused, now: now) }
-        let entries = Dictionary(uniqueKeysWithValues: session.plan.exercises.map { ($0.id, $0.variant) })
+        restID = log.rest?.setID
+        lastLogged = session.lastLogged
+        let planned = Dictionary(uniqueKeysWithValues: session.plan.exercises.map { ($0.id, $0) })
+        let entries = planned.mapValues(\.variant)
+        let logs = Dictionary(uniqueKeysWithValues: log.exercises.map { ($0.id, $0) })
+        func suggestion(_ id: UUID, _ row: WorkoutSetRow) -> WorkoutSetInput? {
+            guard row.status == .pending, let entry = planned[id], let exercise = logs[id] else { return nil }
+            let input = session.proposedInput(for: entry, row: row, in: exercise, history: history, unit: unit)
+            return input == row.input ?? WorkoutSetInput(unit: unit, prescription: row.prescription) ? nil : input
+        }
         let sequence = log.sequence(groups: session.plan.groups ?? [])
         let ordered = sequence.compactMap { item -> WorkoutCompanionSet? in
             guard let variant = entries[item.exerciseID] else { return nil }
             return WorkoutCompanionSet(exerciseID: item.exerciseID, exerciseName: variant.exercise.name,
-                                       measurement: variant.measurement, row: item.row, queued: false)
+                                       measurement: variant.measurement, row: item.row, queued: false,
+                                       position: logs[item.exerciseID]?.position(of: item.row), suggested: suggestion(item.exerciseID, item.row))
         }
         let queued = log.exercises.filter(\.queued).flatMap { exercise -> [WorkoutCompanionSet] in
             guard let variant = entries[exercise.id] else { return [] }
@@ -105,6 +123,7 @@ struct WorkoutCompanionWorkout: Codable, Equatable {
             }
         }
         rows = ordered + queued
+        canPostpone = nextSet.map { log.canPostpone($0.exerciseID, groups: session.plan.groups ?? []) }
     }
 }
 
@@ -134,6 +153,8 @@ struct WorkoutCompanionCommand: Codable, Equatable, Identifiable {
     enum Action: Codable, Equatable {
         case completeSet(exerciseID: UUID, setID: UUID, input: WorkoutSetInput)
         case rest(WorkoutRestAction)
+        case moveExercise(UUID, toEnd: Bool)
+        case undoSet(WorkoutLoggedSet)
         case finish(early: Bool)
     }
 
@@ -189,17 +210,13 @@ struct WorkoutCompanionOutbox: Codable, Equatable {
 }
 
 extension WorkoutLockScreenState {
-    init?(state: WorkoutCompanionState, showsDetails: Bool = false) {
+    init?(state: WorkoutCompanionState, showsDetails: Bool = false, nextSet: WorkoutLockSet? = nil) {
         guard let workout = state.workout else { return nil }
         self.init(sessionID: workout.id, cursor: state.cursor, paused: workout.paused, timer: workout.timer,
             routineName: showsDetails ? Self.shortLabel(workout.name) : nil,
             nextExerciseName: showsDetails ? workout.nextSet.map { Self.shortLabel($0.exerciseName) } : nil,
-            completedSets: showsDetails ? workout.completedSets : nil)
-    }
-
-    func command(for action: WorkoutRestAction) -> WorkoutCompanionCommand? {
-        guard canControlRest else { return nil }
-        return WorkoutCompanionCommand(sessionID: sessionID, cursor: cursor, action: .rest(action))
+            completedSets: showsDetails ? workout.completedSets : nil,
+            restID: workout.restID, nextSet: showsDetails ? nextSet : nil, undoID: showsDetails ? workout.lastLogged?.setID : nil)
     }
 
     private static func shortLabel(_ text: String) -> String {
@@ -224,18 +241,18 @@ extension WorkoutSession {
 }
 
 extension TrainingRepository {
-    func companionState(at date: Date = Date()) throws -> WorkoutCompanionState {
+    func companionState(at date: Date = Date(), unit: WeightUnit = .standard) throws -> WorkoutCompanionState {
         if let session = records.activeSession, session.workoutLog == nil { try prepareWorkoutLog(session.id) }
         if records.companionCursor == nil { try commit { $0.companionCursor = WorkoutCompanionCursor() } }
         let workout = records.activeSession.flatMap { session in
-            session.workoutLog.map { WorkoutCompanionWorkout(session: session, log: $0, now: date) }
+            session.workoutLog.map { WorkoutCompanionWorkout(session: session, log: $0, now: date, history: records.sessions, unit: unit) }
         }
         guard let cursor = records.companionCursor else { throw TrainingDataError.invalidRecord("Workout state is unavailable.") }
         return WorkoutCompanionState(cursor: cursor, workout: workout)
     }
 
-    func receiveCompanionCommand(_ command: WorkoutCompanionCommand, at date: Date = Date()) throws -> WorkoutCompanionReply {
-        let state = try companionState(at: date)
+    func receiveCompanionCommand(_ command: WorkoutCompanionCommand, at date: Date = Date(), unit: WeightUnit = .standard) throws -> WorkoutCompanionReply {
+        let state = try companionState(at: date, unit: unit)
         func reply(_ outcome: WorkoutCompanionReply.Outcome, state: WorkoutCompanionState) -> WorkoutCompanionReply {
             WorkoutCompanionReply(commandID: command.id, outcome: outcome, state: state)
         }
@@ -259,6 +276,14 @@ extension TrainingRepository {
             case .rest(let action):
                 guard !workout.paused, workout.timer != nil else { return reply(.invalidAction, state: state) }
                 try changeWorkout(session.id, action.change, at: effectiveDate, companionCommand: command.id)
+            case .moveExercise(let id, let toEnd):
+                guard workout.rows.contains(where: { $0.exerciseID == id && $0.row.status == .pending && !$0.queued }) else {
+                    return reply(.invalidAction, state: state)
+                }
+                try changeWorkout(session.id, .sendExercise(id, toEnd: toEnd), at: effectiveDate, companionCommand: command.id)
+            case .undoSet(let set):
+                guard session.lastLogged == set else { return reply(.invalidAction, state: state) }
+                try changeWorkout(session.id, .undo(set.exerciseID, set.setID), at: effectiveDate, companionCommand: command.id)
             case .finish(let early):
                 guard early || workout.pendingSets == 0 else { return reply(.invalidAction, state: state) }
                 try finishSession(session.id, early: early, at: effectiveDate, companionCommand: command.id)
@@ -266,6 +291,6 @@ extension TrainingRepository {
         } catch is TrainingDataError {
             return reply(.invalidAction, state: state)
         }
-        return reply(.applied, state: try companionState(at: effectiveDate))
+        return reply(.applied, state: try companionState(at: effectiveDate, unit: unit))
     }
 }

@@ -14,16 +14,17 @@ struct SetlineWorkoutWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Biggz", systemImage: "dumbbell.fill").font(.headline)
+                    // The island's round corners cut into anything drawn right at its edges.
+                    WorkoutHeading(state: context.state, stale: context.isStale).padding(.leading, 8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    WorkoutActivityTimer(state: context.state, stale: context.isStale)
+                    WorkoutActivityTimer(state: context.state, stale: context.isStale).padding(.trailing, 8)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
-                        WorkoutDetails(state: context.state)
-                        if context.state.canControlRest { RestControls(state: context.state) }
+                        WorkoutControls(state: context.state)
                     }
+                    .padding(.horizontal, 12).padding(.bottom, 4)
                 }
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").accessibilityLabel("Biggz workout")
@@ -42,10 +43,11 @@ private extension Color {
     // The dark values of the app's Palette, which this extension doesn't compile.
     static let panelPurple = Color(red: 0xBB / 255, green: 0xA7 / 255, blue: 1)
     static let panelMuted = Color(red: 0x93 / 255, green: 0xA1 / 255, blue: 0x99 / 255)
+    static let panelFill = Color(red: 0x2A / 255, green: 0x26 / 255, blue: 0x3A / 255)
     static let panelDim = Color(red: 0xA8 / 255, green: 0xB2 / 255, blue: 0xAC / 255)
 }
 
-/// Reads at arm's length and fits the Lock Screen's 160 point limit with details and controls on.
+/// Reads at arm's length and fits the Lock Screen's 160 point limit with every control showing.
 /// On the Always On display it drops the controls and keeps thin, dim text on black.
 private struct LockScreenWorkout: View {
     let state: WorkoutLockScreenState
@@ -53,63 +55,130 @@ private struct LockScreenWorkout: View {
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(state.paused ? "Paused" : state.timer == nil ? "Workout" : restDone ? "Rest done" : "Rest",
-                          systemImage: state.paused ? "pause.fill" : "dumbbell.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(dimmed ? Color.panelMuted : .panelPurple)
-                    WorkoutDetails(state: state)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                WorkoutHeading(state: state, stale: stale, dimmed: dimmed)
                 WorkoutActivityTimer(state: state, stale: stale, large: true)
             }
-            if state.canControlRest && !dimmed { RestControls(state: state) }
+            if !dimmed { WorkoutControls(state: state) }
         }
-        .padding(14)
+        .padding(.horizontal, 14).padding(.vertical, 11)
         .foregroundStyle(dimmed ? Color.panelDim : .white)
     }
-
-    private var restDone: Bool { state.restIsDone(stale: stale) }
 }
 
-private struct WorkoutDetails: View {
+private struct WorkoutHeading: View {
     let state: WorkoutLockScreenState
+    let stale: Bool
+    var dimmed = false
 
     var body: some View {
-        if let name = state.routineName {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(state.nextExerciseName ?? name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                HStack(spacing: 4) {
-                    if state.nextExerciseName != nil { Text(name).lineLimit(1) }
-                    // The count matters more than the end of a long routine name.
-                    if let sets = state.completedSets { Text("\(sets) logged").monospacedDigit().fixedSize().layoutPriority(1) }
-                }
-                .font(.caption).opacity(0.75)
+        VStack(alignment: .leading, spacing: 2) {
+            Label(status, systemImage: state.paused ? "pause.fill" : "dumbbell.fill")
+                .font(.caption.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(dimmed ? Color.panelMuted : .panelPurple)
+            if let name = state.nextExerciseName ?? state.routineName {
+                Text(name).font(.headline).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
             }
-            .privacySensitive()
+            // The steppers show the target when the screen is awake.
+            if dimmed, let set = state.nextSet {
+                Text([set.position, set.amount?.text, set.reps?.text].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).lineLimit(1).monospacedDigit().foregroundStyle(Color.panelMuted).privacySensitive()
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var status: String {
+        let phase = state.paused ? "Paused" : state.timer == nil ? nil : state.restIsDone(stale: stale) ? "Rest done" : "Rest"
+        let position = dimmed ? nil : state.nextSet?.position
+        let parts = [phase, position].compactMap { $0 }
+        return parts.isEmpty ? "Workout" : parts.joined(separator: " · ")
     }
 }
 
-private struct RestControls: View {
+/// Adjust the next set and log it. Logging stays available during rest, because iOS may not redraw the activity
+/// when the timer runs out.
+private struct WorkoutControls: View {
     let state: WorkoutLockScreenState
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button(intent: WorkoutRestIntent(.extend, state: state)) { Text("+15 sec").frame(maxWidth: .infinity) }
-                .accessibilityLabel("Add 15 seconds to rest")
-            Button(intent: WorkoutRestIntent(.skip, state: state)) { Text("Skip").frame(maxWidth: .infinity) }
-                .accessibilityLabel("Skip rest")
-            Button(intent: WorkoutRestIntent(.restart, state: state)) { Text("Restart").frame(maxWidth: .infinity) }
-                .accessibilityLabel("Restart rest")
+        if state.paused {
+            HStack(spacing: 6) { main("Resume", "play.fill", .resume, state.sessionID) }
+        } else {
+            if let set = state.nextSet, set.amount != nil || set.reps != nil {
+                HStack(spacing: 6) {
+                    if let amount = set.amount { stepper(amount, "load", .lowerAmount, .raiseAmount, set.id) }
+                    if let reps = set.reps { stepper(reps, "reps", .lowerReps, .raiseReps, set.id) }
+                }
+                .privacySensitive()
+            }
+            HStack(spacing: 6) {
+                if let undo = state.undoID { icon("arrow.uturn.backward", "Undo last set", .undo, undo) }
+                if let set = state.nextSet, set.canPostpone { icon("arrow.down.to.line", "Do this exercise later", .later, set.id) }
+                if state.canControlRest, let rest = state.restID {
+                    side("+15", "Add 15 seconds to rest", .extendRest, rest)
+                    side("End", "End rest", .endRest, rest)
+                }
+                if let set = state.nextSet {
+                    if set.canLog { main("Log set", "checkmark", .log, set.id) }
+                    else { open("Enter set") }
+                } else {
+                    open("Open workout")
+                }
+            }
         }
-        .font(.caption.weight(.semibold))
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 4))
-        .tint(Color.panelPurple)
     }
+
+    private func tap(_ action: WorkoutLockAction, _ target: UUID, @ViewBuilder label: () -> some View) -> some View {
+        Button(intent: WorkoutControlIntent(action, workout: state.sessionID, target: target), label: label).buttonStyle(.plain)
+    }
+
+    private func stepper(_ value: WorkoutLockValue, _ name: String, _ lower: WorkoutLockAction, _ raise: WorkoutLockAction, _ set: UUID) -> some View {
+        HStack(spacing: 0) {
+            tap(lower, set) { step("minus") }.disabled(!value.canLower).opacity(value.canLower ? 1 : 0.35).accessibilityLabel("Lower \(name)")
+            Text(value.text).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+            tap(raise, set) { step("plus") }.disabled(!value.canRaise).opacity(value.canRaise ? 1 : 0.35).accessibilityLabel("Raise \(name)")
+        }
+        .frame(height: controlHeight)
+        .background(Color.panelFill, in: shape)
+    }
+
+    private func step(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.subheadline.weight(.bold)).foregroundStyle(Color.panelPurple)
+            .frame(width: 40, height: controlHeight).contentShape(Rectangle())
+    }
+
+    private func icon(_ symbol: String, _ label: String, _ action: WorkoutLockAction, _ target: UUID) -> some View {
+        tap(action, target) {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Color.panelPurple)
+                .frame(width: 40, height: controlHeight).background(Color.panelFill, in: shape).contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+    }
+
+    private func side(_ title: String, _ label: String, _ action: WorkoutLockAction, _ target: UUID) -> some View {
+        tap(action, target) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.panelPurple)
+                .frame(width: 48, height: controlHeight).background(Color.panelFill, in: shape).contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+    }
+
+    private func main(_ title: String, _ symbol: String, _ action: WorkoutLockAction, _ target: UUID) -> some View {
+        tap(action, target) { bar(title, symbol) }
+    }
+
+    private func open(_ title: String) -> some View { Link(destination: state.openURL) { bar(title, "arrow.up.right") } }
+
+    private func bar(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).font(.subheadline.weight(.bold)).lineLimit(1).foregroundStyle(.black)
+            .frame(maxWidth: .infinity).frame(height: controlHeight).background(Color.panelPurple, in: shape).contentShape(Rectangle())
+    }
+
+    private var controlHeight: CGFloat { 38 }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 4) }
 }
 
 private struct WorkoutActivityTimer: View {
@@ -117,7 +186,7 @@ private struct WorkoutActivityTimer: View {
     var stale = false
     var large = false
 
-    private var font: Font { large ? .system(size: 38, weight: .semibold) : .caption.weight(.semibold) }
+    private var font: Font { large ? .system(size: 34, weight: .semibold) : .caption.weight(.semibold) }
 
     var body: some View {
         if state.restIsDone(stale: stale) {
