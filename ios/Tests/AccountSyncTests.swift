@@ -278,6 +278,45 @@ final class AccountSyncTests: XCTestCase {
         XCTAssertEqual(account.revision(stubUser), 2)
     }
 
+    @MainActor func testADeletedWorkoutLeavesTheAccountAndStaysDeleted() async throws {
+        let account = FakeAccount(), phone = try phone(account), other = try self.phone(account), today = WorkoutDate(Date())
+        try phone.weigh(80, "2026-01-01")
+        let sessions = try (0..<2).map { _ in
+            let session = try phone.repository.startEmptySession()
+            try phone.repository.finishSession(session.id)
+            return session.id
+        }
+        _ = try await phone.sync()
+        _ = try await other.sync()
+        try other.repository.linkProgressPhotos(["photo"], on: today, sessionID: sessions[0])
+        let deleted = try phone.repository.deleteSession(sessions[0], today: today)
+        _ = try await phone.sync()
+        _ = try await phone.sync()
+        XCTAssertEqual(phone.repository.records.sessions.map(\.id), [sessions[1]])
+        XCTAssertEqual(try account.backup(stubUser).payload.records.sessions.map(\.id), [sessions[1]])
+        XCTAssertTrue(deleted.canRestore(in: phone.repository.records), "Saving to the account must not take Undo away")
+        // Another phone loses the workout too, and keeps its photo on the day.
+        guard case .pulled = try await other.sync() else { return XCTFail("The other phone must load the deletion") }
+        XCTAssertEqual(other.repository.records.sessions.map(\.id), [sessions[1]])
+        XCTAssertEqual(other.repository.records.photos.map(\.subject), [nil])
+        XCTAssertEqual(other.repository.records.progressPhotos(on: today).count, 1)
+        try phone.repository.restoreSession(deleted)
+        _ = try await phone.sync()
+        XCTAssertEqual(try account.backup(stubUser).payload.records.sessions.count, 2)
+    }
+
+    @MainActor func testDeletingTheOnlyRecordAsksBeforeEmptyingTheAccount() async throws {
+        let account = FakeAccount(), phone = try phone(account)
+        let session = try phone.repository.startEmptySession()
+        try phone.repository.finishSession(session.id)
+        _ = try await phone.sync()
+        try phone.repository.deleteSession(session.id, today: WorkoutDate(Date()))
+        let asked = try question(try await phone.sync())
+        XCTAssertTrue(phone.repository.records.sessions.isEmpty)
+        _ = try await phone.answer(asked, .device)
+        XCTAssertTrue(try account.backup(stubUser).payload.records.sessions.isEmpty)
+    }
+
     @MainActor func testNewerFormatIsLeftAlone() async throws {
         let account = FakeAccount(), phone = try phone(account)
         StubNetwork.start { _ in .json(200, "[{\"revision\":1,\"updated_at\":\"2026-01-01T00:00:00Z\",\"payload\":{\"format\":\"setline-backup\",\"version\":2,\"platform\":\"ios\"}}]") }

@@ -98,6 +98,8 @@ final class TrainingModel {
         updateUserData { try $0.setExercisePreference(preference, for: id) }
     }
 
+    var photoCopies: ProgressPhotoCopies? { files?.photoCopies }
+
     func bodyweight(on day: WorkoutDate) -> Double? { records.bodyweight(on: day)?.mass.kilograms }
 
     func recordBodyweight(_ kilograms: Double, on day: WorkoutDate) -> Bool {

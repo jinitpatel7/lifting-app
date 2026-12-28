@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import XCTest
 @testable import SetlineData
 
@@ -58,5 +59,49 @@ final class BodyweightProgressTests: XCTestCase {
             XCTAssertEqual(final.progressPhotos(on: day), workoutLinks)
             XCTAssertNil(final.bodyweightTargetKgPerWeek)
         }
+    }
+
+    @MainActor func testPhotoCopiesAreSmallStrippedAndFollowTheirLinks() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SetlineCopies-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = TrainingFiles(directory: directory), store = try TrainingRepository(files: files), copies = files.photoCopies
+        let day = try XCTUnwrap(WorkoutDate("2026-11-18"))
+        func location(_ id: String) -> PhotoLocation { .photoLibrary(localIdentifier: id) }
+
+        // A sideways 3000 x 2000 photo with a location in it.
+        let context = try XCTUnwrap(CGContext(data: nil, width: 3000, height: 2000, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let original = NSMutableData(), writer = try XCTUnwrap(CGImageDestinationCreateWithData(original, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try XCTUnwrap(context.makeImage()), [kCGImagePropertyOrientation: 6,
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 40.0, kCGImagePropertyGPSLatitudeRef: "N"]] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(writer))
+        XCTAssertThrowsError(try copies.save(Data("not a photo".utf8), for: location("A/L0/001")))
+        try copies.save(original as Data, for: location("A/L0/001"))
+        try copies.save(original as Data, for: location("B/L0/001"))
+        let saved = try XCTUnwrap(copies.image(for: location("A/L0/001"), longEdge: 4000))
+        XCTAssertEqual([saved.width, saved.height], [1067, 1600])
+        XCTAssertEqual(copies.image(for: location("A/L0/001"), longEdge: 400)?.height, 400)
+        let file = try XCTUnwrap(copies.url(for: location("A/L0/001")))
+        let details = CGImageSourceCopyPropertiesAtIndex(try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), 0, nil) as? [CFString: Any]
+        XCTAssertNil(details?[kCGImagePropertyGPSDictionary])
+
+        func exists(_ id: String) -> Bool { copies.url(for: location(id)).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+        try store.linkProgressPhotos(["A/L0/001", "B/L0/001"], on: day)
+        try store.linkProgressPhotos(["A/L0/001"], on: day.offset(1))
+        try store.unlinkProgressPhoto(try XCTUnwrap(store.records.progressPhotos(on: day).first).id)
+        XCTAssertTrue(exists("A/L0/001"), "Another link still uses this copy.")
+        try store.unlinkProgressPhoto(try XCTUnwrap(store.records.progressPhotos(on: day.offset(1)).first).id)
+        XCTAssertFalse(exists("A/L0/001")); XCTAssertTrue(exists("B/L0/001"))
+
+        // Choosing another photo keeps the link and replaces its copy.
+        let link = try XCTUnwrap(store.records.photos.first)
+        try copies.save(original as Data, for: location("C"))
+        try store.replaceProgressPhoto(link.id, with: "C")
+        XCTAssertEqual(store.records.photos.map(\.id), [link.id])
+        XCTAssertEqual(store.records.progressPhotos(on: day).map(\.location), [location("C")])
+        XCTAssertFalse(exists("B/L0/001")); XCTAssertTrue(exists("C"))
+
+        // Clearing the device's data takes the copies with it.
+        try store.restoreBackup(SetlineBackup.make(TrainingRecords(), settings: BackupDisplaySettings(appearance: "dark", opaque: false, unit: .kg), options: BackupOptions()))
+        XCTAssertFalse(exists("C"))
     }
 }

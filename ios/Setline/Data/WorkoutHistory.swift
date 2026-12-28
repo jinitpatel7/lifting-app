@@ -230,7 +230,75 @@ extension TrainingRecords {
             variants.formUnion(WorkoutHistory.performedVariants(in: session))
             if let old { variants.formUnion(WorkoutHistory.performedVariants(in: old)) }
         }
+        let remaining = Set(sessions.map(\.id))
+        for (id, removed) in prior where !remaining.contains(id) {
+            sessionIDs.insert(id)
+            variants.formUnion(WorkoutHistory.performedVariants(in: removed))
+        }
         predictions.removeAll { variants.contains($0.variant) || !$0.sourceSessionIDs.allSatisfy({ !sessionIDs.contains($0) }) }
+    }
+}
+
+/// A workout that was just deleted, with what is needed to put it back exactly as it was.
+struct DeletedSession {
+    let session: WorkoutSession
+    let before: TrainingRecords
+    let after: TrainingRecords
+
+    /// False once anything else changed, so putting it back never discards newer training.
+    func canRestore(in records: TrainingRecords) -> Bool {
+        var expected = after
+        expected.companionCursor = records.companionCursor
+        return records == expected
+    }
+}
+
+extension TrainingRecords {
+    fileprivate func countsForRotation(_ entry: ScheduledWorkout) -> Bool {
+        entry.skippedOn != nil || sessions.contains { $0.scheduleID == entry.id && $0.completedAt != nil && !$0.performedSets.isEmpty }
+    }
+
+    /// Records, streaks, charts and forecasts are worked out from the sessions that remain. This clears what was stored about this one.
+    mutating func removeSession(_ session: WorkoutSession, today: WorkoutDate) {
+        let id = session.id, wasCounted = !session.performedSets.isEmpty
+        sessions.removeAll { $0.id == id }
+        // Photos stay on their day. A photo already linked to that day is not listed twice.
+        let onDay = photos.filter { $0.subject == nil && $0.localDate == session.localDate }.map(\.location)
+        photos = photos.compactMap { photo in
+            guard photo.subject == .session(id) else { return photo }
+            guard !onDay.contains(photo.location) else { return nil }
+            var moved = photo
+            moved.subject = nil
+            moved.localDate = session.localDate
+            return moved
+        }
+        for index in sessions.indices {
+            if sessions[index].referenceSessionID == id { sessions[index].referenceSessionID = nil }
+            guard var forecasts = sessions[index].performanceForecasts else { continue }
+            for item in forecasts.indices {
+                forecasts[item].sources.removeAll { $0.id == id }
+                if forecasts[item].previous?.sessionID == id { forecasts[item].previous = nil }
+            }
+            sessions[index].performanceForecasts = forecasts
+        }
+        progressionDecisions?.removeAll { $0.relied(on: id) }
+        // A planned workout goes back to planned or missed.
+        guard let index = schedule.firstIndex(where: { $0.id == session.scheduleID }) else { return }
+        let entry = schedule[index]
+        if entry.localDate >= today, let routine = version(entry.routineVersionID)?.routineID,
+           routines.contains(where: { $0.id == routine && $0.deletedAt != nil }) { schedule.remove(at: index); return }
+        // If the rotation has moved on, its next routine must not change because an old workout was deleted.
+        if wasCounted, let rotation = entry.rotationID, let completed = session.completedAt,
+           schedule.contains(where: { $0.rotationID == rotation && $0.localDate > entry.localDate && countsForRotation($0) }) {
+            schedule[index].skippedOn = max(entry.localDate, WorkoutDate(completed, timeZone: TimeZone(identifier: session.timeZoneIdentifier) ?? .gmt))
+        }
+    }
+}
+
+extension ProgressionDecision {
+    /// The fingerprint is an encoded list of the workouts and results behind a suggestion.
+    func relied(on session: UUID) -> Bool {
+        Data(base64Encoded: fingerprint).map { String(decoding: $0, as: UTF8.self).contains(session.uuidString) } ?? false
     }
 }
 

@@ -16,7 +16,7 @@ New to Biggz? **Routines → Starter plans** has ready-made plans for two to six
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
+**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, repeat, or delete a workout, or to add one you missed.
 
 A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
 
@@ -32,7 +32,7 @@ Weight and rep suggestions appear only in the active logger. **Review progressio
 
 Log bodyweight from **Today**. In **Analytics → Body**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **Analytics → Sessions** also offers weigh-in editing for the selected date.
 
-Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in Analytics. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps only the device references. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
+Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in Analytics. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps the device reference and a small copy on the iPhone, so linked photos show without access to your library. The copies stay out of accounts, backups and shared files, and are removed when you unlink the photo. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
 
 ## Backups and sharing
 
