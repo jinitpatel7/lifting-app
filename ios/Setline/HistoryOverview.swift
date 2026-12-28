@@ -102,9 +102,8 @@ private struct OverviewReport {
             LiftSeries(id: lift.id, name: lift.name, points: lift.points.filter { $0.date >= first })
         }.filter { $0.points.count > 1 }.prefix(6))
         let sessions = Dictionary(data.sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let weights = data.scoreWeights ?? WorkoutScoreWeights()
         scores = facts.compactMap { fact in
-            guard case .available(let score) = PrescribedWorkoutScore.assessment(sessions[fact.id], weights: weights).availability else { return nil }
+            guard case .available(let score) = model.score(sessions[fact.id]).availability else { return nil }
             return DatedValue(date: fact.date, value: Double(score))
         }
     }

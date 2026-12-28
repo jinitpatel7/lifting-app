@@ -69,7 +69,7 @@ struct SessionCard: View {
         return result
     }
 
-    private var assessment: WorkoutScoreAssessment { PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()) }
+    private var assessment: WorkoutScoreAssessment { model.score(session) }
 
     private var actions: some View {
         FlowLayout {
@@ -229,7 +229,7 @@ private struct SessionMore: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SessionScore(assessment: PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()))
+            SessionScore(assessment: model.score(session))
             if let ended = session.completedAt, session.manualDurationKnown != false, session.workoutLog != nil {
                 let time = session.workoutTimes(at: ended, clock: session.workoutLog?.clock)
                 Hint("Active \(workoutClockText(Int(time.active)))" + (time.paused >= 1 ? ", paused \(workoutClockText(Int(time.paused)))" : ""))

@@ -11,7 +11,7 @@ struct DashboardScreen: View {
         let _ = scenePhase
         let today = WorkoutDate(Date()), summary = model.summary(on: today)
         DashboardVolumeCard(facts: summary.facts, settings: model.records.scheduleSettings, today: today, unit: unit)
-        DashboardDials(streak: summary.streak, records: model.records)
+        DashboardDials(model: model, streak: summary.streak, records: model.records)
         DashboardTrendCard(lift: summary.lifts.first, unit: unit)
         DashboardRecordsCard(records: summary.records, unit: unit)
     }
@@ -39,6 +39,7 @@ private struct DashboardVolumeCard: View {
 
 /// Streak and last score, side by side until the text gets too large for it.
 private struct DashboardDials: View {
+    let model: TrainingModel
     let streak: TrainingStreak
     let records: TrainingRecords
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -69,7 +70,7 @@ private struct DashboardDials: View {
 
     private var scoreCard: some View {
         let last = WorkoutHistory.filtered(records.sessions).first { $0.completedAt != nil }
-        let score = PrescribedWorkoutScore.assessment(last, weights: records.scoreWeights ?? WorkoutScoreWeights())
+        let score = model.score(last)
         var value: Int?, note = ""
         switch score.availability {
         case .available(let points):

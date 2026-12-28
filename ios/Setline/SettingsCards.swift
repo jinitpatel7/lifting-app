@@ -153,6 +153,7 @@ struct SettingsScoreCard: View {
 
     @ViewBuilder private var form: some View {
         if let weights { share(weights) }
+        Hint("These share 80 points. The other 20 come from beating last time and new records.")
         SettingsField(label: "Prescribed work completed", text: edited($completion))
         SettingsField(label: "Targets met", text: edited($targets))
         SettingsField(label: "Effort alignment", text: edited($effort))

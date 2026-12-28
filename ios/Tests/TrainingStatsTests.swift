@@ -23,7 +23,7 @@ final class TrainingStatsTests: XCTestCase {
         let backup = try SetlineBackup.make(data, settings: settings, options: BackupOptions(photos: true))
         XCTAssertEqual(try SetlineBackup.read(try backup.data).payload.records.goals, data.goals)
         let session = try XCTUnwrap(data.sessions.last)
-        if case .available(let score) = PrescribedWorkoutScore.assessment(session).availability { XCTAssertGreaterThan(score, 50) }
+        if case .available(let score) = PrescribedWorkoutScore.assessment(session, progress: nil).availability { XCTAssertGreaterThan(score, 50) }
         else { XCTFail("The sample workout has no score") }
     }
 

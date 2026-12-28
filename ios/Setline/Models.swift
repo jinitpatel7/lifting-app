@@ -64,6 +64,11 @@ final class TrainingModel {
         return value
     }
 
+    func score(_ session: WorkoutSession?) -> WorkoutScoreAssessment {
+        PrescribedWorkoutScore.assessment(session, weights: records.scoreWeights ?? WorkoutScoreWeights(),
+            progress: session.flatMap { summary().progress[$0.id] })
+    }
+
     func involvement(_ plans: [RoutineVersion]) -> MuscleInvolvement {
         MuscleInvolvement(plans.flatMap(\.exercises).compactMap { $0.variant.exercise.profile ?? profile($0.variant.exercise.id) })
     }

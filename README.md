@@ -24,7 +24,7 @@ A streak counts consecutive weeks that reach your weekly workout goal, so rest d
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 
-Expand **Workout score** at finish or in Analytics to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
+Expand **Workout score** at finish or in Analytics to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Those weights share 80 points, so finishing exactly what was planned scores 80. The last 20 come from beating the previous workout (8) and setting all-time bests (12). Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
 
 Open **Calorie inputs** on a finished workout to choose an activity and enter its duration. A weigh-in on that workout’s date lets Biggz show estimated gross calories using the Adult Compendium. [Compendium activity table](https://pacompendium.com/conditioning-exercise/)
 

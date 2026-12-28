@@ -140,12 +140,14 @@ struct TrainingSummary {
     let records: [PersonalRecord]
     let lifts: [LiftSeries]
     let weights: [DatedValue]
+    let progress: [UUID: WorkoutProgress]
 
     init(_ data: TrainingRecords, today: WorkoutDate, lookup: (UUID) -> ExerciseProfile?) {
         facts = TrainingStats.facts(data, lookup: lookup)
         streak = TrainingStats.streak(facts, goal: data.weeklyGoal, today: today, settings: data.scheduleSettings)
         records = TrainingStats.recordTimeline(data)
         lifts = TrainingStats.strength(data)
+        progress = WorkoutProgress.all(data.sessions)
         weights = BodyweightTrend.points(data.bodyweightEntries, through: today).map {
             DatedValue(date: $0.entry.localDate, value: $0.smoothedKilograms ?? $0.entry.mass.kilograms)
         }

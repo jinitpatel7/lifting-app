@@ -62,7 +62,7 @@ struct HistoryFinishView: View {
     }
 
     @ViewBuilder private var overview: some View {
-        let assessment = PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights())
+        let assessment = model.score(session)
         let muscles = model.involvement([RoutineVersion(routineID: UUID(), revision: 0, createdAt: session.startedAt, name: "", exercises: trained)])
         let score: Int? = if case .available(let value) = assessment.availability { value } else { nil }
         if score != nil || !muscles.isEmpty {
