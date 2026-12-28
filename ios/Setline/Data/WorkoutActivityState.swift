@@ -32,4 +32,10 @@ struct WorkoutLockScreenState: Codable, Hashable, Sendable {
 
     var openURL: URL { Self.activeWorkoutURL }
     var canControlRest: Bool { !paused && timer != nil }
+
+    /// The activity is marked stale at the rest deadline, which redraws it without an update from the app.
+    func restIsDone(stale: Bool, now: Date = Date()) -> Bool {
+        guard !paused, let deadline = timer?.deadline else { return false }
+        return stale || deadline <= now
+    }
 }
