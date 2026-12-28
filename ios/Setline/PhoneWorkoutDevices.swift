@@ -1,5 +1,6 @@
 import ActivityKit
 import Combine
+import HealthKit
 import UIKit
 import WatchConnectivity
 
@@ -16,6 +17,8 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
     private let model = TrainingModel.shared
     private let watch: WCSession? = WCSession.isSupported() ? .default : nil
     private let lastActivityKey = "setline.lastWorkoutActivity"
+    private let lastWatchLaunchKey = "setline.lastWatchLaunch"
+    private let health = HKHealthStore()
     private var started = false
     private var inForeground = false
     private var refreshRequested = false
@@ -116,6 +119,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
         if let watch = usableWatch, let data = WorkoutWatchWire.statePayload(state, unit: unit) {
             do { try watch.updateApplicationContext([WorkoutWatchWire.state: data]) }
             catch { updateWatchStatus() }
+            openWatchApp(for: state.workout)
         }
         let projection = showsLiveActivity && liveActivitiesAllowed ? WorkoutLockScreenState(state: state, showsDetails: showsWorkoutDetails) : nil
         var active: Activity<SetlineWorkoutAttributes>?
@@ -128,7 +132,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
             }
         }
         guard let projection else { activityError = nil; return }
-        let content = ActivityContent(state: projection, staleDate: nil)
+        let content = ActivityContent(state: projection, staleDate: projection.timer?.deadline)
         if let active {
             if active.content.state != projection { await active.update(content) }
             activityError = nil
@@ -141,6 +145,16 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
                 activityError = "Biggz could not start the Lock Screen activity."
             }
         }
+    }
+
+    /// Opens Biggz on the Watch once per workout. Without it, opening the Watch app by hand works the same.
+    private func openWatchApp(for workout: WorkoutCompanionWorkout?) {
+        guard let workout, !workout.paused, inForeground, HKHealthStore.isHealthDataAvailable(),
+              UserDefaults.standard.string(forKey: lastWatchLaunchKey) != workout.id.uuidString else { return }
+        UserDefaults.standard.set(workout.id.uuidString, forKey: lastWatchLaunchKey)
+        // An older workout is already under way, so leave the Watch as the user has it.
+        guard Date().timeIntervalSince(workout.startedAt) < 60 else { return }
+        health.startWatchApp(with: .biggzStrength) { _, _ in }
     }
 
     private func wiredCommand(_ bytes: Data) -> (UUID, [String: Any])? {
@@ -207,5 +221,14 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
                   }) else { return }
             watch.transferUserInfo(response)
         }
+    }
+}
+
+private extension HKWorkoutConfiguration {
+    static var biggzStrength: HKWorkoutConfiguration {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        return configuration
     }
 }
