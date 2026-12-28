@@ -710,6 +710,11 @@ extension TrainingRepository {
             log.exercises.swapAt(from, to)
             let lookup = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
             exercises = log.exercises.compactMap { lookup[$0.id] }
+        case .sendExercise(let id, let toEnd):
+            _ = try exerciseIndex(id)
+            log.send(id, toEnd: toEnd, groups: originalPlan.groups ?? [])
+            let lookup = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
+            exercises = log.exercises.compactMap { lookup[$0.id] }
         case .queue(let id, let queued):
             let position = try exerciseIndex(id)
             log.exercises[position].queued = queued
@@ -802,7 +807,7 @@ extension TrainingRepository {
         synchronizeResults(in: &session)
         session.rememberForecastOutcomes()
         switch change {
-        case .addExercise, .removeExercise, .moveExercise, .moveSet, .removeSet, .setSkipped, .skipExercise, .restoreExercise, .undoLast:
+        case .addExercise, .removeExercise, .moveExercise, .sendExercise, .moveSet, .removeSet, .setSkipped, .skipExercise, .restoreExercise, .undoLast:
             session.captureForecasts(in: records, at: date)
         default: break
         }

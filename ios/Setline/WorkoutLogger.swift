@@ -39,6 +39,7 @@ struct WorkoutLogger: View {
                 Button(item.button, role: item.destructive ? .destructive : nil) { perform(item, session: session) }
             }
             .task(id: session.id) { model.prepareWorkoutLog(session.id) }
+            .onChange(of: model.outsideSteps) { show(nil) }
             #if DEBUG
             .task { LoggerScript.run(model: model, unit: unit, router: router, show: { show($0, set: $1) }) { if let item = LoggerSheet(debug: $0, session: model.records.activeSession) { sheet = item } else { expanded.insert($0) } } }
             #endif

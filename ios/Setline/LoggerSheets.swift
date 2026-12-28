@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension Measurement {
-    var isMachineSetting: Bool { if case .machineSetting = self { true } else { false } }
     var isPhysicalLoad: Bool {
         switch self {
         case .weightReps, .addedLoad, .assistance: true

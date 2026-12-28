@@ -7,30 +7,32 @@ struct SetlineWorkoutAttributes: ActivityAttributes {
     let sessionID: UUID
 }
 
-extension WorkoutRestAction: AppEnum {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Rest action")
+extension WorkoutLockAction: AppEnum {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Workout action")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .extend: "Add 15 seconds", .skip: "Skip rest", .restart: "Restart rest"
+        .log: "Log set", .later: "Do exercise later", .undo: "Undo last set",
+        .lowerAmount: "Lower load", .raiseAmount: "Raise load", .lowerReps: "Fewer reps", .raiseReps: "More reps",
+        .extendRest: "Add 15 seconds", .endRest: "End rest", .resume: "Resume workout"
     ]
 }
 
-struct WorkoutRestIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Control workout rest"
+/// One tap on the Lock Screen or Dynamic Island. It runs in the app, and works without unlocking the iPhone.
+struct WorkoutControlIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Control workout"
     static let openAppWhenRun = false
-    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
-    @Parameter(title: "Action") var action: WorkoutRestAction
+    @Parameter(title: "Action") var action: WorkoutLockAction
     @Parameter(title: "Workout ID") var workoutID: String
-    @Parameter(title: "Workout stream") var stream: String
-    @Parameter(title: "Workout revision") var revision: String
+    @Parameter(title: "Set ID") var targetID: String
 
     init() {}
 
-    init(_ action: WorkoutRestAction, state: WorkoutLockScreenState) {
+    init(_ action: WorkoutLockAction, workout: UUID, target: UUID) {
         self.action = action
-        workoutID = state.sessionID.uuidString
-        stream = state.cursor.streamID.uuidString
-        revision = String(state.cursor.revision)
+        workoutID = workout.uuidString
+        targetID = target.uuidString
     }
 
     @MainActor
@@ -43,18 +45,16 @@ struct WorkoutRestIntent: LiveActivityIntent {
     private func dispatch() async throws {
         #if SETLINE_WIDGET
         // LiveActivityIntent dispatches perform() to the containing app.
-        throw WorkoutRestIntentError.openSetline
+        throw WorkoutControlError.openBiggz
         #else
-        guard let id = UUID(uuidString: workoutID), let streamID = UUID(uuidString: stream),
-              let value = UInt64(revision) else { throw WorkoutRestIntentError.openSetline }
-        let cursor = WorkoutCompanionCursor(streamID: streamID, revision: value)
-        try await PhoneWorkoutDevices.shared.performRest(action, sessionID: id, cursor: cursor)
+        guard let workout = UUID(uuidString: workoutID), let target = UUID(uuidString: targetID) else { throw WorkoutControlError.openBiggz }
+        try await PhoneWorkoutDevices.shared.perform(action, sessionID: workout, targetID: target)
         #endif
     }
 }
 
-enum WorkoutRestIntentError: LocalizedError {
-    case openSetline
+enum WorkoutControlError: LocalizedError {
+    case openBiggz
 
-    var errorDescription: String? { "Open Biggz to control the current rest timer." }
+    var errorDescription: String? { "The workout changed. Open Biggz to see it." }
 }

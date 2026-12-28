@@ -35,6 +35,8 @@ extension WorkoutExerciseLog {
     /// Warm-ups and working sets count separately.
     func number(of row: WorkoutSetRow) -> Int { (rows.filter { $0.purpose == row.purpose }.firstIndex { $0.id == row.id } ?? 0) + 1 }
     func name(of row: WorkoutSetRow) -> String { (row.purpose == .warmUp ? "Warm-up " : "Set ") + String(number(of: row)) }
+    /// The set's place among its kind, such as "Set 2 of 4".
+    func position(of row: WorkoutSetRow) -> String { "\(name(of: row)) of \(rows.filter { $0.purpose == row.purpose }.count)" }
     var completed: Int { rows.filter { $0.status == .completed }.count }
 }
 

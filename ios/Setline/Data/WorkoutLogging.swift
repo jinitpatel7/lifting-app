@@ -184,7 +184,7 @@ struct WorkoutLog: Codable, Equatable {
 enum WorkoutLogChange {
     case sessionNotes(String), exerciseNotes(UUID, String)
     case addExercise(Exercise, Measurement, Equipment?), removeExercise(UUID)
-    case moveExercise(UUID, Int), queue(UUID, Bool), skipExercise(UUID), restoreExercise(UUID)
+    case moveExercise(UUID, Int), sendExercise(UUID, toEnd: Bool), queue(UUID, Bool), skipExercise(UUID), restoreExercise(UUID)
     case addSet(UUID, SetPurpose), removeSet(UUID, UUID), moveSet(UUID, UUID, Int)
     case editSet(UUID, UUID, WorkoutSetInput), complete(UUID, UUID, WeightUnit), setSkipped(UUID, UUID, Bool), undo(UUID, UUID)
     case pause, resume, trackRest(Bool), extendRest, restartRest, skipRest, editRest(UUID, String), undoLast
@@ -196,7 +196,7 @@ enum WorkoutLogChange {
         case .removeSet: "set deletion"
         case .removeExercise: "exercise deletion"
         case .setSkipped(_, _, true), .skipExercise: "skip"
-        case .moveSet, .moveExercise: "reorder"
+        case .moveSet, .moveExercise, .sendExercise: "reorder"
         case .skipRest: "rest skip"
         default: nil
         }

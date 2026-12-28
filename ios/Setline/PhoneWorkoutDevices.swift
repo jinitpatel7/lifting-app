@@ -11,7 +11,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var watchStatus = "Checking Apple Watch"
     @Published private(set) var liveActivitiesAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
     @Published private(set) var showsLiveActivity = UserDefaults.standard.object(forKey: "workoutLiveActivities") as? Bool ?? true
-    @Published private(set) var showsWorkoutDetails = UserDefaults.standard.bool(forKey: "workoutLiveActivityDetails")
+    @Published private(set) var showsWorkoutDetails = UserDefaults.standard.object(forKey: "workoutLiveActivityDetails") as? Bool ?? true
     @Published private(set) var activityError: String?
 
     private let model = TrainingModel.shared
@@ -78,13 +78,15 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    func performRest(_ action: WorkoutRestAction, sessionID: UUID, cursor: WorkoutCompanionCursor) async throws {
+    /// Runs a Lock Screen tap, then waits for the new state to reach the screen.
+    func perform(_ action: WorkoutLockAction, sessionID: UUID, targetID: UUID) async throws {
         activate()
-        let command = WorkoutCompanionCommand(sessionID: sessionID, cursor: cursor, action: .rest(action))
-        let reply = try model.receiveCompanionCommand(command)
+        let steps = model.outsideSteps
+        let fits = try model.performLockAction(action, sessionID: sessionID, targetID: targetID, unit: unit)
+        if model.outsideSteps != steps { LoggerStore.save(nil) }
         requestRefresh()
         await refreshTask?.value
-        guard reply.outcome == .applied || reply.outcome == .alreadyApplied else { throw WorkoutRestIntentError.openSetline }
+        guard fits else { throw WorkoutControlError.openBiggz }
     }
 
     private var usableWatch: WCSession? {
@@ -109,7 +111,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
         guard usableWatch != nil || !activities.isEmpty || (showsLiveActivity && inForeground && model.records.activeSession != nil) else {
             return
         }
-        guard let state = try? model.companionState() else {
+        guard let state = try? model.companionState(unit: unit) else {
             // If local protection prevents reading the workout, clear any sensitive activity that survived a relaunch.
             if !showsWorkoutDetails || !showsLiveActivity {
                 for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -121,7 +123,8 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
             catch { updateWatchStatus() }
             openWatchApp(for: state.workout)
         }
-        let projection = showsLiveActivity && liveActivitiesAllowed ? WorkoutLockScreenState(state: state, showsDetails: showsWorkoutDetails) : nil
+        let nextSet = state.workout?.nextSet.flatMap { model.lockScreenSet($0.id, unit: unit) }
+        let projection = showsLiveActivity && liveActivitiesAllowed ? WorkoutLockScreenState(state: state, showsDetails: showsWorkoutDetails, nextSet: nextSet) : nil
         var active: Activity<SetlineWorkoutAttributes>?
         for activity in activities {
             if activity.attributes.sessionID == projection?.sessionID,
@@ -160,7 +163,9 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
     private func wiredCommand(_ bytes: Data) -> (UUID, [String: Any])? {
         guard let command = WorkoutWatchWire.decode(WorkoutCompanionCommand.self, from: bytes) else { return nil }
         do {
-            let result = try model.receiveCompanionCommand(command)
+            let steps = model.outsideSteps
+            let result = try model.receiveCompanionCommand(command, unit: unit)
+            if model.outsideSteps != steps { LoggerStore.save(nil) }
             if let payload = WorkoutWatchWire.replyPayload(result, unit: unit) {
                 requestRefresh()
                 return (command.id, [WorkoutWatchWire.reply: payload, WorkoutWatchWire.commandID: command.id.uuidString])
@@ -202,7 +207,7 @@ final class PhoneWorkoutDevices: NSObject, ObservableObject, WCSessionDelegate {
         Task { @MainActor in
             if let bytes {
                 replyHandler(self.wiredCommand(bytes)?.1 ?? [:])
-            } else if refresh, let state = try? self.model.companionState(),
+            } else if refresh, let state = try? self.model.companionState(unit: self.unit),
                       let data = WorkoutWatchWire.statePayload(state, unit: self.unit) {
                 replyHandler([WorkoutWatchWire.state: data])
             } else {
