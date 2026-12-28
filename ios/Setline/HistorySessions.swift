@@ -25,6 +25,9 @@ struct HistorySessions: View {
     @State private var month = WorkoutDate(Date())
     @State private var opened = false
     @State private var presented: HistorySheet?
+    @State private var deleted: DeletedSession?
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         let entries = WorkoutHistory.filtered(model.records.sessions, by: filter)
@@ -34,6 +37,7 @@ struct HistorySessions: View {
             SessionCalendar(month: $month, selected: $day, weekStart: model.records.scheduleSettings?.weekStart ?? .monday, sessions: entries, photoDates: Set(model.records.progressPhotoDates),
                 weightDates: Set(model.records.bodyweightEntries.map(\.localDate)), missed: Set(missed.map(\.date)))
             dayCard(entries.filter { $0.localDate == day }, missed: missed.filter { $0.date == day })
+            if let deleted, deleted.canRestore(in: model.records) { undoBar(deleted) }
             ForEach(entries.filter { $0.localDate == day }) { session in
                 SessionCard(model: model, session: session, unit: unit) { act($0, session) }
             }
@@ -98,11 +102,37 @@ struct HistorySessions: View {
                 Spacer(minLength: 8)
                 if past { Button(weight == nil ? "Log" : "Edit") { router.sheet = .bodyweight(day) }.buttonStyle(SecondaryButton()).accessibilityLabel(weight == nil ? "Log bodyweight" : "Edit bodyweight") }
             }
-            ProgressPhotoCollection(photos: model.records.progressPhotos(on: day).filter { $0.subject == nil })
+            ProgressPhotoCollection(model: model, photos: model.records.progressPhotos(on: day).filter { $0.subject == nil })
             FlowLayout {
                 if past { Button("Link date photos") { presented = .photos(day, nil) }.buttonStyle(SecondaryButton()) }
                 if model.records.progressPhotoDates.count > 1 { Button("Compare photos") { presented = .comparePhotos(day) }.buttonStyle(SecondaryButton()) }
             }
+        }
+    }
+
+    private func undoBar(_ item: DeletedSession) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash").foregroundStyle(Palette.muted).accessibilityHidden(true)
+            Text("\(item.session.plan.name) deleted").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
+            Spacer(minLength: 8)
+            Button("Undo") {
+                withAnimation(calm ? nil : .easeOut(duration: 0.2)) {
+                    if model.updateUserData({ try $0.restoreSession(item) }) { show(item.session.localDate) }
+                    deleted = nil
+                }
+            }.buttonStyle(SecondaryButton()).accessibilityLabel("Undo deleting \(item.session.plan.name)")
+        }
+        .panel()
+        .transition(.opacity)
+        .task(id: item.session.id) {
+            try? await Task.sleep(for: .seconds(voiceOver ? 30 : 8))
+            if !Task.isCancelled { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { deleted = nil } }
+        }
+    }
+
+    private func delete(_ session: WorkoutSession) {
+        withAnimation(calm ? nil : .easeOut(duration: 0.2)) {
+            _ = model.updateUserData { deleted = try $0.deleteSession(session.id, today: WorkoutDate(Date())) }
         }
     }
 
@@ -115,6 +145,7 @@ struct HistorySessions: View {
         case .energy: presented = .energy(session.id)
         case .photos: presented = .photos(session.localDate, session.id)
         case .share: presented = .share(session.id)
+        case .delete: delete(session)
         }
     }
 
