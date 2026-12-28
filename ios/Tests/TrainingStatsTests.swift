@@ -100,4 +100,129 @@ final class TrainingStatsTests: XCTestCase {
         XCTAssertNil(StatChange(now: 5, before: 0).percentText)
         XCTAssertEqual(StatChange(now: 0.1 + 0.2, before: 0.3).direction, .same)
     }
+
+    private let monday = WorkoutDate("2026-11-16")!
+
+    private func workout(_ day: WorkoutDate, minutes: Double? = 60, sets: Int = 3, reps: Int = 5, sides: Double = 1, rated: Int = 0, load: Double? = 100,
+                         lift: UUID = UUID(), main: Bool = true) -> SessionFact {
+        let facts = (0..<sets).map { index in
+            SetFact(exerciseID: lift, name: "Lift", primary: [.chest], secondary: [], group: .push, main: main, reps: reps, allReps: Double(reps) * sides,
+                rir: index < rated ? 2 : nil, volume: load.map { $0 * Double(reps) * sides }, estimate: load)
+        }
+        return SessionFact(id: UUID(), date: day, name: "", minutes: minutes, sets: facts, volume: facts.reduce(0) { $0 + ($1.volume ?? 0) })
+    }
+
+    private func report(_ facts: [SessionFact], _ range: StatRange = .quarter, today: WorkoutDate? = nil, from: WorkoutDate? = nil, to: WorkoutDate? = nil,
+                        trimmed: Bool = false) -> StatReport {
+        StatReport(facts, records: [], range: range, today: today ?? monday.offset(2), settings: nil, from: from, to: to, trimmed: trimmed)
+    }
+
+    func testStatsCountWeeksSinceTheFirstWorkoutAndSetTheRunningWeekApart() throws {
+        // Two workouts, an empty week, one workout, then one this week.
+        let stats = report([-21, -19, -7, 0].map { workout(monday.offset($0)) })
+        let often = try XCTUnwrap(stats.readings[.frequency])
+        XCTAssertEqual(often.points.map(\.value), [2, 0, 1, 1])
+        XCTAssertEqual(often.points.map(\.running), [false, false, false, true])
+        XCTAssertEqual(try XCTUnwrap(often.average), 1, accuracy: 1e-9)
+        XCTAssertEqual(stats.weeks, 3)
+        XCTAssertNil(often.change)
+        XCTAssertTrue(often.fit.isEmpty)
+        let length = try XCTUnwrap(stats.readings[.duration])
+        XCTAssertEqual(length.points.map(\.index), [0, 2, 3])
+        XCTAssertEqual(stats.readings[.sets]?.total, 12)
+        XCTAssertEqual(stats.readings[.sets]?.average, 3)
+        XCTAssertEqual([stats.facts.count, stats.settled.count], [4, 3])
+        XCTAssertEqual(TrainingStats.areaBalance(stats.settled, weeks: stats.weeks).first?.value, 3)
+    }
+
+    func testStatsLeaveOutUnknownTimeAndWorkoutsWithoutVolume() throws {
+        let days = [-14, -12, -7].map(monday.offset)
+        let stats = report([workout(days[0], minutes: 60, sets: 10, reps: 8, sides: 2, rated: 5), workout(days[1], minutes: nil, sets: 10, load: nil),
+            workout(days[2], minutes: 0, sets: 4)])
+        XCTAssertEqual(stats.readings[.duration]?.average, 60)
+        XCTAssertEqual(stats.readings[.density]?.average, 10)
+        XCTAssertEqual(stats.readings[.reps]?.total, 160 + 50 + 20)
+        XCTAssertEqual(try XCTUnwrap(stats.readings[.repsPerSet]?.average), Double(80 + 50 + 20) / 24, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(stats.readings[.sessionVolume]?.average), (16000 + 2000) / 2, accuracy: 1e-9)
+        XCTAssertNil(stats.readings[.reserve])
+        XCTAssertEqual(report([workout(days[0], sets: 4, rated: 2)]).readings[.reserve]?.average, 2)
+        let trimmed = report([workout(days[0])], trimmed: true)
+        XCTAssertNil(trimmed.readings[.duration])
+        XCTAssertNil(trimmed.readings[.density])
+        XCTAssertNotNil(trimmed.readings[.sets])
+    }
+
+    func testStatsCompareEqualStretchesOfFullWeeks() throws {
+        // One a week for four weeks, then two a week. This week has nothing and must not matter.
+        let facts = (1...8).reversed().flatMap { week in (0..<(week > 4 ? 1 : 2)).map { workout(monday.offset(-7 * week + $0), sets: 4) } }
+        let change = try XCTUnwrap(report(facts, .month).readings[.frequency]?.change)
+        XCTAssertEqual([change.now, change.before], [2, 1])
+        XCTAssertEqual(report(facts, .month).readings[.sets]?.change?.percentText, "100%")
+        XCTAssertEqual(report(facts, .month).readings[.setsPerWorkout]?.change?.direction, .same)
+        XCTAssertFalse(try XCTUnwrap(report(facts, .all).readings[.frequency]).fit.isEmpty)
+        XCTAssertNil(report(facts, .quarter).readings[.frequency]?.change)
+        // A range ended by the filter on the last day of a week has no running week.
+        let cut = report(facts, .month, to: monday.offset(-1))
+        XCTAssertTrue(cut.readings[.frequency]?.points.allSatisfy { !$0.running } ?? false)
+        XCTAssertEqual(cut.readings[.frequency]?.points.map(\.value), [2, 2, 2, 2])
+        XCTAssertEqual(report(facts, .all, from: monday.offset(-14)).readings[.frequency]?.points.count, 3)
+    }
+
+    func testStatsUseMonthsOnlyForLongHistories() throws {
+        let long = (0..<60).reversed().map { workout(monday.offset(-7 * $0)) }
+        XCTAssertFalse(report(long, .half).monthly)
+        let year = report(long, .year)
+        XCTAssertTrue(year.monthly)
+        XCTAssertEqual(year.readings[.sets]?.points.count, 13)
+        XCTAssertEqual(year.start.key, "2025-11-01")
+        XCTAssertEqual(try XCTUnwrap(year.readings[.frequency]?.average), 1, accuracy: 0.03)
+        XCTAssertFalse(report(Array(long.suffix(10)), .all).monthly)
+        XCTAssertEqual(report(long, .all).readings[.sets]?.total, 180)
+    }
+
+    func testStatsStartSmall() throws {
+        XCTAssertTrue(report([]).readings.isEmpty)
+        XCTAssertTrue(report([]).facts.isEmpty)
+        let one = report([workout(monday.offset(1))])
+        XCTAssertEqual(one.readings[.frequency]?.average, 1)
+        XCTAssertEqual(one.readings[.frequency]?.soFar, true)
+        XCTAssertEqual(one.settled.count, 1)
+        XCTAssertNil(one.readings[.strength])
+        let pace = TrainingStats.areaPace([workout(monday.offset(-14), sets: 6), workout(monday, sets: 2)], today: monday.offset(2), settings: nil)
+        XCTAssertEqual(pace.first?.now, 2)
+        XCTAssertEqual(pace.first?.average, 3)
+        XCTAssertNil(TrainingStats.areaPace([workout(monday)], today: monday, settings: nil).first?.average)
+    }
+
+    func testStrengthIndexIsTheMedianChangeOfMainLifts() throws {
+        let lifts = [UUID(), UUID(), UUID()], curl = UUID()
+        var facts: [SessionFact] = []
+        for week in 0..<5 {
+            let day = monday.offset(-35 + week * 7)
+            for (lift, gain) in zip(lifts, [1.0, 2, 10]) { facts.append(workout(day, load: 100 + gain * Double(week), lift: lift)) }
+            facts.append(workout(day, load: 10 + Double(week) * 10, lift: curl, main: false))
+        }
+        let index = try XCTUnwrap(report(facts).readings[.strength])
+        XCTAssertEqual(index.points.count, 5)
+        for (point, expected) in zip(index.points, [0.0, 2, 4, 6, 8]) { XCTAssertEqual(point.value, expected, accuracy: 1e-9) }
+        XCTAssertEqual(index.change?.percentText, "8%")
+        XCTAssertEqual(TrendLine.direction(index.fit), .up)
+    }
+
+    func testTrendLineStaysAboveZeroForCounts() {
+        let falling = [9.0, 6, 1, 0, 0, 0, 0].enumerated().map { TrendLine.Point(x: Double($0.offset), y: $0.element) }
+        XCTAssertTrue(TrendLine.fit(falling).allSatisfy { $0.y >= 0 })
+        XCTAssertEqual(TrendLine.direction(TrendLine.fit(falling)), .down)
+        XCTAssertLessThan(TrendLine.fit(falling, signed: true).map(\.y).min() ?? 0, 0)
+        XCTAssertNil(TrendLine.direction([]))
+    }
+
+    func testSampleStatsAgreeWithTheLog() throws {
+        let (data, today) = try sample()
+        let facts = TrainingStats.facts(data), records = TrainingStats.recordTimeline(data)
+        let stats = StatReport(facts, records: records, range: .all, today: today, settings: nil)
+        XCTAssertEqual(stats.facts.count, facts.count)
+        XCTAssertEqual(stats.readings[.records]?.total, Double(records.count))
+        XCTAssertEqual(stats.readings[.volume]?.total ?? 0, facts.reduce(0) { $0 + $1.volume }, accuracy: 1e-3)
+    }
 }

@@ -92,7 +92,7 @@ private struct BodyweightHistoryChart: View {
         let raw = points.map { mark($0, $0.entry.mass.kilograms) }
         LinePlot(title: "Bodyweight", points: smoothed.isEmpty ? raw : smoothed.map { mark($0, $0.smoothedKilograms ?? 0) },
             readout: points.last.map { "Latest: \(unit.bodyText($0.entry.mass.kilograms))" }, raw: smoothed.isEmpty ? [] : raw,
-            note: smoothed.isEmpty ? "The 7-day average appears after two readings within seven days." : "Line: 7-day average. Dots: single readings.", height: 240)
+            note: smoothed.isEmpty ? "The 7-day average appears after two readings within seven days." : "Purple: 7-day average. Dots: single readings.", height: 240)
     }
 
     private func mark(_ point: BodyweightTrendPoint, _ value: Double) -> PlotPoint {

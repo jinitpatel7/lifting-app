@@ -9,7 +9,7 @@ final class TrainingModel {
     let catalogEntries = CatalogExercise.load()
     let isSample: Bool
     private let files: TrainingFiles?
-    private(set) var records = TrainingRecords() { didSet { cachedSummary = nil } }
+    private(set) var records = TrainingRecords() { didSet { cachedSummary = nil; cachedOverviews = [:] } }
     private var repository: TrainingRepository?
     private var userLoadError: String?
     var storageError: String?
@@ -17,6 +17,7 @@ final class TrainingModel {
     private(set) var outsideSteps = 0
     @ObservationIgnored var workoutDidChange: (() -> Void)?
     @ObservationIgnored private var cachedSummary: (day: WorkoutDate, value: TrainingSummary)?
+    @ObservationIgnored private var cachedOverviews: [OverviewKey: OverviewReport] = [:]
 
     init(files: TrainingFiles?, isSample: Bool = false) {
         self.files = files
@@ -57,10 +58,30 @@ final class TrainingModel {
 
     /// Streak, records, lifts and weigh-ins, worked out once per change.
     func summary(on day: WorkoutDate = WorkoutDate(Date())) -> TrainingSummary {
+        // Read before the cache, so a view that gets a cached answer still redraws when the records change.
+        let records = records
         if let cachedSummary, cachedSummary.day == day { return cachedSummary.value }
         let profiles = Dictionary(library.map { ($0.id, $0.profile) }, uniquingKeysWith: { first, _ in first })
         let value = TrainingSummary(records, today: day, lookup: { profiles[$0] ?? nil })
         cachedSummary = (day, value)
+        return value
+    }
+
+    private struct OverviewKey: Hashable {
+        let range: StatRange
+        let filter: HistoryFilter
+        let day: WorkoutDate
+    }
+
+    /// The statistics for one range and filter, worked out once per change.
+    func overview(_ range: StatRange, filter: HistoryFilter = HistoryFilter(), on day: WorkoutDate = WorkoutDate(Date())) -> OverviewReport {
+        _ = records
+        let key = OverviewKey(range: range, filter: filter, day: day)
+        if let known = cachedOverviews[key] { return known }
+        let value = OverviewReport(self, filter: filter, range: range, today: day)
+        // Trying out filters shouldn't pile up reports.
+        if cachedOverviews.count >= 12 { cachedOverviews = [:] }
+        cachedOverviews[key] = value
         return value
     }
 
