@@ -225,6 +225,16 @@ enum TrainingStats {
         return weeks
     }
 
+    /// The average weigh-in of each of the latest weeks, nil where there was none.
+    static func weeklyBodyweight(_ entries: [BodyweightEntry], count: Int, today: WorkoutDate, settings: ScheduleSettings?) -> [(start: WorkoutDate, average: Double?)] {
+        let weeks = Dictionary(grouping: entries.filter { $0.localDate <= today }) { weekStart($0.localDate, settings: settings) }
+        let last = weekStart(today, settings: settings)
+        return (0..<max(1, count)).map { index in
+            let start = last.offset((index - max(1, count) + 1) * 7)
+            return (start, weeks[start].map { $0.reduce(0) { $0 + $1.mass.kilograms } / Double($0.count) })
+        }
+    }
+
     /// Days in a run of workouts. A run survives the longest gap a fixed weekly routine at the goal can have:
     /// three workouts a week may leave five days from one to the next.
     static func streak(_ facts: [SessionFact], goal: Int, today: WorkoutDate, settings: ScheduleSettings?) -> TrainingStreak {

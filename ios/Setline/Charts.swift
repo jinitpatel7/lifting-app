@@ -35,6 +35,10 @@ struct PlotItem: Identifiable {
     let label: String
     let value: Double
     let tip: String
+    /// A period with nothing to show. It keeps its place, and the line of best fit passes over it.
+    var missing = false
+    /// Still under way, such as this week's total, so the line of best fit leaves it out.
+    var running = false
 }
 
 struct PlotTarget { let value: Double; let label: String }
@@ -140,11 +144,18 @@ struct ColumnPlot: View {
     var height: CGFloat = 150
     /// Draws a line of best fit. Only for columns that follow each other in time.
     var trend = false
+    /// Where the columns start. Above zero for readings that never get near it, such as bodyweight.
+    var floor = 0.0
+    /// Written on each column.
+    var figure: ((Double) -> String)? = nil
     @State private var selected: Int?
 
     var body: some View {
+        let known = trend ? items.enumerated().filter { !$0.element.missing && !$0.element.running }.map { TrendLine.Point(x: Double($0.offset), y: $0.element.value) } : []
         // One sample per column, so the line passes through their centres.
-        let fit = trend ? TrendLine.fit(items.enumerated().map { TrendLine.Point(x: Double($0.offset), y: $0.element.value) }, samples: items.count) : []
+        let start = Int(known.first?.x ?? 0)
+        let fit = TrendLine.fit(known, samples: Int(known.last?.x ?? 0) - start + 1)
+        let top = max((items.map(\.value) + fit.map(\.y)).max() ?? 0, floor)
         let every = max(1, Int((Double(items.count) / (items.count > 12 ? 4 : 6)).rounded(.up)))
         let labelled = items.enumerated().filter { (items.count - 1 - $0.offset) % every == 0 }.map { String($0.element.id) }
         VStack(alignment: .leading, spacing: 10) {
@@ -152,13 +163,17 @@ struct ColumnPlot: View {
             Entrance { progress in
                 Chart {
                     ForEach(items) { item in
-                        BarMark(x: .value("Period", String(item.id)), y: .value("Value", item.value * progress), width: .ratio(0.72))
+                        BarMark(x: .value("Period", String(item.id)), yStart: .value("Start", floor), yEnd: .value("Value", item.missing ? floor : floor + (item.value - floor) * progress), width: .ratio(figure == nil ? 0.72 : 0.84))
                             .foregroundStyle(item.id == selected ? Palette.ink : item.id == highlight ? Palette.accent : Palette.mark)
                             .cornerRadius(1)
+                            // At the foot of the column, clear of the line of best fit.
+                            .annotation(position: .overlay, alignment: .bottom) {
+                                if let figure, !item.missing { Text(figure(item.value)).font(.custom("Outfit", fixedSize: 10)).fontWeight(.medium).foregroundStyle(item.id == selected ? Palette.surface : .white).monospacedDigit().fixedSize().padding(.bottom, 4) }
+                            }
                             .accessibilityLabel(item.tip).accessibilityValue("")
                     }
                     ForEach(fit.indices, id: \.self) { index in
-                        LineMark(x: .value("Period", String(items[index].id)), y: .value("Best fit", fit[index].y * progress))
+                        LineMark(x: .value("Period", String(items[start + index].id)), y: .value("Best fit", floor + (fit[index].y - floor) * progress))
                             .interpolationMethod(.monotone).foregroundStyle(FitStyle.color).lineStyle(FitStyle.stroke).accessibilityHidden(true)
                     }
                     if let target {
@@ -167,7 +182,7 @@ struct ColumnPlot: View {
                     }
                 }
                 .chartXScale(domain: items.map { String($0.id) })
-                .chartYScale(domain: 0...max(1, ((items.map(\.value) + fit.map(\.y)).max() ?? 0) * 1.05, (target?.value ?? 0) * 1.1))
+                .chartYScale(domain: floor...max(floor + 1, top + (top - floor) * 0.05, (target?.value ?? 0) * 1.1))
                 .chartXAxis {
                     AxisMarks(values: labelled) { mark in
                         // iOS can offer a mark for every column, so the ones without a label are skipped here.

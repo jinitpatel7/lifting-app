@@ -10,6 +10,9 @@ struct TodayMuscleMap: View {
     @Environment(\.bodyFigure) private var figure
     @State private var mode = Mode.today
     @State private var selected: MuscleGroup?
+    /// Set once the figures are on screen, so the scan is seen rather than played behind the intro or below the fold.
+    @State private var scanned = false
+    @Environment(\.introPlaying) private var introPlaying
 
     enum Mode: String, CaseIterable, Identifiable {
         case today = "Today", recovery = "Recovery"
@@ -55,7 +58,7 @@ struct TodayMuscleMap: View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(BodySide.allCases) { side in
                 VStack(spacing: 4) {
-                    TodayFigureEntrance {
+                    TodayFigureEntrance(shown: scanned) {
                         MuscleFigure(side: side) { _ in nil }
                     } colored: {
                         MuscleFigure(side: side, selection: selected, select: toggle) { band($0).fill }
@@ -69,8 +72,21 @@ struct TodayMuscleMap: View {
         }
         .padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 6)
         .background { TodayGrid().stroke(Palette.soft, lineWidth: 1) }
-        .overlay { TodayScanLine() }
+        .overlay { TodayScanLine(travelled: scanned) }
         .clipped()
+        .background {
+            GeometryReader { geometry in
+                let ready = !introPlaying && Self.inView(geometry)
+                Color.clear.onChange(of: ready, initial: true) { if ready { scanned = true } }
+            }
+        }
+    }
+
+    /// The upper part of the figures is clear of the header and the tab bar.
+    private static func inView(_ geometry: GeometryProxy) -> Bool {
+        guard let window = geometry.bounds(of: .scrollView) else { return true }
+        let height = geometry.size.height
+        return height > 0 && window.maxY - 110 > height * 0.4 && window.minY < height * 0.6
     }
 
     /// VoiceOver reads each side as a list of muscles instead of overlapping shapes.
@@ -213,10 +229,10 @@ private let todayScan = 1.1
 
 /// The colors appear from head to foot, behind the scan line.
 private struct TodayFigureEntrance<Idle: View, Colored: View>: View {
+    let shown: Bool
     @ViewBuilder let idle: () -> Idle
     @ViewBuilder let colored: () -> Colored
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var shown = false
 
     var body: some View {
         idle().opacity(shown || calm ? 0 : 1)
@@ -228,26 +244,21 @@ private struct TodayFigureEntrance<Idle: View, Colored: View>: View {
                 }
                 .animation(.easeInOut(duration: todayScan), value: shown)
             }
-            .onAppear { shown = true }
     }
 }
 
 private struct TodayScanLine: View {
+    let travelled: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var travelled = false
-    @State private var visible = true
 
     var body: some View {
         GeometryReader { geometry in
             Rectangle().fill(Palette.accent).frame(height: 2)
                 .offset(y: travelled ? geometry.size.height : 0)
-                .opacity(visible && !calm ? 1 : 0)
+                .animation(.easeInOut(duration: todayScan), value: travelled)
+                .opacity(travelled || calm ? 0 : 1)
+                .animation(.linear(duration: 0.12).delay(todayScan - 0.12), value: travelled)
         }
         .allowsHitTesting(false).accessibilityHidden(true)
-        .onAppear {
-            guard !travelled else { return }
-            withAnimation(.easeInOut(duration: todayScan)) { travelled = true }
-            withAnimation(.linear(duration: 0.12).delay(todayScan - 0.12)) { visible = false }
-        }
     }
 }

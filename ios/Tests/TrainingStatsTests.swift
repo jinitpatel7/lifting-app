@@ -344,4 +344,13 @@ final class TrainingStatsTests: XCTestCase {
         }
         XCTAssertEqual(BodyweightTrend.averages(BodyweightTrend.points(entries)).map(\.value), [81, 81])
     }
+
+    func testWeeklyBodyweightAveragesEachWeekAndLeavesGaps() throws {
+        let entries = try [(-15, 82.0), (-14, 80), (0, 78), (1, 79), (3, 90)].map { offset, value in
+            BodyweightEntry(localDate: monday.offset(offset), createdAt: Date(), updatedAt: Date(), mass: try XCTUnwrap(Mass(value)))
+        }
+        let weeks = TrainingStats.weeklyBodyweight(entries, count: 4, today: monday.offset(2), settings: nil)
+        XCTAssertEqual(weeks.map(\.average), [82, 80, nil, 78.5])
+        XCTAssertEqual(weeks.map(\.start), [-21, -14, -7, 0].map(monday.offset))
+    }
 }

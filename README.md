@@ -20,7 +20,7 @@ Use **Readiness** for an optional daily check-in and **Recovery** on the Today m
 
 A streak counts the days since a run of workouts began, rest days included. It ends when the gap between training days is longer than your weekly workout goal allows: five days at the default of three workouts a week.
 
-**Dashboard** gathers this week's workouts, your streak, a strength trend, sets by body area, averages, the last workout score, and the latest records. **Today** opens with what is left to do: the workout, bodyweight, and the check-in. Finished items move below the muscle map.
+**Dashboard** gathers your streak, workouts a week, the average workout score of the last seven days, a strength trend, weekly volume, averages, bodyweight, sets by body area, and the latest records. **Today** opens with what is left to do: the workout, bodyweight, and the check-in. Finished items move below the muscle map, and the week's workout count is at the bottom.
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 

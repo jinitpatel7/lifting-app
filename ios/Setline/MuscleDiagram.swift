@@ -21,9 +21,15 @@ enum BodySide: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+private struct IntroPlayingKey: EnvironmentKey { static let defaultValue = false }
 private struct BodyFigureKey: EnvironmentKey { static let defaultValue = BodyFigure.male }
 
 extension EnvironmentValues {
+    /// Whether the launch screen still covers the app.
+    var introPlaying: Bool {
+        get { self[IntroPlayingKey.self] }
+        set { self[IntroPlayingKey.self] = newValue }
+    }
     /// The body every muscle map draws, from the profile.
     var bodyFigure: BodyFigure {
         get { self[BodyFigureKey.self] }

@@ -457,3 +457,17 @@ struct TodayCheckInCard: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("\(name), \(value) of 5")
     }
 }
+
+/// Workouts this week against the goal, at the foot of Today.
+struct TodayWeekCard: View {
+    let streak: TrainingStreak
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeading(title: "This week")
+            HeroNumber(value: "\(streak.thisWeek)", unit: streak.goal > 0 ? "of \(streak.goal) workouts" : "workouts")
+            GoalPips(done: streak.thisWeek, total: streak.goal)
+        }
+        .panel()
+    }
+}
