@@ -405,3 +405,52 @@ enum TrainingStats {
             done: done, projected: done ? nil : projectDate(points, target: goal.target, today: today))
     }
 }
+
+/// A smooth line of best fit through uneven readings (LOESS: nearby readings count most).
+enum TrendLine {
+    struct Point: Equatable { let x: Double; let y: Double }
+
+    /// Needs four readings at three different times. Fewer would only trace the readings themselves.
+    static func fit(_ readings: [Point], samples: Int = 32) -> [Point] {
+        let points = readings.filter { $0.x.isFinite && $0.y.isFinite }.sorted { $0.x < $1.x }
+        guard points.count >= 4, Set(points.map(\.x)).count >= 3, let first = points.first?.x, let last = points.last?.x, samples > 1 else { return [] }
+        let near = max(4, Int((Double(points.count) * 0.7).rounded(.up)))
+        return (0..<samples).map { index in
+            let x = first + (last - first) * Double(index) / Double(samples - 1)
+            let distances = points.map { abs($0.x - x) }
+            // A little past the furthest neighbour, so it still counts for something.
+            let reach = max(distances.sorted()[near - 1] * 1.1, (last - first) * 1e-6)
+            var total = 0.0, sumX = 0.0, sumY = 0.0
+            let weights = distances.map { distance -> Double in
+                let share = min(1, distance / reach), cube = 1 - share * share * share
+                return cube * cube * cube
+            }
+            for (point, weight) in zip(points, weights) { total += weight; sumX += weight * point.x; sumY += weight * point.y }
+            let meanX = sumX / total, meanY = sumY / total
+            var spread = 0.0, together = 0.0
+            for (point, weight) in zip(points, weights) {
+                spread += weight * (point.x - meanX) * (point.x - meanX)
+                together += weight * (point.x - meanX) * (point.y - meanY)
+            }
+            let slope = spread > (last - first) * (last - first) * 1e-9 ? together / spread : 0
+            return Point(x: x, y: meanY + slope * (x - meanX))
+        }
+    }
+}
+
+/// A figure beside its earlier value.
+struct StatChange: Equatable {
+    enum Direction { case up, down, same }
+    let now: Double
+    let before: Double
+
+    var difference: Double { now - before }
+    var direction: Direction { abs(difference) <= max(abs(now), abs(before)) * 1e-9 ? .same : difference > 0 ? .up : .down }
+    /// Nil when there was nothing before to measure against.
+    var percent: Double? { before > 0 && before.isFinite && now.isFinite ? 100 * difference / before : nil }
+    var percentText: String? {
+        guard let percent, direction != .same else { return nil }
+        let size = abs(percent)
+        return size < 0.1 ? "<0.1%" : "\(size.formatted(.number.precision(.fractionLength(size < 10 ? 0...1 : 0...0))))%"
+    }
+}

@@ -79,4 +79,25 @@ final class TrainingStatsTests: XCTestCase {
         XCTAssertNil(TrainingStats.projectDate(rising, target: 90, today: today))
         XCTAssertNil(TrainingStats.projectDate(Array(rising.suffix(3)), target: 107, today: today))
     }
+
+    func testTrendLineFollowsReadingsAndNeedsEnoughOfThem() {
+        let line = TrendLine.fit((0..<10).map { TrendLine.Point(x: Double($0), y: 3 + 2 * Double($0)) })
+        XCTAssertEqual(line.count, 32)
+        for point in line { XCTAssertEqual(point.y, 3 + 2 * point.x, accuracy: 1e-6) }
+        // One spike pulls the line without reaching it.
+        let bumpy = TrendLine.fit((0..<11).map { TrendLine.Point(x: Double($0), y: $0 == 5 ? 100 : 10) })
+        XCTAssertLessThan(bumpy.map(\.y).max() ?? 100, 50)
+        XCTAssertTrue(TrendLine.fit((0..<3).map { TrendLine.Point(x: Double($0), y: 1) }).isEmpty)
+        XCTAssertTrue(TrendLine.fit((0..<6).map { TrendLine.Point(x: 1, y: Double($0)) }).isEmpty)
+        XCTAssertTrue(TrendLine.fit([0, 0, 0, 0, 0, 1, 9].map { TrendLine.Point(x: $0, y: 5) }).allSatisfy { abs($0.y - 5) < 1e-9 })
+    }
+
+    func testChangesCarryDirectionAndPercent() {
+        XCTAssertEqual(StatChange(now: 110, before: 100).direction, .up)
+        XCTAssertEqual(StatChange(now: 110, before: 100).percentText, "10%")
+        XCTAssertEqual(StatChange(now: 95.5, before: 100).direction, .down)
+        XCTAssertEqual(StatChange(now: 95.5, before: 100).percentText, "4.5%")
+        XCTAssertNil(StatChange(now: 5, before: 0).percentText)
+        XCTAssertEqual(StatChange(now: 0.1 + 0.2, before: 0.3).direction, .same)
+    }
 }

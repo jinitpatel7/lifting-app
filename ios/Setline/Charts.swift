@@ -602,6 +602,38 @@ struct HeroNumber: View {
     }
 }
 
+/// A change since last time: green arrow up, red arrow down, the amount and the percentage.
+/// Pass the amount without a sign, such as "5 lb". The arrow gives the direction.
+struct ChangeBadge: View {
+    let change: StatChange
+    var amount: String? = nil
+    /// What it is measured against, for VoiceOver, such as "last week".
+    var since = "last time"
+    var font: Font = .caption.weight(.semibold)
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
+            Text(change.direction == .same ? "Same" : [amount, change.percentText.map { amount == nil ? $0 : "(\($0))" }].compactMap { $0 }.joined(separator: " "))
+        }
+        .font(font).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+    }
+
+    private var symbol: String {
+        switch change.direction { case .up: "arrowtriangle.up.fill"; case .down: "arrowtriangle.down.fill"; case .same: "equal" }
+    }
+
+    private var tint: Color {
+        switch change.direction { case .up: Palette.good; case .down: Palette.red; case .same: Palette.muted }
+    }
+
+    private var spoken: String {
+        guard change.direction != .same else { return "Same as \(since)" }
+        return ([change.direction == .up ? "Up" : "Down", amount, change.percentText].compactMap { $0 } + ["since \(since)"]).joined(separator: " ")
+    }
+}
+
 struct ReadingTile: View {
     let label: String
     let value: String
