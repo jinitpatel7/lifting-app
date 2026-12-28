@@ -144,6 +144,126 @@ final class SchedulePlanningTests: XCTestCase {
             try SetlineBackup.validate(TrainingRepository(files: files, catalog: [exercise]).records)
         }
     }
+
+    // MARK: Today
+
+    private let monday = WorkoutDate("2026-11-16")!
+
+    /// A store with one or more routines, and nothing planned.
+    @MainActor private func todayStore(_ names: [String] = ["Press"]) throws -> (TrainingRepository, [RoutineVersion]) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SetlineToday-\(UUID())")
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let exercise = Exercise(name: "Press")
+        let store = try TrainingRepository(files: TrainingFiles(directory: directory), catalog: [exercise])
+        let row = PlannedExercise(variant: ExerciseVariant(exercise: exercise, equipment: nil, measurement: .bodyweight(reps: .total)),
+            prescription: SetPrescription(sets: 1, reps: RepRange(minimum: 5, maximum: 5)))
+        return (store, try names.map { try store.saveRoutine(name: $0, exercises: [row]) })
+    }
+
+    @MainActor private func train(_ store: TrainingRepository, minutes: Double = 30) throws {
+        let session = try XCTUnwrap(store.records.activeSession)
+        try store.prepareWorkoutLog(session.id)
+        let exercise = try XCTUnwrap(store.records.activeSession?.workoutLog?.exercises.first)
+        try store.changeWorkout(session.id, .complete(exercise.id, exercise.rows[0].id, .kg), at: session.startedAt)
+        try store.finishSession(session.id, at: session.startedAt.addingTimeInterval(minutes * 60))
+    }
+
+    @MainActor func testTodayWithoutRoutinesOrPlans() throws {
+        let empty = TodayPlan(TrainingRecords(), on: monday)
+        XCTAssertEqual(empty.workout, .noRoutines)
+        XCTAssertEqual(empty.sections, [.workout, .bodyweight, .checkIn, .muscles])
+        XCTAssertEqual([empty.done, empty.total], [0, 2])
+
+        let (store, versions) = try todayStore()
+        XCTAssertEqual(TodayPlan(store.records, on: monday).workout, .unplanned)
+        try store.addScheduledWorkout(ScheduledWorkout(localDate: monday.offset(1), routineVersionID: versions[0].id))
+        XCTAssertEqual(TodayPlan(store.records, on: monday).workout, .rest)
+        XCTAssertEqual(TodayPlan(store.records, on: monday.offset(2)).workout, .unplanned, "A past workout is not a plan.")
+    }
+
+    @MainActor func testTodayRestDayLeavesTheWorkoutOutOfTheCount() throws {
+        let (store, versions) = try todayStore()
+        try store.assignWeekday(WeekdayAssignment(weekday: .wednesday, versionID: versions[0].id, start: monday))
+        var plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .rest)
+        XCTAssertEqual(plan.status(.workout), .none)
+        XCTAssertEqual([plan.done, plan.due, plan.total], [0, 2, 2])
+        XCTAssertEqual(plan.sections, [.bodyweight, .checkIn, .workout, .muscles])
+        try store.saveBodyweight(XCTUnwrap(Mass(80)), on: monday)
+        try store.saveReadiness(on: monday, soreness: 1, sleep: 1, energy: 1, motivation: 1)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual([plan.done, plan.due, plan.total], [2, 0, 2])
+        XCTAssertEqual(plan.sections, [.workout, .muscles, .bodyweight, .checkIn])
+        try store.endWeekday(XCTUnwrap(store.records.weekdayRules?.first?.id), today: monday)
+        XCTAssertEqual(TodayPlan(store.records, on: monday).workout, .unplanned)
+    }
+
+    @MainActor func testTodayFollowsAWorkoutFromDueToFinished() throws {
+        let (store, versions) = try todayStore()
+        try store.addScheduledWorkout(ScheduledWorkout(localDate: monday, routineVersionID: versions[0].id))
+        var plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .due)
+        XCTAssertEqual(plan.version?.id, versions[0].id)
+        XCTAssertEqual([plan.done, plan.total, plan.more], [0, 3, 0])
+        XCTAssertEqual(plan.sections, [.workout, .bodyweight, .checkIn, .muscles])
+
+        // Each finished item moves below on its own.
+        try store.saveBodyweight(XCTUnwrap(Mass(80)), on: monday)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual([plan.status(.bodyweight), plan.status(.checkIn)], [.done, .due])
+        XCTAssertEqual(plan.sections, [.workout, .checkIn, .muscles, .bodyweight])
+
+        try store.startScheduled(XCTUnwrap(plan.slot).id, on: monday, at: monday.localNoon, timeZone: .current)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .inProgress)
+        XCTAssertEqual(plan.status(.workout), .due)
+        XCTAssertEqual(plan.more, 0)
+        try train(store)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .finished)
+        XCTAssertEqual(plan.finished?.performedSets.count, 1)
+        XCTAssertEqual([plan.done, plan.total], [2, 3])
+        XCTAssertEqual(plan.sections, [.checkIn, .workout, .muscles, .bodyweight])
+        XCTAssertEqual(store.records.typicalMinutes(routineID: versions[0].routineID), 30)
+    }
+
+    @MainActor func testTodayWithSeveralScheduledWorkouts() throws {
+        let (store, versions) = try todayStore(["One", "Two"])
+        for version in versions { try store.addScheduledWorkout(ScheduledWorkout(localDate: monday, routineVersionID: version.id)) }
+        var plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.more, 1)
+        XCTAssertEqual(plan.targets.count, 2)
+        let first = try XCTUnwrap(plan.slot)
+        try store.skipSchedule(first.id, on: monday, today: monday)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .due, "One is still open.")
+        XCTAssertNotEqual(plan.slot?.id, first.id)
+        XCTAssertEqual(plan.more, 0)
+        try store.startScheduled(XCTUnwrap(plan.slot).id, on: monday, at: monday.localNoon, timeZone: .current)
+        try train(store)
+        XCTAssertEqual(TodayPlan(store.records, on: monday).workout, .finished, "A skipped one does not hide the finished one.")
+    }
+
+    @MainActor func testTodaySkippedMovedAndUnscheduledWorkouts() throws {
+        let (store, versions) = try todayStore()
+        for _ in 0..<2 { try store.addScheduledWorkout(ScheduledWorkout(localDate: monday, routineVersionID: versions[0].id)) }
+        let slots = store.records.scheduled(on: [monday], today: monday)
+        try store.moveSchedule(slots[0].id, on: monday, to: monday.offset(1), today: monday)
+        try store.skipSchedule(slots[1].id, on: monday, today: monday)
+        var plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .skipped)
+        XCTAssertEqual(plan.status(.workout), .none)
+        XCTAssertEqual(plan.total, 2)
+        XCTAssertEqual(plan.sections, [.bodyweight, .checkIn, .workout, .muscles])
+
+        // An unscheduled workout counts once it has a set.
+        let session = try store.startSession(versionID: versions[0].id, scheduleID: nil, at: monday.localNoon)
+        XCTAssertEqual(TodayPlan(store.records, on: monday).workout, .inProgress)
+        try train(store)
+        plan = TodayPlan(store.records, on: monday)
+        XCTAssertEqual(plan.workout, .finished)
+        XCTAssertEqual(plan.finished?.id, session.id)
+    }
 }
 
 private extension WorkoutDate {
