@@ -16,9 +16,9 @@ New to Biggz? **Routines → Starter plans** has ready-made plans for two to six
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
+**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year as month calendars, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
 
-A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
+A streak counts the days since a run of workouts began, rest days included. It ends when the gap between training days is longer than your weekly workout goal allows: five days at the default of three workouts a week.
 
 **Dashboard** gathers weekly volume, your streak, the last workout score, a strength trend, and the latest records. **Today** keeps to the muscle map, the day's workout, bodyweight, and the check-in.
 

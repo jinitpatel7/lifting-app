@@ -14,7 +14,7 @@ struct HistoryMilestones: View {
 
     var body: some View {
         let today = WorkoutDate(Date()), summary = model.summary(on: today)
-        MilestoneHeatMap(days: TrainingStats.activity(summary.facts, today: today, settings: model.records.scheduleSettings)) { router.showSession(on: $0) }
+        MilestoneHeatMap(facts: summary.facts, today: today, settings: model.records.scheduleSettings) { router.showSession(on: $0) }
             .panel()
         goals(summary, today: today)
             .sheet(item: $form) { GoalForm(model: model, unit: unit, goal: $0.goal) }
@@ -25,7 +25,7 @@ struct HistoryMilestones: View {
             #if DEBUG
             .task { await openForScreenshot() }
             #endif
-        MilestoneStreak(streak: summary.streak).panel()
+        MilestoneStreak(streak: summary.streak, today: today).panel()
         MilestoneRecords(records: summary.records, unit: unit) { router.showLift($0) }.panel()
     }
 
@@ -128,6 +128,7 @@ private struct MilestoneTrack: View {
 
 private struct MilestoneStreak: View {
     let streak: TrainingStreak
+    let today: WorkoutDate
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -139,26 +140,31 @@ private struct MilestoneStreak: View {
                 HStack {
                     Text("This week")
                     Spacer(minLength: 8)
-                    Text("\(streak.thisWeek) of \(streak.goal) workouts").monospacedDigit()
+                    Text("\(streak.thisWeek) of \(streak.goal) \(streak.goal == 1 ? "workout" : "workouts")").monospacedDigit()
                 }
                 .font(.footnote).foregroundStyle(Palette.muted).accessibilityHidden(true)
                 GoalPips(done: streak.thisWeek, total: streak.goal)
             }
-            Hint("Reach \(streak.goal) \(streak.goal == 1 ? "workout" : "workouts") in a week to keep it. Rest days never break it.")
+            Hint(next)
         }
+    }
+
+    private var next: String {
+        guard let due = streak.due else { return "Your next workout starts a streak." }
+        return due == today ? "Train today to keep it." : "Train by \(due.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) to keep it."
     }
 
     private var current: some View {
         VStack(alignment: .leading, spacing: 2) {
             CardHeading(title: "Streak")
-            HeroNumber(value: "\(streak.current)", unit: streak.current == 1 ? "week" : "weeks")
+            HeroNumber(value: streak.current.formatted(), unit: streak.current == 1 ? "day" : "days")
         }
     }
 
     private var longest: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Longest streak").font(.footnote).foregroundStyle(Palette.muted)
-            Text("\(streak.longest) \(streak.longest == 1 ? "week" : "weeks")").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
+            Text("\(streak.longest.formatted()) \(streak.longest == 1 ? "day" : "days")").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
         }
         .fixedSize().accessibilityElement(children: .combine)
     }

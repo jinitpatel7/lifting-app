@@ -437,43 +437,6 @@ struct Sparkline: View {
     }
 }
 
-/// A year of training days, scrolled to today.
-struct HeatMap: View {
-    let days: [ActivityDay]
-    let title: String
-    let readout: String
-    @State private var selected: WorkoutDate?
-
-    var body: some View {
-        let weeks = stride(from: 0, to: days.count, by: 7).map { Array(days[$0..<min($0 + 7, days.count)]) }
-        let chosen = days.first { $0.date == selected }
-        VStack(alignment: .leading, spacing: 10) {
-            PlotHeading(title: title, readout: chosen.map { "\($0.date.short): \($0.trained ? "\($0.sets) sets" : "rest")" } ?? readout)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 3) {
-                    ForEach(weeks.indices, id: \.self) { index in
-                        VStack(spacing: 3) {
-                            Color.clear.frame(width: 14, height: 14).overlay(alignment: .leading) {
-                                if index > 0, weeks[index][0].date.key.prefix(7) != weeks[index - 1][0].date.key.prefix(7) {
-                                    Text(weeks[index][0].date.formatted(.dateTime.month(.abbreviated))).font(.caption2).foregroundStyle(Palette.muted).fixedSize()
-                                }
-                            }
-                            ForEach(weeks[index]) { day in
-                                Rectangle().fill(day.future ? .clear : Palette.level(day.level)).frame(width: 14, height: 14)
-                                    .overlay { if day.date == selected { Rectangle().strokeBorder(Palette.ink, lineWidth: 2) } }
-                                    .onTapGesture { if !day.future { selected = day.date == selected ? nil : day.date } }
-                            }
-                        }
-                    }
-                }
-            }
-            .defaultScrollAnchor(.trailing)
-            .accessibilityElement(children: .ignore).accessibilityLabel("\(title). \(readout)")
-            HeatKey(low: "Fewer sets", high: "More")
-        }
-    }
-}
-
 struct HeatKey: View {
     let low: String
     let high: String

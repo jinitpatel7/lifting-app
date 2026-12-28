@@ -45,11 +45,14 @@ struct WeekFact: Identifiable {
     var id: WorkoutDate { start }
 }
 
+/// `current` and `longest` are in calendar days, rest days included.
 struct TrainingStreak {
     var current = 0
     var longest = 0
     var thisWeek = 0
     let goal: Int
+    /// The last day a workout still keeps the current streak.
+    var due: WorkoutDate?
 }
 
 struct ActivityDay: Identifiable {
@@ -214,17 +217,32 @@ enum TrainingStats {
         return weeks
     }
 
-    /// Consecutive weeks that met the goal. The current week adds to a streak once met and never breaks it.
+    /// Days in a run of workouts. A run survives the longest gap a fixed weekly routine at the goal can have:
+    /// three workouts a week may leave five days from one to the next.
     static func streak(_ facts: [SessionFact], goal: Int, today: WorkoutDate, settings: ScheduleSettings?) -> TrainingStreak {
-        guard let first = facts.first, goal > 0 else { return TrainingStreak(goal: goal) }
-        let count = max(1, weekStart(first.date, settings: settings).distance(to: weekStart(today, settings: settings)) / 7 + 1)
-        let weeks = weekly(facts, count: count, today: today, settings: settings)
-        let met = weeks.map { $0.workouts >= goal }
-        var longest = 0, run = 0
-        for hit in met { run = hit ? run + 1 : 0; longest = max(longest, run) }
-        let settled = met.last == true ? met[...] : met.dropLast()
-        let current = settled.reversed().prefix { $0 }.count
-        return TrainingStreak(current: current, longest: longest, thisWeek: weeks.last?.workouts ?? 0, goal: goal)
+        var result = TrainingStreak(thisWeek: weekly(facts, count: 1, today: today, settings: settings)[0].workouts, goal: goal)
+        let days = Set(facts.map(\.date)).filter { $0 <= today }.sorted()
+        guard var start = days.first, var last = days.first else { return result }
+        let gap = max(1, 8 - goal)
+        for day in days {
+            if last.distance(to: day) > gap { start = day }
+            last = day
+            result.longest = max(result.longest, start.distance(to: day) + 1)
+        }
+        if last.distance(to: today) <= gap {
+            result.current = start.distance(to: today) + 1
+            result.longest = max(result.longest, result.current)
+            result.due = last.offset(gap)
+        }
+        return result
+    }
+
+    /// The month's days in order, after a nil for each weekday before the 1st. Chunks of seven are its weeks.
+    static func monthGrid(_ day: WorkoutDate, start: TrainingWeekday = .monday) -> [WorkoutDate?] {
+        let month = day.key.prefix(7)
+        guard let first = WorkoutDate(month + "-01") else { return [] }
+        return Array(repeating: nil, count: (first.weekday.rawValue - start.rawValue + 7) % 7)
+            + (0..<31).map { first.offset($0) }.filter { $0.key.hasPrefix(month) }
     }
 
     static func activity(_ facts: [SessionFact], today: WorkoutDate, settings: ScheduleSettings?, weeks: Int = 53) -> [ActivityDay] {

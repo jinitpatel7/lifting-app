@@ -27,15 +27,70 @@ final class TrainingStatsTests: XCTestCase {
         else { XCTFail("The sample workout has no score") }
     }
 
-    func testStreakCountsWeeksThatMetTheGoal() async throws {
-        let monday = try XCTUnwrap(WorkoutDate("2026-11-16"))
-        func fact(_ offset: Int) -> SessionFact { SessionFact(id: UUID(), date: monday.offset(offset), name: "", minutes: nil, sets: [], volume: 0) }
-        let facts = [-28, -27, -21, -14, -13, -7, -6, 0].map(fact)
-        let open = TrainingStats.streak(facts, goal: 2, today: monday.offset(2), settings: nil)
-        XCTAssertEqual([open.current, open.longest, open.thisWeek], [2, 2, 1])
-        let met = TrainingStats.streak(facts + [fact(1)], goal: 2, today: monday.offset(2), settings: nil)
-        XCTAssertEqual([met.current, met.longest, met.thisWeek], [3, 3, 2])
-        XCTAssertEqual(TrainingStats.streak([], goal: 3, today: monday, settings: nil).current, 0)
+    private func streak(_ days: [String], goal: Int = 3, today: String, settings: ScheduleSettings? = nil) throws -> TrainingStreak {
+        let facts = try days.map { SessionFact(id: UUID(), date: try XCTUnwrap(WorkoutDate($0)), name: "", minutes: nil, sets: [], volume: 0) }
+        return TrainingStats.streak(facts, goal: goal, today: try XCTUnwrap(WorkoutDate(today)), settings: settings)
+    }
+
+    func testStreakCountsDaysThroughRestDays() async throws {
+        // Monday, Tuesday, Wednesday, then the next Monday: the longest gap three fixed days can leave.
+        let routine = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-23"]
+        let resting = try streak(Array(routine.prefix(3)), today: "2026-11-22")
+        XCTAssertEqual([resting.current, resting.longest, resting.thisWeek, resting.goal], [7, 7, 3, 3])
+        XCTAssertEqual(resting.due?.key, "2026-11-23")
+        // The day it is due, before the workout, it still stands.
+        XCTAssertEqual(try streak(Array(routine.prefix(3)), today: "2026-11-23").current, 8)
+        let trained = try streak(routine, today: "2026-11-23")
+        XCTAssertEqual([trained.current, trained.longest, trained.thisWeek], [8, 8, 1])
+        XCTAssertEqual(trained.due?.key, "2026-11-28")
+        XCTAssertEqual(try streak(["2026-11-23"], today: "2026-11-23").current, 1)
+    }
+
+    func testStreakBreaksAfterTheAllowedGap() async throws {
+        let ended = try streak(["2026-11-16", "2026-11-18"], today: "2026-11-24")
+        XCTAssertEqual([ended.current, ended.longest], [0, 3])
+        XCTAssertNil(ended.due)
+        let restarted = try streak(["2026-11-02", "2026-11-06", "2026-11-10", "2026-11-16", "2026-11-17"], today: "2026-11-18")
+        XCTAssertEqual([restarted.current, restarted.longest], [3, 9])
+        let none = try streak([], today: "2026-11-18")
+        XCTAssertEqual([none.current, none.longest, none.thisWeek], [0, 0, 0])
+    }
+
+    func testStreakCrossesMonthsAndCountsADayOnce() async throws {
+        XCTAssertEqual(try streak(["2026-12-28", "2026-12-31", "2027-01-02"], today: "2027-01-03").current, 7)
+        XCTAssertEqual(try streak(["2028-02-28", "2028-03-01"], today: "2028-03-01").current, 3)
+        let double = try streak(["2026-11-17", "2026-11-17", "2026-11-18"], today: "2026-11-18")
+        XCTAssertEqual([double.current, double.longest, double.thisWeek], [2, 2, 3])
+        // A log dated ahead, such as after travel, does not extend it.
+        XCTAssertEqual(try streak(["2026-11-17", "2026-11-19"], today: "2026-11-18").current, 2)
+    }
+
+    func testStreakGapFollowsTheGoal() async throws {
+        XCTAssertEqual(try streak(["2026-11-16", "2026-11-17"], goal: 7, today: "2026-11-18").current, 3)
+        XCTAssertEqual(try streak(["2026-11-16", "2026-11-17"], goal: 7, today: "2026-11-19").current, 0)
+        XCTAssertEqual(try streak(["2026-11-16", "2026-11-18"], goal: 7, today: "2026-11-18").current, 1)
+        XCTAssertEqual(try streak(["2026-11-16"], goal: 1, today: "2026-11-23").current, 8)
+        XCTAssertEqual(try streak(["2026-11-16"], goal: 1, today: "2026-11-24").current, 0)
+        XCTAssertEqual(try streak(["2026-11-16"], goal: 0, today: "2026-11-24").current, 9)
+        XCTAssertEqual(try streak(["2026-11-16"], goal: 0, today: "2026-11-25").current, 0)
+        let sunday = ScheduleSettings(weekStart: .sunday)
+        XCTAssertEqual(try streak(["2026-11-15"], today: "2026-11-16", settings: sunday).thisWeek, 1)
+        XCTAssertEqual(try streak(["2026-11-15"], today: "2026-11-16").thisWeek, 0)
+    }
+
+    func testMonthGridFollowsTheWeekStart() async throws {
+        func grid(_ day: String, _ start: TrainingWeekday) throws -> (blanks: Int, days: [WorkoutDate]) {
+            let cells = TrainingStats.monthGrid(try XCTUnwrap(WorkoutDate(day)), start: start)
+            return (cells.prefix { $0 == nil }.count, cells.compactMap { $0 })
+        }
+        // 1 November 2026 is a Sunday.
+        XCTAssertEqual(try grid("2026-11-18", .sunday).blanks, 0)
+        XCTAssertEqual(try grid("2026-11-18", .monday).blanks, 6)
+        XCTAssertEqual(try grid("2026-11-18", .saturday).blanks, 1)
+        let leap = try grid("2028-02-10", .monday)
+        XCTAssertEqual([leap.blanks, leap.days.count], [1, 29])
+        XCTAssertEqual([leap.days.first?.key, leap.days.last?.key], ["2028-02-01", "2028-02-29"])
+        XCTAssertEqual(try grid("2026-12-31", .monday).days.count, 31)
     }
 
     func testSummariesAgreeWithTheLog() async throws {
