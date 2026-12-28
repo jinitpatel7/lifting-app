@@ -25,7 +25,7 @@ struct MilestoneHeatMap: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(Array(months.enumerated()), id: \.element) { index, month in
                         MilestoneMonth(month: month, today: today, weekStart: settings?.weekStart ?? .monday, days: days,
-                                       numbers: [17, 11, 8.5][visible - 1], selected: $selected, reading: reading, open: open)
+                                       letters: [17, 11, 8.5][visible - 1], selected: $selected, reading: reading, open: open)
                             .containerRelativeFrame(.horizontal, count: visible, spacing: 12)
                             .opacity(shown || calm ? 1 : 0)
                             .animation(calm ? nil : .easeOut(duration: 0.3).delay(Double(months.count - 1 - index) * 0.08), value: shown)
@@ -79,7 +79,7 @@ private struct MilestoneMonth: View {
     let today: WorkoutDate
     let weekStart: TrainingWeekday
     let days: [WorkoutDate: ActivityDay]
-    let numbers: CGFloat
+    let letters: CGFloat
     @Binding var selected: WorkoutDate?
     let reading: (ActivityDay) -> String
     let open: (WorkoutDate) -> Void
@@ -95,7 +95,7 @@ private struct MilestoneMonth: View {
                 HStack(spacing: 0) {
                     ForEach(0..<7, id: \.self) { index in
                         Text(Calendar.current.veryShortStandaloneWeekdaySymbols[(index + weekStart.rawValue - 1) % 7])
-                            .font(.custom("Outfit", fixedSize: numbers + 0.5)).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
+                            .font(.custom("Outfit", fixedSize: letters + 0.5)).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.bottom, 2)
@@ -121,7 +121,7 @@ private struct MilestoneMonth: View {
             if let date {
                 let ink = level == 0 ? Palette.muted : Palette.onLevel(level)
                 Rectangle().fill(future ? .clear : Palette.level(level))
-                    .overlay { Text(date.formatted(.dateTime.day())).font(.custom("Outfit", fixedSize: numbers)).fontWeight(date == today ? .bold : .medium).monospacedDigit().foregroundStyle(ink).fixedSize() }
+                    .overlay { if future { Rectangle().strokeBorder(Palette.border) } }
                     .overlay(alignment: .bottom) { if date == today { Rectangle().fill(level == 0 ? Palette.accent : ink).frame(height: 2) } }
                     .overlay { if date == selected { Rectangle().strokeBorder(Palette.ink, lineWidth: 2) } }
                     .padding(1)
