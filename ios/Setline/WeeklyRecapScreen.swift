@@ -48,14 +48,16 @@ struct WeeklyRecapCard: View {
             ReadingTile(label: "Scheduled", value: "\(sessions.scheduled)", suffix: "/\(sessions.planned)",
                 note: !statuses.isEmpty ? statuses : sessions.planned > 0 ? "All done" : "Nothing scheduled")
             ReadingTile(label: "Extra workouts", value: "\(sessions.unscheduled)", note: deload ? "Deload week" : nil)
-            ReadingTile(label: "Volume", value: report.training.totals[.volume].map(unit.total) ?? "––", note: unit.rawValue)
-            ReadingTile(label: "Bodyweight", value: weight.map(unit.display) ?? "––", note: weightNote(report.weight))
+            ReadingTile(label: "Volume", value: report.training.totals[.volume].map(unit.total) ?? "––", suffix: report.training.totals[.volume] == nil ? "" : unit.rawValue,
+                note: report.volume.map { $0.fullWeek ? "vs the week before" : "vs same days, week before" },
+                change: report.volume.map { ChangeBadge(volume: $0.change, unit: unit, since: $0.fullWeek ? "the week before" : "the same days of the week before") })
+            ReadingTile(label: "Bodyweight", value: weight.map(unit.display) ?? "––", suffix: weight == nil ? "" : unit.rawValue, change: weightChange(report.weight))
         }
     }
 
-    private func weightNote(_ weight: WeeklyRecap.Weight) -> String {
-        guard let after = weight.latest?.smoothedKilograms, let before = weight.initial?.smoothedKilograms else { return unit.rawValue }
-        return "\(after >= before ? "+" : "−")\((abs(after - before) / unit.kilogramsPerUnit).formatted(.number.precision(.fractionLength(0...1)))) \(unit.rawValue) this week"
+    private func weightChange(_ weight: WeeklyRecap.Weight) -> ChangeBadge? {
+        guard let after = weight.latest?.smoothedKilograms, let start = weight.initial, let before = start.smoothedKilograms else { return nil }
+        return ChangeBadge(bodyweight: after, before: before, unit: unit, since: start.entry.localDate.short)
     }
 
     @ViewBuilder private func highlights(_ report: WeeklyRecap) -> some View {
@@ -65,25 +67,28 @@ struct WeeklyRecapCard: View {
         if !title.isEmpty {
             RecapDisclosure(title: title) {
                 VStack(spacing: 0) {
-                    ForEach(records) { row($0.row, detail: $0.kind, value: value($0), record: true) }
-                    ForEach(moved, id: \.0.id) { change, text in
-                        row(change.row, detail: "\(change.previous.day.short) → \(change.current.day.short)", value: text, record: false)
+                    ForEach(records) { row($0.row, detail: $0.kind, value: value($0), badges: [ChangeBadge($0.change, unit: unit, since: "the previous best")], record: true) }
+                    ForEach(moved, id: \.0.id) { change, badges in
+                        row(change.row, detail: "\(change.previous.day.short) → \(change.current.day.short)", value: result(change), badges: badges, record: false)
                     }
                 }
             }
         }
     }
 
-    private func row(_ entry: PlannedExercise, detail: String, value: String, record: Bool) -> some View {
+    private func row(_ entry: PlannedExercise, detail: String, value: String, badges: [ChangeBadge], record: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.variant.exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if record { Image(systemName: "trophy.fill").font(.caption2).foregroundStyle(Palette.purple).accessibilityLabel("Record") }
+                    Text(entry.variant.exercise.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
+                }
                 Text("\(detail) · \(entry.historyEquipmentName)").font(.caption).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(value).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit().multilineTextAlignment(.trailing)
-                if record { Text("Record").font(.caption).foregroundStyle(Palette.purple) }
+                ForEach(badges.indices, id: \.self) { badges[$0] }
             }
         }
         .padding(.vertical, 8)
@@ -107,11 +112,19 @@ struct WeeklyRecapCard: View {
 
     private func count(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count == 1 ? "" : "s")" }
 
-    private func movement(_ change: RecapPerformanceChange) -> String {
+    private func movement(_ change: RecapPerformanceChange) -> [ChangeBadge] {
         ForecastDimension.allCases.compactMap { metric in
-            guard let before = change.previous.values[metric], let after = change.current.values[metric], before != after else { return nil }
-            return "\(amount(metric, before)) → \(amount(metric, after))"
-        }.joined(separator: "\n")
+            guard let before = change.previous.values[metric], let after = change.current.values[metric] else { return nil }
+            let badge = ChangeBadge(metric, now: after, before: before, unit: unit, since: change.previous.day.short)
+            return badge.change.direction == .same ? nil : badge
+        }
+    }
+
+    private func result(_ change: RecapPerformanceChange) -> String {
+        let values = change.current.values
+        return ForecastDimension.allCases.compactMap { metric in
+            values[metric].map { metric == .reps && values.count > 1 ? $0.formatted() : amount(metric, $0) }
+        }.joined(separator: " × ")
     }
 
     private func value(_ record: RecapPersonalRecord) -> String {

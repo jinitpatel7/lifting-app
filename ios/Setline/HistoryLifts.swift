@@ -173,8 +173,10 @@ struct LiftReading {
     let shown: [AnalyticsMetric]
     let lead: AnalyticsMetric?
     let latest: Double?
-    let change: Double?
-    let percent: Double?
+    /// The first reading in the range, when there is a later one to compare.
+    let first: DatedValue?
+    /// Every reading of the lead metric, whatever the range, so a year ago stays in reach.
+    let history: [DatedValue]
 
     init(series: ExerciseAnalytics, range: LiftRange, settings: AnalyticsSettings, unit: WeightUnit, today: WorkoutDate) {
         self.series = series
@@ -187,10 +189,10 @@ struct LiftReading {
         let shown = AnalyticsMetric.allCases.filter { metric in settings.visible.contains(metric) && points.contains { $0.values[metric] != nil } }
         self.shown = shown
         lead = [AnalyticsMetric.estimate, .load, .duration, .distance, .reps].first(where: shown.contains)
-        let values = lead.map { lead in points.compactMap { $0.values[lead] } } ?? []
-        latest = values.last
-        change = values.count > 1 ? values[values.count - 1] - values[0] : nil
-        percent = change.flatMap { values[0] == 0 ? nil : (1000 * $0 / values[0]).rounded() / 10 }
+        history = lead.map { lead in series.points.compactMap { point in point.values[lead].map { DatedValue(date: point.date, value: $0) } } } ?? []
+        let ranged = history.filter { reading in start.map { reading.date >= $0 } ?? true }
+        latest = ranged.last?.value
+        first = ranged.count > 1 ? ranged.first : nil
     }
 
     func name(_ metric: AnalyticsMetric) -> String {
@@ -208,9 +210,10 @@ struct LiftReading {
         }
     }
 
-    var changeText: String {
-        guard let change, let lead else { return "First result in this range" }
-        return "\(change < 0 ? "Down" : "Up") \(lead.liftText(abs(change), unit: unit))" + (percent.map { " (\(abs($0).formatted())%)" } ?? "")
+    /// The change across the selected range.
+    var rangeChange: ChangeBadge? {
+        guard let first, let lead, let latest else { return nil }
+        return ChangeBadge(metric: lead, now: latest, before: first.value, unit: unit, since: first.date.short)
     }
 }
 
@@ -229,6 +232,7 @@ private struct LiftHero: View {
             if let lead = reading.lead {
                 LiftTrend(reading: reading, metric: lead, unit: unit, leading: true,
                     target: lead == .estimate ? goal.map { PlotTarget(value: lead.plotted($0, unit: unit), label: "Goal") } : nil)
+                ProgressBadges(points: reading.history) { ChangeBadge(metric: lead, now: $0, before: $1, unit: unit, since: $2) }
             } else {
                 Hint(reading.points.isEmpty ? "Nothing logged in this range. Pick a longer one." : "Turn on a chart in Chart settings.")
             }
@@ -280,7 +284,7 @@ private struct LiftTrend: View {
         let known = reading.points.compactMap { point in point.values[metric].map { (point: point, value: $0) } }
         let best = known.map(\.value).max() ?? 0
         let title = reading.name(metric)
-        let readout = leading ? metric.liftText(reading.latest ?? 0, unit: unit) + ", " + reading.changeText.lowercasedFirst : "Best: " + metric.liftText(best, unit: unit)
+        let readout = leading ? metric.liftText(reading.latest ?? 0, unit: unit) : "Best: " + metric.liftText(best, unit: unit)
         if metric == .volume || metric == .reps {
             ColumnPlot(title: title, items: known.enumerated().map { index, item in
                 PlotItem(id: index, label: item.point.date.short, value: metric.plotted(item.value, unit: unit), tip: tip(item.point, item.value))
@@ -296,10 +300,6 @@ private struct LiftTrend: View {
     }
 }
 
-private extension String {
-    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
-}
-
 private struct LiftTiles: View {
     let reading: LiftReading
     let unit: WeightUnit
@@ -309,7 +309,8 @@ private struct LiftTiles: View {
         let heaviest = reading.series.records.heaviest
         ReadingGrid {
             if let lead = reading.lead, let latest = reading.latest {
-                ReadingTile(label: reading.name(lead), value: number(lead, latest), suffix: lead.liftSuffix(unit), note: reading.changeText)
+                ReadingTile(label: reading.name(lead), value: number(lead, latest), suffix: lead.liftSuffix(unit),
+                    note: reading.first.map { "Since \($0.date.short)" } ?? "First result in this range", change: reading.rangeChange)
             }
             if let heaviest {
                 ReadingTile(label: "Heaviest set", value: unit.liftNumber(heaviest.load), suffix: unit.rawValue, note: "\(heaviest.reps) reps on \(heaviest.date.short)")

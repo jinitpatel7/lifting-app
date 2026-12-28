@@ -75,6 +75,13 @@ final class WorkoutHistoryTests: XCTestCase {
         XCTAssertTrue(result.orderChanged)
         XCTAssertTrue(result.equipmentChanged)
         XCTAssertEqual(result.volumeChange, 25)
+        XCTAssertEqual(result.volume?.percent != nil, true)
+        XCTAssertFalse(result.partialVolume)
+        XCTAssertTrue(result.partialReps, "The press moved to another station")
+        XCTAssertFalse(result.oneEndedEarly)
+        var stopped = updated
+        stopped.endedEarly = true
+        XCTAssertTrue(WorkoutHistory.compare(stopped, original, scope: HistoryScope(exerciseID: nil, label: "")).oneEndedEarly)
         XCTAssertNil(WorkoutHistory.compare(updated, original, scope: HistoryScope(exerciseID: press.id, label: press.name)).volumeChange)
     }
 

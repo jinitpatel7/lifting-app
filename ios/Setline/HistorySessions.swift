@@ -199,35 +199,45 @@ struct HistoryMetricsRows: View {
     }
 }
 
-/// What changed against an earlier session, as signed tiles.
+/// This session's readings, each with its change against an earlier one.
 struct HistoryChanges: View {
     let comparison: HistoryComparison
     let unit: WeightUnit
     let wholeWorkout: Bool
 
     var body: some View {
+        let tiles = tiles
         VStack(alignment: .leading, spacing: 10) {
-            SessionTiles(items: tiles)
+            ReadingGrid {
+                ForEach(tiles.indices, id: \.self) { tiles[$0] }
+                if tiles.count % 2 == 1 { Palette.surface.accessibilityHidden(true) }
+            }
             if !flags.isEmpty { Text(flags.joined(separator: ". ") + ".").font(.footnote.weight(.medium)).foregroundStyle(Palette.accent) }
         }
     }
 
-    private var tiles: [SessionTile] {
-        var result = [SessionTile("Sets", signed(Double(comparison.current.sets - comparison.previous.sets)) { $0.formatted() })]
-        if let reps = comparison.repsChange { result.append(SessionTile("Reps", signed(reps) { $0.formatted() })) }
-        if let volume = comparison.volumeChange { result.append(SessionTile("Volume", signed(volume) { unit.total($0) }, suffix: abs(volume) < 1e-6 ? "" : unit.rawValue)) }
+    private var tiles: [ReadingTile] {
+        let since = "the other session", sets = StatChange(now: Double(comparison.current.sets), before: Double(comparison.previous.sets))
+        var result = [ReadingTile(label: "Sets", value: "\(comparison.current.sets)",
+            change: ChangeBadge(change: sets, amount: abs(sets.difference).formatted(), since: since))]
+        if let reps = comparison.reps {
+            result.append(ReadingTile(label: "Reps", value: reps.now.formatted(),
+                note: comparison.partialReps ? "Matching lifts only" : nil, change: ChangeBadge(.reps, now: reps.now, before: reps.before, unit: unit, since: since)))
+        }
+        if let volume = comparison.volume {
+            result.append(ReadingTile(label: "Volume", value: unit.total(volume.now), suffix: unit.rawValue,
+                note: comparison.partialVolume ? "Matching lifts only" : nil, change: ChangeBadge(volume: volume, unit: unit, since: since)))
+        }
         if wholeWorkout, let current = comparison.current.duration, let previous = comparison.previous.duration {
-            result.append(SessionTile("Time", signed(current.rounded(.down) - previous.rounded(.down)) { workoutClockText(Int($0)) }))
+            let time = StatChange(now: current.rounded(.down), before: previous.rounded(.down))
+            result.append(ReadingTile(label: "Time", value: workoutClockText(Int(current)),
+                change: ChangeBadge(change: time, amount: workoutClockText(Int(abs(time.difference))), since: since)))
         }
         return result
     }
 
     private var flags: [String] {
-        [comparison.orderChanged ? "Exercise order differed" : nil, comparison.equipmentChanged ? "Equipment differed" : nil,
+        [comparison.oneEndedEarly ? "One workout ended early" : nil, comparison.orderChanged ? "Exercise order differed" : nil, comparison.equipmentChanged ? "Equipment differed" : nil,
          comparison.exercisesChanged ? "Exercise selection differed" : nil].compactMap { $0 }
-    }
-
-    private func signed(_ value: Double, _ text: (Double) -> String) -> String {
-        abs(value) < 1e-6 ? "Same" : (value > 0 ? "+" : "−") + text(abs(value))
     }
 }

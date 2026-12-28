@@ -81,14 +81,49 @@ struct HistoryScope: Identifiable {
     let label: String
 }
 
+/// A figure beside its earlier value.
+struct StatChange: Equatable {
+    enum Direction { case up, down, same }
+    let now: Double
+    let before: Double
+    /// Differences this small would show as zero, so they count as the same.
+    var ignoring = 0.0
+
+    var difference: Double { now - before }
+    var direction: Direction { abs(difference) <= max(ignoring, max(abs(now), abs(before)) * 1e-9) ? .same : difference > 0 ? .up : .down }
+    /// Nil when there was nothing before to measure against.
+    var percent: Double? { before > 0 && before.isFinite && now.isFinite ? 100 * difference / before : nil }
+    var percentText: String? {
+        guard let percent, direction != .same else { return nil }
+        let size = abs(percent)
+        return size < 0.1 ? "<0.1%" : "\(size.formatted(.number.precision(.fractionLength(size < 10 ? 0...1 : 0...0))))%"
+    }
+}
+
+/// One measure of a set beside the same measure last time. Loads are in kilograms.
+struct SetChange: Equatable {
+    let measure: ForecastDimension
+    let now: Double
+    let before: Double
+}
+
 struct HistoryComparison {
     let current: HistoryMetrics
     let previous: HistoryMetrics
     let orderChanged: Bool
     let equipmentChanged: Bool
     let exercisesChanged: Bool
-    let volumeChange: Double?
-    let repsChange: Double?
+    /// Volume and reps count only the setups both workouts share.
+    let volume: StatChange?
+    let reps: StatChange?
+    /// True when either workout has reps on a setup the other lacks.
+    let partialReps: Bool
+    /// One workout stopped early and the other did not, so its totals are not like for like.
+    let oneEndedEarly: Bool
+
+    var volumeChange: Double? { volume?.difference }
+    /// True when the shared volume is not all of what either workout lifted.
+    var partialVolume: Bool { volume.map { $0.now != current.volume || $0.before != previous.volume } ?? false }
 }
 
 enum WorkoutHistory {
@@ -174,20 +209,22 @@ enum WorkoutHistory {
         let compatible = comparableVariants(in: current).intersection(comparableVariants(in: previous))
         let ownVolume = metrics(current, exerciseID: scope.exerciseID, variants: compatible).volume
         let pastVolume = metrics(previous, exerciseID: scope.exerciseID, variants: compatible).volume
-        let change = ownVolume.flatMap { own in pastVolume.map { own - $0 } }
-        func reps(_ session: WorkoutSession, in rows: [PlannedExercise]) -> Double? {
-            let slots = Set(rows.filter { compatible.contains($0.comparableKey(in: session.id)) }.map(\.id))
+        let volume = ownVolume.flatMap { own in pastVolume.map { StatChange(now: own, before: $0) } }
+        func reps(_ session: WorkoutSession, in rows: [PlannedExercise], all: Bool = false) -> Double? {
+            let slots = Set(rows.filter { all || compatible.contains($0.comparableKey(in: session.id)) }.map(\.id))
             let counts: [Double] = session.performedSets.compactMap { set in
                 guard slots.contains(set.plannedExerciseID) else { return nil }
                 return totalReps(set.repetitions)
             }
             return counts.isEmpty ? nil : counts.reduce(0, +)
         }
-        let repChange = reps(current, in: left).flatMap { current in reps(previous, in: right).map { current - $0 } }
+        let counts = reps(current, in: left).flatMap { current in reps(previous, in: right).map { StatChange(now: current, before: $0) } }
         return HistoryComparison(current: metrics(current, exerciseID: scope.exerciseID), previous: metrics(previous, exerciseID: scope.exerciseID),
             orderChanged: scope.exerciseID == nil && leftOrder.filter(shared.contains) != rightOrder.filter(shared.contains),
             equipmentChanged: shared.contains { equipment(left, for: $0) != equipment(right, for: $0) },
-            exercisesChanged: scope.exerciseID == nil && Set(leftOrder) != Set(rightOrder), volumeChange: change, repsChange: repChange)
+            exercisesChanged: scope.exerciseID == nil && Set(leftOrder) != Set(rightOrder), volume: volume, reps: counts,
+            partialReps: counts.map { $0.now != reps(current, in: left, all: true) || $0.before != reps(previous, in: right, all: true) } ?? false,
+            oneEndedEarly: (current.endedEarly == true) != (previous.endedEarly == true))
     }
 
     static func prior(to session: WorkoutSession, in sessions: [WorkoutSession]) -> (WorkoutSession, HistoryScope)? {
