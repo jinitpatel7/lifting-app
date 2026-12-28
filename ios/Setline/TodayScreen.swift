@@ -18,6 +18,7 @@ struct TodayScreen: View {
             PageHeading(title: today.long).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
             TodayStrip(model: model, plan: plan, today: today)
             ForEach(order.isEmpty ? plan.sections : order, id: \.self) { section($0, plan) }
+            TodayWeekCard(streak: model.summary(on: today).streak)
         }
         .task(id: Arrangement(sections: plan.sections, typing: typing)) { await arrange(plan.sections) }
         .onChange(of: scenePhase) { refreshDay() }

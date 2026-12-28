@@ -90,6 +90,15 @@ final class TrainingModel {
         return value
     }
 
+    /// The mean score of workouts finished in the seven days ending on a day, and how many there were.
+    func weekScore(endingOn day: WorkoutDate) -> (average: Double, count: Int)? {
+        let scores = records.sessions.filter { $0.completedAt != nil && $0.localDate <= day && $0.localDate.distance(to: day) < 7 }.compactMap { session -> Double? in
+            guard case .available(let value) = score(session).availability else { return nil }
+            return Double(value)
+        }
+        return scores.isEmpty ? nil : (scores.reduce(0, +) / Double(scores.count), scores.count)
+    }
+
     func involvement(_ plans: [RoutineVersion]) -> MuscleInvolvement {
         MuscleInvolvement(plans.flatMap(\.exercises).compactMap { $0.variant.exercise.profile ?? profile($0.variant.exercise.id) })
     }

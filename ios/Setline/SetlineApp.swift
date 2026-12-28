@@ -55,6 +55,7 @@ struct SetlineRoot: View {
         }
         .environment(router)
         .environment(account)
+        .environment(\.introPlaying, loading)
         .environment(\.bodyFigure, personal.records.profile?.figure ?? model.records.profile?.figure ?? .male)
         .font(.body)
         .tint(Palette.accent)
