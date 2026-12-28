@@ -612,9 +612,14 @@ struct ChangeBadge: View {
     var font: Font = .caption.weight(.semibold)
 
     var body: some View {
-        HStack(spacing: 3) {
+        let texts = change.direction == .same ? ["Same"] : [amount, change.percentText.map { amount == nil ? $0 : "(\($0))" }].compactMap { $0 }
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
             Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
-            Text(change.direction == .same ? "Same" : [amount, change.percentText.map { amount == nil ? $0 : "(\($0))" }].compactMap { $0 }.joined(separator: " "))
+            // The percentage drops to its own line before anything is cut off.
+            ViewThatFits(in: .horizontal) {
+                Text(texts.joined(separator: " "))
+                VStack(alignment: .leading, spacing: 0) { ForEach(texts, id: \.self) { Text($0) } }
+            }
         }
         .font(font).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
@@ -634,11 +639,76 @@ struct ChangeBadge: View {
     }
 }
 
+extension ChangeBadge {
+    /// Loads are in kilograms. A change too small to show counts as the same.
+    init(_ measure: ForecastDimension, now: Double, before: Double, unit: WeightUnit, since: String = "last time") {
+        let change = StatChange(now: now, before: before, ignoring: measure.isMass ? 0.05 * unit.kilogramsPerUnit : measure == .reps ? 0 : 0.5)
+        let size = abs(change.difference)
+        self.init(change: change, amount: measure == .reps && size == 1 ? "1 rep" : measure.value(size, unit: unit), since: since)
+    }
+
+    init(_ set: SetChange, unit: WeightUnit, since: String = "last time") {
+        self.init(set.measure, now: set.now, before: set.before, unit: unit, since: since)
+    }
+
+    init(volume: StatChange, unit: WeightUnit, since: String = "last time") {
+        self.init(change: StatChange(now: volume.now, before: volume.before, ignoring: 0.5 * unit.kilogramsPerUnit),
+            amount: "\(unit.total(abs(volume.difference))) \(unit.rawValue)", since: since)
+    }
+
+    /// Averages of scale readings, always to one decimal.
+    init(bodyweight now: Double, before: Double, unit: WeightUnit, since: String) {
+        self.init(change: StatChange(now: now, before: before, ignoring: 0.05 * unit.kilogramsPerUnit), amount: unit.bodyText(abs(now - before)), since: since)
+    }
+
+    init(metric: AnalyticsMetric, now: Double, before: Double, unit: WeightUnit, since: String = "last time") {
+        switch metric {
+        case .load, .estimate: self.init(.weight, now: now, before: before, unit: unit, since: since)
+        case .volume: self.init(volume: StatChange(now: now, before: before), unit: unit, since: since)
+        case .reps: self.init(.reps, now: now, before: before, unit: unit, since: since)
+        case .duration: self.init(.duration, now: now, before: before, unit: unit, since: since)
+        case .distance: self.init(.distance, now: now, before: before, unit: unit, since: since)
+        }
+    }
+}
+
+/// The latest reading against the last workout and a week, month and year ago. Spans without a reading are left out.
+struct ProgressBadges: View {
+    let points: [DatedValue]
+    var spans = ProgressSpan.allCases
+    /// Adds the change since this reading, such as the first in a chosen range.
+    var first: DatedValue? = nil
+    let badge: (_ now: Double, _ before: Double, _ since: String) -> ChangeBadge
+    @ScaledMetric(relativeTo: .caption) private var width = 100.0
+
+    var body: some View {
+        let items = items
+        if let now = points.last, !items.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(items.count == 4 ? width * 1.3 : width, 280)), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 10) {
+                ForEach(items, id: \.0) { label, before in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).font(.caption2).foregroundStyle(Palette.muted)
+                        badge(now.value, before.value, before.date.short)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var items: [(String, DatedValue)] {
+        let found = spans.compactMap { span in span.baseline(in: points).map { (span.rawValue, $0) } }
+        guard let first, first.date != points.last?.date, !found.contains(where: { $0.1.date == first.date }) else { return found }
+        return found + [("Since \(first.date.short)", first)]
+    }
+}
+
 struct ReadingTile: View {
     let label: String
     let value: String
     var suffix = ""
     var note: String? = nil
+    var change: ChangeBadge? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -647,6 +717,7 @@ struct ReadingTile: View {
                 Text(value).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).monospacedDigit()
                 if !suffix.isEmpty { Text(suffix).font(.footnote).foregroundStyle(Palette.muted) }
             }.lineLimit(1).minimumScaleFactor(0.6)
+            if let change { change }
             if let note { Text(note).font(.caption2).foregroundStyle(Palette.muted) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(12).background(Palette.surface)
@@ -674,6 +745,9 @@ extension PersonalRecord {
         }
     }
 
+    /// The new best against the one it beat.
+    func badge(_ unit: WeightUnit) -> ChangeBadge { ChangeBadge(metric: metric, now: value, before: previous, unit: unit, since: "the previous best") }
+
     var kind: String {
         switch metric {
         case .estimate: "Estimated 1RM"
@@ -698,10 +772,13 @@ struct RecordList: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(single ? record.kind : record.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
-                        Text("\(record.date.short) · up from \(record.text(record.previous, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
+                        Text(record.date.short).font(.caption).foregroundStyle(Palette.muted)
                     }
                     Spacer(minLength: 6)
-                    Text(record.text(record.value, unit: unit)).font(.headline).foregroundStyle(Palette.ink).monospacedDigit()
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(record.text(record.value, unit: unit)).font(.headline).foregroundStyle(Palette.ink).monospacedDigit()
+                        record.badge(unit)
+                    }
                 }
                 .padding(.vertical, 9)
                 .overlay(alignment: .top) { Rectangle().fill(Palette.border).frame(height: 1) }

@@ -190,11 +190,14 @@ private struct MilestoneRecords: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(record.date.formatted(.dateTime.month(.abbreviated).day().year())).font(.caption).foregroundStyle(Palette.muted)
                     Text(record.name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.text)
-                    Text("\(record.kind), up from \(record.text(record.previous, unit: unit))").font(.caption).foregroundStyle(Palette.muted)
+                    Text(record.kind).font(.caption).foregroundStyle(Palette.muted)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 6)
-                Text(record.text(record.value, unit: unit)).font(.headline).foregroundStyle(Palette.ink).monospacedDigit().fixedSize()
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(record.text(record.value, unit: unit)).font(.headline).foregroundStyle(Palette.ink).monospacedDigit()
+                    record.badge(unit)
+                }
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.line).accessibilityHidden(true)
             }
             .padding(.vertical, 9).frame(minHeight: 44).contentShape(Rectangle())

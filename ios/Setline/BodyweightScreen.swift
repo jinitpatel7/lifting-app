@@ -13,7 +13,11 @@ struct BodyweightProgressCard: View {
         VStack(alignment: .leading, spacing: 14) {
             if let latest = readings.last {
                 let start = range.start(before: latest.entry.localDate)
-                BodyweightHistoryChart(points: readings.filter { point in start.map { point.entry.localDate > $0 } ?? true }, unit: unit).id(range)
+                let shown = readings.filter { point in start.map { point.entry.localDate > $0 } ?? true }
+                BodyweightHistoryChart(points: shown, unit: unit).id(range)
+                ProgressBadges(points: BodyweightTrend.averages(readings), spans: [.week, .month, .year], first: BodyweightTrend.averages(shown).first) {
+                    ChangeBadge(bodyweight: $0, before: $1, unit: unit, since: $2)
+                }
                 SelectionControl(label: "Time range", selection: $range, options: LiftRange.allCases, title: \.title)
             } else {
                 CardHeading(title: "Bodyweight")

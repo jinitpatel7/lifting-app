@@ -100,4 +100,68 @@ final class TrainingStatsTests: XCTestCase {
         XCTAssertNil(StatChange(now: 5, before: 0).percentText)
         XCTAssertEqual(StatChange(now: 0.1 + 0.2, before: 0.3).direction, .same)
     }
+
+    private func readings(_ days: [String: Double]) throws -> [DatedValue] {
+        try days.map { DatedValue(date: try XCTUnwrap(WorkoutDate($0.key)), value: $0.value) }.sorted { $0.date < $1.date }
+    }
+
+    func testProgressSpansLookBackAWeekMonthAndYear() throws {
+        let points = try readings(["2025-11-10": 80, "2026-10-12": 90, "2026-11-08": 95, "2026-11-13": 97, "2026-11-15": 98, "2026-11-18": 100])
+        func before(_ span: ProgressSpan) -> Double? { span.baseline(in: points)?.value }
+        XCTAssertEqual(before(.workout), 98)
+        // 11 November has no reading, so the one three days before it stands in.
+        XCTAssertEqual(before(.week), 95)
+        XCTAssertEqual(before(.month), 90)
+        XCTAssertEqual(before(.year), 80)
+        XCTAssertEqual(StatChange(now: 100, before: try XCTUnwrap(before(.year))).percentText, "25%")
+        // A reading exactly on the day counts.
+        XCTAssertEqual(ProgressSpan.week.baseline(in: try readings(["2026-11-11": 1, "2026-11-18": 2]))?.value, 1)
+        // Months end on different days.
+        let leap = try XCTUnwrap(WorkoutDate("2028-03-31"))
+        XCTAssertEqual(ProgressSpan.month.target(from: leap).day.key, "2028-02-29")
+        XCTAssertEqual(ProgressSpan.year.target(from: try XCTUnwrap(WorkoutDate("2028-02-29"))).day.key, "2027-02-28")
+    }
+
+    func testProgressSpansStayHiddenWithoutHistory() throws {
+        XCTAssertTrue(ProgressSpan.allCases.allSatisfy { $0.baseline(in: []) == nil })
+        XCTAssertTrue(ProgressSpan.allCases.allSatisfy { $0.baseline(in: [DatedValue(date: WorkoutDate("2026-11-18")!, value: 1)]) == nil })
+        // After a long break only the last workout is comparable: June is neither a week nor a month ago.
+        let gap = try readings(["2026-06-01": 90, "2026-11-18": 100])
+        XCTAssertEqual(ProgressSpan.allCases.filter { $0.baseline(in: gap) != nil }, [.workout])
+        XCTAssertNil(ProgressSpan.week.baseline(in: try readings(["2026-11-04": 1, "2026-11-18": 2])))
+        XCTAssertNotNil(ProgressSpan.week.baseline(in: try readings(["2026-11-05": 1, "2026-11-18": 2])))
+    }
+
+    func testSetChangesCompareLikeWithLike() throws {
+        func set(_ amount: SetAmount?, _ reps: Repetitions?) -> PerformedSet {
+            PerformedSet(plannedExerciseID: UUID(), order: 1, repetitions: reps, amount: amount, recordedAt: Date(timeIntervalSince1970: 0))
+        }
+        func pounds(_ value: Double) throws -> SetAmount { .weight(try XCTUnwrap(Mass(value * WeightUnit.lb.kilogramsPerUnit))) }
+        let load = try XCTUnwrap(TrainingStats.setChange(set(try pounds(230), .total(5)), since: set(try pounds(225), .total(8))))
+        XCTAssertEqual(load.measure, .weight)
+        XCTAssertEqual((load.now - load.before) / WeightUnit.lb.kilogramsPerUnit, 5, accuracy: 1e-9)
+        XCTAssertEqual(StatChange(now: load.now, before: load.before).percentText, "2.2%")
+        // The same load after a round trip through another unit is not a change, so the reps decide.
+        let converted = set(.weight(try XCTUnwrap(Mass(102.06))), .total(7))
+        XCTAssertEqual(TrainingStats.setChange(converted, since: set(try pounds(225), .total(8))), SetChange(measure: .reps, now: 7, before: 8))
+        let steady = try XCTUnwrap(TrainingStats.setChange(converted, since: converted))
+        XCTAssertEqual(StatChange(now: steady.now, before: steady.before).direction, .same)
+        XCTAssertEqual(TrainingStats.setChange(set(.durationSeconds(45), nil), since: set(.durationSeconds(60), nil)), SetChange(measure: .duration, now: 45, before: 60))
+        XCTAssertNil(TrainingStats.setChange(set(.machineSetting("4"), .total(8)), since: set(.machineSetting("3"), .total(10))))
+        XCTAssertNil(TrainingStats.setChange(set(.durationSeconds(45), nil), since: set(try pounds(100), .total(5))))
+    }
+
+    func testTinyChangesCountAsTheSame() {
+        XCTAssertEqual(StatChange(now: 100.01, before: 100, ignoring: 0.05).direction, .same)
+        XCTAssertNil(StatChange(now: 100.01, before: 100, ignoring: 0.05).percentText)
+        XCTAssertEqual(StatChange(now: 100.1, before: 100, ignoring: 0.05).direction, .up)
+    }
+
+    func testBodyweightChangesUseTheAverages() throws {
+        let start = try XCTUnwrap(WorkoutDate("2026-11-01"))
+        let entries = try [80.0, 82, 81].enumerated().map { index, value in
+            BodyweightEntry(localDate: start.offset(index), createdAt: Date(), updatedAt: Date(), mass: try XCTUnwrap(Mass(value)))
+        }
+        XCTAssertEqual(BodyweightTrend.averages(BodyweightTrend.points(entries)).map(\.value), [81, 81])
+    }
 }

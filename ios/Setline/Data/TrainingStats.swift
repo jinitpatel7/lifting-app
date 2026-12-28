@@ -438,19 +438,62 @@ enum TrendLine {
     }
 }
 
-/// A figure beside its earlier value.
-struct StatChange: Equatable {
-    enum Direction { case up, down, same }
-    let now: Double
-    let before: Double
+/// What the latest reading is measured against.
+enum ProgressSpan: String, CaseIterable, Identifiable {
+    case workout = "Last workout", week = "Week ago", month = "Month ago", year = "Year ago"
+    var id: Self { self }
 
-    var difference: Double { now - before }
-    var direction: Direction { abs(difference) <= max(abs(now), abs(before)) * 1e-9 ? .same : difference > 0 ? .up : .down }
-    /// Nil when there was nothing before to measure against.
-    var percent: Double? { before > 0 && before.isFinite && now.isFinite ? 100 * difference / before : nil }
-    var percentText: String? {
-        guard let percent, direction != .same else { return nil }
-        let size = abs(percent)
-        return size < 0.1 ? "<0.1%" : "\(size.formatted(.number.precision(.fractionLength(size < 10 ? 0...1 : 0...0))))%"
+    /// The day to look back to, and how many days before it a reading may still stand in for it.
+    func target(from day: WorkoutDate) -> (day: WorkoutDate, grace: Int) {
+        switch self {
+        case .workout: (day.offset(-1), .max)
+        case .week: (day.offset(-7), 6)
+        case .month: (day.earlier(.month), 14)
+        case .year: (day.earlier(.year), 45)
+        }
+    }
+
+    /// The reading for this span, from readings in date order. Nil when nothing was logged near enough to that day.
+    func baseline(in points: [DatedValue]) -> DatedValue? {
+        guard let latest = points.last else { return nil }
+        let target = target(from: latest.date)
+        guard let found = points.last(where: { $0.date <= target.day }), found.date.distance(to: target.day) <= target.grace else { return nil }
+        return found
+    }
+}
+
+private extension WorkoutDate {
+    func earlier(_ unit: Calendar.Component) -> WorkoutDate {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar.date(byAdding: unit, value: -1, to: calendarDate).map { WorkoutDate($0, timeZone: .gmt) } ?? self
+    }
+}
+
+extension TrainingStats {
+    /// The load, time or distance when it moved, otherwise the reps. Nil when the two sets cannot be compared.
+    static func setChange(_ now: PerformedSet, since before: PerformedSet) -> SetChange? {
+        let amount: SetChange?
+        switch (now.amount, before.amount) {
+        case (.weight(let a), .weight(let b)): amount = SetChange(measure: .weight, now: a.kilograms, before: b.kilograms)
+        case (.addedLoad(let a), .addedLoad(let b)): amount = SetChange(measure: .added, now: a.kilograms, before: b.kilograms)
+        case (.assistance(let a), .assistance(let b)): amount = SetChange(measure: .assistance, now: a.kilograms, before: b.kilograms)
+        case (.durationSeconds(let a), .durationSeconds(let b)): amount = SetChange(measure: .duration, now: a, before: b)
+        case (.distanceMeters(let a), .distanceMeters(let b)): amount = SetChange(measure: .distance, now: a, before: b)
+        case (.machineSetting(let a), .machineSetting(let b)) where a == b: amount = nil
+        case (nil, nil): amount = nil
+        default: return nil
+        }
+        // A hundredth of a kilogram is conversion noise, not progress.
+        if let amount, abs(amount.now - amount.before) > 0.01 { return amount }
+        if let a = reps(now), let b = reps(before) { return SetChange(measure: .reps, now: Double(a), before: Double(b)) }
+        return amount
+    }
+}
+
+extension BodyweightTrend {
+    /// The 7-day averages, so one heavy morning never reads as a change.
+    static func averages(_ points: [BodyweightTrendPoint]) -> [DatedValue] {
+        points.compactMap { point in point.smoothedKilograms.map { DatedValue(date: point.entry.localDate, value: $0) } }
     }
 }

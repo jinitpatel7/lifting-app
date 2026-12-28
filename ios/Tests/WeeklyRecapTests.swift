@@ -55,6 +55,7 @@ final class WeeklyRecapTests: XCTestCase {
             XCTAssertEqual(before.training.muscles[.triceps]?.indirect.working, 1)
             XCTAssertEqual(before.training.totals[.volume], 450)
             XCTAssertEqual(before.personalRecords.first?.effort?.load, 90)
+            XCTAssertEqual(before.personalRecords.first?.change, SetChange(measure: .weight, now: 90, before: 80))
             XCTAssertEqual(before.weight.latest?.smoothedKilograms, 80)
             XCTAssertEqual(before.energy.total, 140)
             XCTAssertEqual(before.next?.plan.id, version.id)
@@ -72,6 +73,41 @@ final class WeeklyRecapTests: XCTestCase {
             XCTAssertEqual(after.changes.first?.current.values[.weight], 75)
             XCTAssertEqual(after.energy.total, 140)
         }
+    }
+
+    func testVolumeComparesTheSameDaysOfTheWeekBefore() throws {
+        let monday = try XCTUnwrap(WorkoutDate("2026-11-16"))
+        let row = PlannedExercise(variant: ExerciseVariant(exercise: Exercise(name: "Bench press"), equipment: nil,
+            measurement: .weightReps(basis: .total, reps: .total)), prescription: SetPrescription(sets: 1))
+        let version = RoutineVersion(routineID: UUID(), revision: 1, createdAt: monday.calendarDate, name: "Push", exercises: [row])
+        func session(_ offset: Int, _ load: Double, open: Bool = false) throws -> WorkoutSession {
+            let day = monday.offset(offset)
+            var session = WorkoutSession(localDate: day, timeZoneIdentifier: "GMT", startedAt: day.calendarDate, scheduleID: nil,
+                routineSnapshot: version, completedAt: open ? nil : day.calendarDate.addingTimeInterval(60))
+            session.performedSets = [PerformedSet(plannedExerciseID: row.id, order: 1, repetitions: .total(10),
+                amount: .weight(try XCTUnwrap(Mass(load))), recordedAt: day.calendarDate, purpose: .working)]
+            return session
+        }
+        func volume(_ sessions: [WorkoutSession], today: Int, anchor: Int? = nil) -> WeeklyRecap.Volume? {
+            var records = TrainingRecords()
+            records.sessions = sessions
+            return WeeklyRecap.make(records, anchor: monday.offset(anchor ?? today), today: monday.offset(today)).volume
+        }
+        // Monday, Wednesday and Friday last week. Monday and Wednesday this week.
+        let past = [try session(-7, 50), try session(-5, 60), try session(-3, 70)]
+        let now = [try session(0, 55), try session(2, 66)]
+        let midweek = try XCTUnwrap(volume(past + now, today: 2))
+        XCTAssertEqual(midweek.change, StatChange(now: 1210, before: 1100))
+        XCTAssertFalse(midweek.fullWeek)
+        // On Friday morning last Friday stays out until today is finished.
+        XCTAssertEqual(volume(past + now, today: 4)?.change, StatChange(now: 1210, before: 1100))
+        XCTAssertEqual(volume(past + now + [try session(4, 77, open: true)], today: 4)?.change, StatChange(now: 1210, before: 1100))
+        XCTAssertEqual(volume(past + now + [try session(4, 77)], today: 4)?.change, StatChange(now: 1980, before: 1800))
+        let settled = try XCTUnwrap(volume(past + now, today: 9, anchor: 2))
+        XCTAssertEqual(settled.change, StatChange(now: 1210, before: 1800))
+        XCTAssertTrue(settled.fullWeek)
+        XCTAssertNil(volume(past, today: 0))
+        XCTAssertNil(volume(now, today: 2))
     }
 
     func testEnergyAndProductionScoreRequireDifferentInputs() throws {
