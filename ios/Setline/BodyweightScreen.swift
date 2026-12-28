@@ -13,7 +13,11 @@ struct BodyweightProgressCard: View {
         VStack(alignment: .leading, spacing: 14) {
             if let latest = readings.last {
                 let start = range.start(before: latest.entry.localDate)
-                BodyweightHistoryChart(points: readings.filter { point in start.map { point.entry.localDate > $0 } ?? true }, unit: unit).id(range)
+                let shown = readings.filter { point in start.map { point.entry.localDate > $0 } ?? true }
+                BodyweightHistoryChart(points: shown, unit: unit).id(range)
+                ProgressBadges(points: BodyweightTrend.averages(readings), spans: [.week, .month, .year], first: BodyweightTrend.averages(shown).first) {
+                    ChangeBadge(bodyweight: $0, before: $1, unit: unit, since: $2)
+                }
                 SelectionControl(label: "Time range", selection: $range, options: LiftRange.allCases, title: \.title)
             } else {
                 CardHeading(title: "Bodyweight")
@@ -92,7 +96,7 @@ private struct BodyweightHistoryChart: View {
         let raw = points.map { mark($0, $0.entry.mass.kilograms) }
         LinePlot(title: "Bodyweight", points: smoothed.isEmpty ? raw : smoothed.map { mark($0, $0.smoothedKilograms ?? 0) },
             readout: points.last.map { "Latest: \(unit.bodyText($0.entry.mass.kilograms))" }, raw: smoothed.isEmpty ? [] : raw,
-            note: smoothed.isEmpty ? "The 7-day average appears after two readings within seven days." : "Line: 7-day average. Dots: single readings.", height: 240)
+            note: smoothed.isEmpty ? "The 7-day average appears after two readings within seven days." : "Purple: 7-day average. Dots: single readings.", height: 240)
     }
 
     private func mark(_ point: BodyweightTrendPoint, _ value: Double) -> PlotPoint {

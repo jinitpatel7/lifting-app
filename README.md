@@ -16,15 +16,15 @@ New to Biggz? **Routines → Starter plans** has ready-made plans for two to six
 
 Use **Readiness** for an optional daily check-in and **Recovery** on the Today muscle map to see when each muscle last had logged work.
 
-**Analytics** has five views. **Overview** charts 4 weeks to 1 year, with a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, or repeat a workout, or to add one you missed.
+**Analytics** has five views. **Overview** shows a tile for each statistic, from workouts a week to reps per set, over 1 month to all time with a line of best fit. It also has a muscle balance radar and a body map that replays each week. **Milestones** starts with the training year as month calendars, then goals, streaks, and records. **Lifts** shows every chart for one exercise at a time. **Body** tracks bodyweight and progress photos. **Sessions** is a calendar shaded by sets. Tap a day to edit, compare, repeat, or delete a workout, or to add one you missed.
 
-A streak counts consecutive weeks that reach your weekly workout goal, so rest days never break it. The default is three workouts a week.
+A streak counts the days since a run of workouts began, rest days included. It ends when the gap between training days is longer than your weekly workout goal allows: five days at the default of three workouts a week.
 
-**Dashboard** gathers weekly volume, your streak, the last workout score, a strength trend, and the latest records. **Today** keeps to the muscle map, the day's workout, bodyweight, and the check-in.
+**Dashboard** gathers this week's workouts, your streak, a strength trend, sets by body area, averages, the last workout score, and the latest records. **Today** opens with what is left to do: the workout, bodyweight, and the check-in. Finished items move below the muscle map.
 
 **Weekly recap** on Overview summarizes a training week and separates scheduled completions, incomplete logs, and unscheduled work.
 
-Expand **Workout score** at finish or in Analytics to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
+Expand **Workout score** at finish or in Analytics to see the breakdown against the session’s saved working targets. **Settings → Workout score weights** defaults to 60 for prescribed work completed, 25 for targets met, and 15 for effort alignment. Those weights share 80 points, so finishing exactly what was planned scores 80. The last 20 come from beating the previous workout (8) and setting all-time bests (12). Available weights are normalized on each workout. Finishing an unplanned workout still shows the session summary.
 
 Open **Calorie inputs** on a finished workout to choose an activity and enter its duration. A weigh-in on that workout’s date lets Biggz show estimated gross calories using the Adult Compendium. [Compendium activity table](https://pacompendium.com/conditioning-exercise/)
 
@@ -32,7 +32,7 @@ Weight and rep suggestions appear only in the active logger. **Review progressio
 
 Log bodyweight from **Today**. In **Analytics → Body**, edit past readings, review the trailing seven-day average, or set an optional weekly target rate. **Analytics → Sessions** also offers weigh-in editing for the selected date.
 
-Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in Analytics. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps only the device references. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
+Use **Add progress photos** after finishing a workout, or link photos from the selected date or workout in Analytics. **Compare progress photos** shows two dates side by side. The iPhone app uses Photos to select originals or save a new camera photo. Biggz keeps the device reference and a small copy on the iPhone, so linked photos show without access to your library. The copies stay out of accounts, backups and shared files, and are removed when you unlink the photo. Your personal iCloud Photos storage follows your own Photos sync settings. [Apple’s iCloud Photos documentation](https://support.apple.com/en-us/108782)
 
 ## Backups and sharing
 

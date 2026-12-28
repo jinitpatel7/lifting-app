@@ -21,7 +21,7 @@ private struct BodyPhotosCard: View {
         VStack(alignment: .leading, spacing: 12) {
             PlotHeading(title: "Progress photos", readout: latest.map { "Latest: \($0.short)" })
             Hint("Put two dates side by side. Photos stay on this device.")
-            if let latest { ProgressPhotoCollection(photos: model.records.progressPhotos(on: latest)) }
+            if let latest { ProgressPhotoCollection(model: model, photos: model.records.progressPhotos(on: latest)) }
             FlowLayout {
                 Button("Compare progress photos") { comparing = true }.buttonStyle(SecondaryButton())
                 Button("Add photos") { adding = true }.buttonStyle(SecondaryButton())

@@ -1,9 +1,15 @@
 import SwiftUI
 
+extension Palette {
+    /// Text on a filled `level` square.
+    static func onLevel(_ level: Int) -> Color { level < 3 ? ink : level == 3 ? .white : background }
+}
+
 /// A month of training. Darker days had more sets.
 struct SessionCalendar: View {
     @Binding var month: WorkoutDate
     @Binding var selected: WorkoutDate
+    let weekStart: TrainingWeekday
     let sessions: [WorkoutSession]
     let photoDates: Set<WorkoutDate>
     let weightDates: Set<WorkoutDate>
@@ -16,12 +22,11 @@ struct SessionCalendar: View {
     }()
 
     static func days(in month: WorkoutDate) -> [WorkoutDate] {
-        guard let first = WorkoutDate(String(month.key.prefix(7)) + "-01") else { return [] }
-        return (0..<(calendar.range(of: .day, in: .month, for: first.calendarDate)?.count ?? 30)).map { first.offset($0) }
+        TrainingStats.monthGrid(month).compactMap { $0 }
     }
 
     var body: some View {
-        let days = Self.days(in: month), logged = Dictionary(grouping: sessions, by: \.localDate)
+        let days = TrainingStats.monthGrid(month, start: weekStart), logged = Dictionary(grouping: sessions, by: \.localDate)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 CardHeading(title: month.formatted(.dateTime.year().month(.wide)))
@@ -32,10 +37,10 @@ struct SessionCalendar: View {
             Entrance(duration: 0.6) { progress in
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
                     ForEach(0..<7, id: \.self) { index in
-                        Text(Self.calendar.shortWeekdaySymbols[(index + 1) % 7]).font(.caption2).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true)
+                        Text(Self.calendar.shortWeekdaySymbols[(index + weekStart.rawValue - 1) % 7]).font(.caption2).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true)
                     }
-                    ForEach(0..<(((days.first?.weekday.rawValue ?? 2) + 5) % 7), id: \.self) { Color.clear.frame(height: 1).id("blank\($0)").accessibilityHidden(true) }
-                    ForEach(days, id: \.self) { day in SessionDay(day: day, sessions: logged[day] ?? [], missed: missed.contains(day), photo: photoDates.contains(day),
+                    ForEach(0..<days.prefix { $0 == nil }.count, id: \.self) { Color.clear.frame(height: 1).id("blank\($0)").accessibilityHidden(true) }
+                    ForEach(days.compactMap { $0 }, id: \.self) { day in SessionDay(day: day, sessions: logged[day] ?? [], missed: missed.contains(day), photo: photoDates.contains(day),
                         weight: weightDates.contains(day), selected: day == selected, progress: progress) { selected = day } }
                 }
             }
@@ -79,7 +84,7 @@ private struct SessionDay: View {
     var body: some View {
         let level = sessions.isEmpty ? 0 : TrainingStats.dayLevel(sessions.reduce(0) { $0 + $1.performedSets.count })
         let shape = RoundedRectangle(cornerRadius: panelRadius)
-        let ink = level == 0 ? Palette.text : level < 3 ? Palette.ink : level == 3 ? Color.white : Palette.background
+        let ink = level == 0 ? Palette.text : Palette.onLevel(level)
         Button(action: select) {
             VStack(spacing: 4) {
                 Text(day.formatted(.dateTime.day())).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)

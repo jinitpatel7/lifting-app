@@ -4,7 +4,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private let photoPrivacy = "Biggz keeps links only. Your Photos settings control whether originals sync to iCloud."
+private let photoPrivacy = "Biggz keeps a small copy on this iPhone. Accounts, backups and shared files leave it out."
 
 @MainActor
 final class ProgressPhotoAccess: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
@@ -37,27 +37,33 @@ final class ProgressPhotoAccess: NSObject, ObservableObject, PHPhotoLibraryChang
 }
 
 struct ProgressPhotoCollection: View {
+    let model: TrainingModel
     let photos: [DevicePhotoReference]
 
     var body: some View {
         if photos.isEmpty { Text("No linked progress photos.").font(.caption).foregroundStyle(Palette.muted) }
         else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 105))], alignment: .leading, spacing: 8) {
-                ForEach(photos) { photo in ProgressPhotoPreview(photo: photo, pixels: 420) }
+                ForEach(photos) { photo in ProgressPhotoPreview(model: model, photo: photo, pixels: 420) }
             }
         }
     }
 }
 
 private struct ProgressPhotoPreview: View {
+    private enum Problem { case ask, off, missing }
+    private struct Load: Equatable { let location: PhotoLocation; let revision: Int; let active: Bool }
+
+    let model: TrainingModel
     let photo: DevicePhotoReference
-    let pixels: CGFloat
+    let pixels: Int
     @EnvironmentObject private var access: ProgressPhotoAccess
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var image: UIImage?
-    @State private var message = "Loading photo"
-    @State private var request: PHImageRequestID?
-    @State private var token = UUID()
+    @State private var problem: Problem?
+    @State private var choosing = false
+    @State private var choice: PhotosPickerItem?
 
     var body: some View {
         Group {
@@ -65,147 +71,102 @@ private struct ProgressPhotoPreview: View {
                 Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Linked progress photo")
                     .privacySensitive()
             } else {
-                VStack(spacing: 6) {
-                    Image(systemName: "photo").accessibilityHidden(true)
-                    Text(message).font(.caption).multilineTextAlignment(.center)
-                }.padding(7).foregroundStyle(Palette.muted)
+                switch problem {
+                case .ask: Button { Task { await ask() } } label: { tile("eye", "Show photo") }
+                case .off:
+                    Menu {
+                        Button("Choose photo again", systemImage: "photo.on.rectangle") { choosing = true }
+                        Button("Allow Photos access", systemImage: "gear") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    } label: { tile("eye.slash", "Show photo") }
+                case .missing: Button { choosing = true } label: { tile("photo.on.rectangle", "Choose photo again") }
+                case nil: ProgressView().accessibilityLabel("Loading photo")
+                }
             }
         }
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity, minHeight: 103, maxHeight: pixels > 500 ? 320 : 160)
         .background(Palette.soft, in: RoundedRectangle(cornerRadius: panelRadius))
-        .onAppear { load() }
-        .onChange(of: photo.id) { load() }
-        .onChange(of: access.revision) { load() }
-        .onChange(of: scenePhase) {
-            if scenePhase == .active { load() }
-            else { cancel(); image = nil }
+        .photosPicker(isPresented: $choosing, selection: $choice, matching: .images, preferredItemEncoding: .current, photoLibrary: .shared())
+        .onChange(of: choice) { Task { await replace() } }
+        .task(id: Load(location: photo.location, revision: access.revision, active: scenePhase == .active)) {
+            // Hidden while the app is in the background, so the app switcher never shows it.
+            guard scenePhase == .active else { image = nil; return }
+            await load()
         }
-        .onDisappear { cancel() }
     }
 
-    private func cancel() {
-        token = UUID()
-        if let request { PHImageManager.default().cancelImageRequest(request) }
-        request = nil
+    private func tile(_ icon: String, _ label: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(label).font(.caption.weight(.medium)).multilineTextAlignment(.center)
+        }
+        .padding(7).foregroundStyle(Palette.purple)
+        .frame(maxWidth: .infinity, minHeight: 103).contentShape(Rectangle())
     }
 
-    private func load() {
-        cancel()
+    private func ask() async {
+        _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        access.reload()
+    }
+
+    private func replace() async {
+        guard let item = choice else { return }
+        choice = nil
+        guard let identifier = item.itemIdentifier else { return }
         image = nil
-        guard photo.location.isValid else { message = "Photo link unavailable"; return }
-        switch photo.location {
-        case .appFile(let relativePath):
-            if let base = try? TrainingFiles.applicationSupport().directory {
-                image = UIImage(contentsOfFile: base.appendingPathComponent(relativePath).path)
-            }
-            message = "Linked file is missing or unavailable"
-        case .photoLibrary(let identifier):
-            loadAsset(identifier)
-        }
+        problem = nil
+        await item.keepCopy(in: model.photoCopies)
+        _ = model.updateUserData { try $0.replaceProgressPhoto(photo.id, with: identifier) }
+        access.reload()
     }
 
-    private func loadAsset(_ identifier: String) {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        switch status {
-        case .notDetermined: message = "Allow Photos access to preview"; return
-        case .denied: message = "Photo access is off"; return
-        case .restricted: message = "Photo access is restricted on this device"; return
-        case .authorized, .limited: break
-        @unknown default: message = "Photo access is unavailable"; return
+    private func load() async {
+        let copies = model.photoCopies, location = photo.location, edge = pixels
+        func saved() async -> UIImage? {
+            await Task.detached {
+                if case .appFile(let path) = location, location.isValid, let base = try? TrainingFiles.applicationSupport().directory {
+                    return ProgressPhotoCopies.image(at: base.appendingPathComponent(path), longEdge: edge).map { UIImage(cgImage: $0) }
+                }
+                return copies?.image(for: location, longEdge: edge).map { UIImage(cgImage: $0) }
+            }.value
         }
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
-            message = status == .limited ? "Photo is missing or outside selected access" : "Photo was deleted or is unavailable"
-            return
-        }
-        message = "Loading photo"
+        var result = await saved(), found: Problem?
+        if result == nil, case .photoLibrary(let identifier) = location {
+            switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+            case .notDetermined: found = .ask
+            case .authorized, .limited:
+                // Photos linked before copies existed get one the first time they can be read.
+                if let original = await original(identifier), model.records.photos.contains(where: { $0.location == location }) {
+                    try? await Task.detached { try copies?.save(original, for: location) }.value
+                    result = await saved()
+                }
+                if result == nil { found = .missing }
+            case .denied: found = .off
+            default: found = .missing
+            }
+        } else if result == nil { found = .missing }
+        guard !Task.isCancelled else { return }
+        image = result
+        problem = found
+    }
+
+    private func original(_ identifier: String) async -> Data? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else { return nil }
         let options = PHImageRequestOptions()
-        options.isNetworkAccessAllowed = false
-        options.deliveryMode = .highQualityFormat
-        options.resizeMode = .fast
-        let generation = token
-        request = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: pixels, height: pixels),
-            contentMode: .aspectFit, options: options) { bitmap, info in
-            let cancelled = (info?[PHImageCancelledKey] as? Bool) == true
-            let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
-            let inCloud = (info?[PHImageResultIsInCloudKey] as? Bool) == true
-            guard !cancelled, !degraded else { return }
-            Task { @MainActor in
-                guard token == generation else { return }
-                image = bitmap
-                message = inCloud ? "Original unavailable on this device. Open it in Photos to download it." : "Photo preview unavailable"
-            }
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { done in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in done.resume(returning: data) }
         }
     }
 }
 
-private struct PhotoAccessControls: View {
-    @EnvironmentObject private var access: ProgressPhotoAccess
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
-    let includesLibraryLinks: Bool
-
-    var body: some View {
-        if includesLibraryLinks {
-            switch authorization {
-            case .notDetermined:
-                Button("Allow photo previews") {
-                    Task {
-                        _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-                        access.reload()
-                    }
-                }.buttonStyle(.borderless)
-            case .denied:
-                Text("Photo access is off. Biggz keeps your links while previews are unavailable.").font(.caption)
-                Button("Open Settings") { openSettings() }.buttonStyle(.borderless)
-            case .restricted:
-                Text("Photo access is restricted by this device.").font(.caption)
-            case .limited:
-                Text("Previews are available for your selected photos.").font(.caption)
-                LimitedPhotoPicker { access.reload() }.frame(height: 44)
-            case .authorized:
-                EmptyView()
-            @unknown default:
-                Text("Photo access is unavailable.").font(.caption)
-            }
-        }
-    }
-
-    private var authorization: PHAuthorizationStatus {
-        _ = access.revision
-        _ = scenePhase
-        return PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-    }
-}
-
-private struct LimitedPhotoPicker: UIViewControllerRepresentable {
-    let changed: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller { Controller(changed: changed) }
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.changed = changed }
-
-    final class Controller: UIViewController {
-        var changed: () -> Void
-        init(changed: @escaping () -> Void) {
-            self.changed = changed
-            super.init(nibName: nil, bundle: nil)
-        }
-        required init?(coder: NSCoder) { return nil }
-        override func loadView() {
-            let button = UIButton(type: .system)
-            button.setTitle("Manage selected photos", for: .normal)
-            button.contentHorizontalAlignment = .leading
-            button.addTarget(self, action: #selector(manage), for: .touchUpInside)
-            view = button
-        }
-        @objc private func manage() {
-            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: self) { [weak self] _ in
-                Task { @MainActor in self?.changed() }
-            }
-        }
+private extension PhotosPickerItem {
+    /// The picker hands over the photo itself, so this needs no Photos permission.
+    func keepCopy(in copies: ProgressPhotoCopies?) async {
+        guard let itemIdentifier, let copies, let original = try? await loadTransferable(type: Data.self) else { return }
+        try? await Task.detached { try copies.save(original, for: .photoLibrary(localIdentifier: itemIdentifier)) }.value
     }
 }
 
@@ -234,15 +195,17 @@ struct ProgressPhotosSheet: View {
         NavigationStack {
             List { Group {
                 Section(day.long) {
-                    Button("Choose device photos") { picker = true }.disabled(busy)
+                    HStack {
+                        Button("Choose device photos") { picker = true }.disabled(busy)
+                        if busy { Spacer(); ProgressView() }
+                    }
                     Button("Take photo") { Task { await prepareCamera() } }.disabled(busy)
                     if let notice { Text(notice).font(.caption).foregroundStyle(Palette.muted) }
                     if let error = model.storageError { Text(error).font(.caption).foregroundStyle(Palette.red) }
-                    PhotoAccessControls(includesLibraryLinks: links.contains(where: \.usesPhotoLibrary))
                     if !links.isEmpty {
                         ForEach(links) { photo in
                             VStack(alignment: .leading, spacing: 4) {
-                                ProgressPhotoPreview(photo: photo, pixels: 540)
+                                ProgressPhotoPreview(model: model, photo: photo, pixels: 540)
                                 Button("Remove link", role: .destructive) { pendingRemoval = photo }
                                     .buttonStyle(.borderless)
                             }
@@ -251,7 +214,6 @@ struct ProgressPhotosSheet: View {
                 }
                 Section {
                     Text(photoPrivacy).font(.caption).foregroundStyle(Palette.muted)
-                    Text("Photo content is excluded from Biggz exports and sharing.").font(.caption).foregroundStyle(Palette.muted)
                     if needsSettings {
                         Button("Open device settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -263,7 +225,7 @@ struct ProgressPhotosSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .photosPicker(isPresented: $picker, selection: $selection, maxSelectionCount: 8, matching: .images,
                 preferredItemEncoding: .current, photoLibrary: .shared())
-            .onChange(of: selection) { linkSelection() }
+            .onChange(of: selection) { Task { await linkSelection() } }
             .fullScreenCover(isPresented: $camera) {
                 ProgressPhotoCamera { picture in
                     camera = false
@@ -278,14 +240,17 @@ struct ProgressPhotosSheet: View {
         }
     }
 
-    private func linkSelection() {
+    private func linkSelection() async {
         guard !selection.isEmpty else { return }
-        let identifiers = selection.compactMap(\.itemIdentifier)
-        let missing = identifiers.count < selection.count
+        let chosen = selection, identifiers = chosen.compactMap(\.itemIdentifier)
         selection = []
         needsSettings = false
-        notice = missing ? "One or more items had no Photos reference. Save them to your Photos library and select them again." : nil
-        if !identifiers.isEmpty { _ = model.updateUserData { try $0.linkProgressPhotos(identifiers, on: day, sessionID: sessionID) } }
+        notice = identifiers.count < chosen.count ? "One or more items had no Photos reference. Save them to your Photos library and select them again." : nil
+        guard !identifiers.isEmpty else { return }
+        busy = true
+        defer { busy = false }
+        for item in chosen { await item.keepCopy(in: model.photoCopies) }
+        _ = model.updateUserData { try $0.linkProgressPhotos(identifiers, on: day, sessionID: sessionID) }
         access.reload()
     }
 
@@ -321,7 +286,10 @@ struct ProgressPhotosSheet: View {
         busy = true
         defer { busy = false }
         do {
-            let identifier = try await saveToDevicePhotos(picture)
+            let identifier = try await saveToDevicePhotos(picture), copies = model.photoCopies
+            try? await Task.detached {
+                if let photo = picture.jpegData(compressionQuality: 0.95) { try copies?.save(photo, for: .photoLibrary(localIdentifier: identifier)) }
+            }.value
             if !model.updateUserData({ try $0.linkProgressPhotos([identifier], on: day, sessionID: sessionID) }) {
                 notice = "The photo was saved in Photos. Choose it again to retry linking."
             }
@@ -329,13 +297,6 @@ struct ProgressPhotosSheet: View {
         } catch {
             notice = "The camera photo could not be saved to Photos."
         }
-    }
-}
-
-private extension DevicePhotoReference {
-    var usesPhotoLibrary: Bool {
-        if case .photoLibrary = location { return true }
-        return false
     }
 }
 
@@ -405,12 +366,10 @@ struct ProgressPhotoComparisonSheet: View {
                         Text("Choose two different dates to compare.").font(.subheadline)
                     } else {
                         HStack(alignment: .top, spacing: 8) {
-                            PhotoComparisonColumn(day: a, photos: model.records.progressPhotos(on: a)).id(a)
-                            PhotoComparisonColumn(day: b, photos: model.records.progressPhotos(on: b)).id(b)
+                            PhotoComparisonColumn(model: model, day: a, photos: model.records.progressPhotos(on: a)).id(a)
+                            PhotoComparisonColumn(model: model, day: b, photos: model.records.progressPhotos(on: b)).id(b)
                         }
                         .frame(maxWidth: .infinity)
-                        let links = model.records.progressPhotos(on: a) + model.records.progressPhotos(on: b)
-                        PhotoAccessControls(includesLibraryLinks: links.contains(where: \.usesPhotoLibrary))
                     }
                     Text(photoPrivacy).font(.caption).foregroundStyle(Palette.muted)
                 }.padding(14)
@@ -422,6 +381,7 @@ struct ProgressPhotoComparisonSheet: View {
 }
 
 private struct PhotoComparisonColumn: View {
+    let model: TrainingModel
     let day: WorkoutDate
     let photos: [DevicePhotoReference]
     @State private var selection: UUID?
@@ -437,7 +397,7 @@ private struct PhotoComparisonColumn: View {
                         }
                     }
                 }
-                ProgressPhotoPreview(photo: photo, pixels: 850)
+                ProgressPhotoPreview(model: model, photo: photo, pixels: 850)
             } else {
                 Text("No linked photos").font(.caption).foregroundStyle(Palette.muted)
             }

@@ -55,6 +55,7 @@ final class WeeklyRecapTests: XCTestCase {
             XCTAssertEqual(before.training.muscles[.triceps]?.indirect.working, 1)
             XCTAssertEqual(before.training.totals[.volume], 450)
             XCTAssertEqual(before.personalRecords.first?.effort?.load, 90)
+            XCTAssertEqual(before.personalRecords.first?.change, SetChange(measure: .weight, now: 90, before: 80))
             XCTAssertEqual(before.weight.latest?.smoothedKilograms, 80)
             XCTAssertEqual(before.energy.total, 140)
             XCTAssertEqual(before.next?.plan.id, version.id)
@@ -72,6 +73,41 @@ final class WeeklyRecapTests: XCTestCase {
             XCTAssertEqual(after.changes.first?.current.values[.weight], 75)
             XCTAssertEqual(after.energy.total, 140)
         }
+    }
+
+    func testVolumeComparesTheSameDaysOfTheWeekBefore() throws {
+        let monday = try XCTUnwrap(WorkoutDate("2026-11-16"))
+        let row = PlannedExercise(variant: ExerciseVariant(exercise: Exercise(name: "Bench press"), equipment: nil,
+            measurement: .weightReps(basis: .total, reps: .total)), prescription: SetPrescription(sets: 1))
+        let version = RoutineVersion(routineID: UUID(), revision: 1, createdAt: monday.calendarDate, name: "Push", exercises: [row])
+        func session(_ offset: Int, _ load: Double, open: Bool = false) throws -> WorkoutSession {
+            let day = monday.offset(offset)
+            var session = WorkoutSession(localDate: day, timeZoneIdentifier: "GMT", startedAt: day.calendarDate, scheduleID: nil,
+                routineSnapshot: version, completedAt: open ? nil : day.calendarDate.addingTimeInterval(60))
+            session.performedSets = [PerformedSet(plannedExerciseID: row.id, order: 1, repetitions: .total(10),
+                amount: .weight(try XCTUnwrap(Mass(load))), recordedAt: day.calendarDate, purpose: .working)]
+            return session
+        }
+        func volume(_ sessions: [WorkoutSession], today: Int, anchor: Int? = nil) -> WeeklyRecap.Volume? {
+            var records = TrainingRecords()
+            records.sessions = sessions
+            return WeeklyRecap.make(records, anchor: monday.offset(anchor ?? today), today: monday.offset(today)).volume
+        }
+        // Monday, Wednesday and Friday last week. Monday and Wednesday this week.
+        let past = [try session(-7, 50), try session(-5, 60), try session(-3, 70)]
+        let now = [try session(0, 55), try session(2, 66)]
+        let midweek = try XCTUnwrap(volume(past + now, today: 2))
+        XCTAssertEqual(midweek.change, StatChange(now: 1210, before: 1100))
+        XCTAssertFalse(midweek.fullWeek)
+        // On Friday morning last Friday stays out until today is finished.
+        XCTAssertEqual(volume(past + now, today: 4)?.change, StatChange(now: 1210, before: 1100))
+        XCTAssertEqual(volume(past + now + [try session(4, 77, open: true)], today: 4)?.change, StatChange(now: 1210, before: 1100))
+        XCTAssertEqual(volume(past + now + [try session(4, 77)], today: 4)?.change, StatChange(now: 1980, before: 1800))
+        let settled = try XCTUnwrap(volume(past + now, today: 9, anchor: 2))
+        XCTAssertEqual(settled.change, StatChange(now: 1210, before: 1800))
+        XCTAssertTrue(settled.fullWeek)
+        XCTAssertNil(volume(past, today: 0))
+        XCTAssertNil(volume(now, today: 2))
     }
 
     func testEnergyAndProductionScoreRequireDifferentInputs() throws {
@@ -111,15 +147,48 @@ final class WeeklyRecapTests: XCTestCase {
             PerformedSet(id: extra.id, plannedExerciseID: entry.id, order: 1, repetitions: .perSide(20),
                 amount: planned.target, actualRIR: 3),
         ]
-        let initial = PrescribedWorkoutScore.assessment(session)
+        let initial = PrescribedWorkoutScore.assessment(session, progress: nil)
         guard case .available(let score) = initial.availability else { return XCTFail("Expected a score") }
-        XCTAssertEqual(score, 65)
+        XCTAssertEqual(score, 52)
         XCTAssertTrue(initial.components[0].detail.contains("1 of 2"))
         session.performedSets[0].amount = .assistance(try XCTUnwrap(Mass(40)))
         session.performedSets[0].actualRIR = nil
-        let corrected = PrescribedWorkoutScore.assessment(session)
+        let corrected = PrescribedWorkoutScore.assessment(session, progress: nil)
         guard case .available(let updated) = corrected.availability else { return XCTFail("Expected an updated score") }
-        XCTAssertEqual(updated, 50)
+        XCTAssertEqual(updated, 40)
         XCTAssertNil(corrected.components[2].points)
+    }
+
+    /// Finishing the plan is 80. Only improving every lift with enough records reaches 100.
+    func testWorkoutScoreKeepsItsTopForBeatingRecords() throws {
+        let day = try XCTUnwrap(WorkoutDate("2026-11-02"))
+        let entries = try ["Squat", "Bench", "Row", "Press"].map {
+            PlannedExercise(variant: ExerciseVariant(exercise: Exercise(name: $0), equipment: nil, measurement: .weightReps(basis: .total, reps: .total)),
+                prescription: SetPrescription(sets: 1, reps: RepRange(minimum: 5, maximum: 8), target: .weight(try XCTUnwrap(Mass(60)))))
+        }
+        let version = RoutineVersion(routineID: UUID(), revision: 1, createdAt: day.calendarDate, name: "Full", exercises: entries)
+        func session(_ offset: Int, _ loads: [Double]) throws -> WorkoutSession {
+            let date = day.offset(offset)
+            var session = WorkoutSession(localDate: date, timeZoneIdentifier: "GMT", startedAt: date.calendarDate,
+                scheduleID: nil, routineSnapshot: version, completedAt: date.calendarDate.addingTimeInterval(60))
+            var log = try WorkoutLog(session: session)
+            session.rememberScoreSlots(from: log)
+            for index in loads.indices {
+                log.exercises[index].rows[0].status = .completed
+                session.performedSets.append(PerformedSet(id: log.exercises[index].rows[0].id, plannedExerciseID: entries[index].id,
+                    order: 1, repetitions: .total(5), amount: .weight(try XCTUnwrap(Mass(loads[index])))))
+            }
+            session.workoutLog = log
+            return session
+        }
+        let sessions = try [session(0, [60, 60, 60, 60]), session(2, [60, 60, 60, 60]), session(4, [70, 60, 60, 60]),
+            session(6, [72, 62, 62, 62]), session(8, [65, 65, 60, 60])]
+        let progress = WorkoutProgress.all(sessions.reversed())
+        let scores = sessions.map { item -> Int? in
+            guard case .available(let score) = PrescribedWorkoutScore.assessment(item, progress: progress[item.id]).availability else { return nil }
+            return score
+        }
+        XCTAssertEqual(scores, [80, 80, 88, 100, 88])
+        XCTAssertEqual(progress[sessions[4].id], WorkoutProgress(lifts: 4, compared: 4, beaten: 1, records: 1))
     }
 }

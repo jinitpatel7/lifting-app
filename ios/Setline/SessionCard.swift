@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum SessionAction { case edit, compare, `repeat`, resume, energy, photos, share }
+enum SessionAction { case edit, compare, `repeat`, resume, energy, photos, share, delete }
 
 struct SessionTile {
     let label: String
@@ -69,7 +69,7 @@ struct SessionCard: View {
         return result
     }
 
-    private var assessment: WorkoutScoreAssessment { PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()) }
+    private var assessment: WorkoutScoreAssessment { model.score(session) }
 
     private var actions: some View {
         FlowLayout {
@@ -226,10 +226,12 @@ private struct SessionMore: View {
     let session: WorkoutSession
     let unit: WeightUnit
     let act: (SessionAction) -> Void
+    @State private var deleting = false
 
     var body: some View {
+        let photos = model.records.photos.filter { $0.subject == .session(session.id) }
         VStack(alignment: .leading, spacing: 14) {
-            SessionScore(assessment: PrescribedWorkoutScore.assessment(session, weights: model.records.scoreWeights ?? WorkoutScoreWeights()))
+            SessionScore(assessment: model.score(session))
             if let ended = session.completedAt, session.manualDurationKnown != false, session.workoutLog != nil {
                 let time = session.workoutTimes(at: ended, clock: session.workoutLog?.clock)
                 Hint("Active \(workoutClockText(Int(time.active)))" + (time.paused >= 1 ? ", paused \(workoutClockText(Int(time.paused)))" : ""))
@@ -237,7 +239,7 @@ private struct SessionMore: View {
             WorkoutEnergySummary(session: session, records: model.records) { act(.energy) }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Progress photos").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
-                ProgressPhotoCollection(photos: model.records.photos.filter { $0.subject == .session(session.id) })
+                ProgressPhotoCollection(model: model, photos: photos)
                 Button("Link workout photos") { act(.photos) }.buttonStyle(SecondaryButton())
             }
             if session.routineSnapshot.revision > 0 {
@@ -247,6 +249,14 @@ private struct SessionMore: View {
             }
             WorkoutForecastArchive(session: session, unit: unit)
             Button { act(.share) } label: { Label("Share workout summary", systemImage: "square.and.arrow.up") }.buttonStyle(SecondaryButton())
+            Button(role: .destructive) { deleting = true } label: {
+                Label("Delete workout", systemImage: "trash").font(.subheadline.weight(.medium)).foregroundStyle(Palette.red)
+                    .padding(.horizontal, 12).frame(minHeight: 44).background(Palette.redSoft, in: RoundedRectangle(cornerRadius: panelRadius)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .confirmationDialog("Delete \(session.plan.name) from \(session.localDate.formatted(.dateTime.month(.abbreviated).day().year()))?", isPresented: $deleting, titleVisibility: .visible) {
+                Button("Delete workout", role: .destructive) { act(.delete) }
+            } message: { if !photos.isEmpty { Text("Its photos stay linked to the day.") } }
         }
     }
 }

@@ -25,7 +25,9 @@ struct LoggerSetCard: View {
             heading
             switch row.status {
             case .pending: pending
-            case .completed: completed
+            case .completed:
+                lines(session.previousSet(for: entry, row: row, in: exercise, history: history))
+                completed
             case .skipped:
                 Button("Restore set") { change(.setSkipped(exercise.id, row.id, false)) }.buttonStyle(SecondaryButton())
                 options
@@ -102,11 +104,14 @@ struct LoggerSetCard: View {
     }
 
     @ViewBuilder private func lines(_ previous: PerformedSet?) -> some View {
-        let plan = row.prescription.map { LoggerText.plan($0, measurement, unit: unit) } ?? ""
+        let plan = row.status == .completed ? "" : row.prescription.map { LoggerText.plan($0, measurement, unit: unit) } ?? ""
         if !plan.isEmpty || previous != nil {
             FlowLayout(spacing: 12) {
                 if !plan.isEmpty { fact("Plan", plan) }
-                if let previous { fact("Last", LoggerText.result(previous, unit: unit)) }
+                if let previous {
+                    fact("Last", LoggerText.result(previous, unit: unit))
+                    if row.status == .completed, let result, let moved = TrainingStats.setChange(result, since: previous) { ChangeBadge(moved, unit: unit) }
+                }
             }
         }
     }

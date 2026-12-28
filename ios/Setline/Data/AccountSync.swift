@@ -101,15 +101,19 @@ enum AccountSync {
         }
     }
 
-    /// The account's records with this iPhone's photo links kept where their workout still exists.
+    /// The account's records with this iPhone's photo links kept. If a workout is gone, its photos stay on their day.
     static func merged(_ incoming: TrainingRecords, keepingPhotosFrom local: TrainingRecords) -> TrainingRecords {
         var copy = shared(incoming)
         let sessions = Set(copy.sessions.map(\.id)), weights = Set(copy.bodyweightEntries.map(\.id))
-        copy.photos = local.photos.filter {
-            switch $0.subject {
-            case .session(let id): sessions.contains(id)
-            case .bodyweight(let id): weights.contains(id)
-            case .exercise, nil: true
+        copy.photos = local.photos.compactMap { photo in
+            switch photo.subject {
+            case .session(let id) where !sessions.contains(id):
+                guard photo.localDate != nil else { return nil }
+                var moved = photo
+                moved.subject = nil
+                return moved
+            case .bodyweight(let id) where !weights.contains(id): return nil
+            default: return photo
             }
         }
         return copy

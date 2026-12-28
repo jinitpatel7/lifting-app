@@ -561,8 +561,33 @@ final class TrainingRepository {
         if let cursor = records.companionCursor, next.activeSession != records.activeSession {
             next.companionCursor = cursor.advanced()
         }
+        try replace(with: next)
+    }
+
+    /// Saves the records, then drops photo copies that nothing links to any more.
+    private func replace(with next: TrainingRecords) throws {
         try files.saveUserData(next)
+        if next.photos != records.photos { files.photoCopies.prune(keeping: next.photos) }
         records = next
+    }
+
+    /// Deletes a finished workout and everything that relied on it. The result can put it back until something else changes.
+    @discardableResult
+    func deleteSession(_ id: UUID, today: WorkoutDate) throws -> DeletedSession {
+        let session = records.sessions[try sessionIndex(id)]
+        guard session.completedAt != nil else { throw TrainingDataError.invalidRecord("Finish this workout before deleting it.") }
+        let before = records
+        try commit { $0.removeSession(session, today: today) }
+        return DeletedSession(session: session, before: before, after: records)
+    }
+
+    func restoreSession(_ deleted: DeletedSession) throws {
+        guard deleted.canRestore(in: records) else {
+            throw TrainingDataError.conflictingRecord("Your training changed since this workout was deleted.")
+        }
+        var next = deleted.before
+        next.companionCursor = records.companionCursor?.advanced()
+        try replace(with: next)
     }
 
     func restoreBackup(_ backup: SetlineBackup) throws {
@@ -570,8 +595,7 @@ final class TrainingRepository {
         var restored = backup.payload.records
         restored.clearCompanionState()
         restored.companionCursor = records.companionCursor?.advanced()
-        try files.saveUserData(restored)
-        records = restored
+        try replace(with: restored)
     }
 
     func importRoutine(_ file: RoutineExchange) throws -> Bool {

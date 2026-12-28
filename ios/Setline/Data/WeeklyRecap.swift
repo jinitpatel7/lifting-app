@@ -8,6 +8,8 @@ struct RecapPersonalRecord: Identifiable {
     var effort: AnalyticsEffort? = nil
     var amount: Double? = nil
     var measurement: ForecastDimension? = nil
+    /// What the record beat.
+    let change: SetChange
 }
 
 struct RecapPerformanceChange: Identifiable {
@@ -47,12 +49,20 @@ struct WeeklyRecap {
         let total: Double
     }
 
+    /// This week's volume beside the same days of the week before.
+    struct Volume {
+        let change: StatChange
+        /// False while the week is still running.
+        let fullWeek: Bool
+    }
+
     struct Next {
         let occurrence: ScheduleOccurrence
         let plan: RoutineVersion
     }
 
     let training: WeeklyAnalytics
+    let volume: Volume?
     let sessions: Sessions
     let deloads: [String]
     let personalRecords: [RecapPersonalRecord]
@@ -104,9 +114,22 @@ struct WeeklyRecap {
         let eligible = local.filter { $0.completedAt != nil && !$0.performedSets.isEmpty }
         let estimates = eligible.compactMap { WorkoutEnergyEstimate.workout($0, records: records)?.kilocalories }
         let energy = Energy(count: estimates.count, eligible: eligible.count, total: estimates.reduce(0, +))
-        return WeeklyRecap(training: training, sessions: tally, deloads: deloads,
+        return WeeklyRecap(training: training, volume: volumeChange(records, days: training.days, today: today), sessions: tally, deloads: deloads,
             personalRecords: recordsInWeek(records, sessions: comparable, first: first, last: cutoff),
             changes: performanceChanges(comparable, first: first), weight: weight, energy: energy, next: nextWorkout(records, today: today))
+    }
+
+    /// Today counts only once something is logged, so a morning before training never reads as a drop.
+    private static func volumeChange(_ records: TrainingRecords, days: [WorkoutDate], today: WorkoutDate) -> Volume? {
+        let started = records.sessions.contains { $0.localDate == today && $0.completedAt != nil && !$0.performedSets.isEmpty }
+        let end = min(days[6], started ? today : today.offset(-1))
+        guard end >= days[0] else { return nil }
+        func total(through day: WorkoutDate) -> Double {
+            WorkoutAnalytics.weekly(records, anchor: day, filter: HistoryFilter(to: day), today: today).totals[.volume] ?? 0
+        }
+        let past = total(through: end.offset(-7))
+        guard past > 0 else { return nil }
+        return Volume(change: StatChange(now: total(through: end), before: past), fullWeek: end == days[6])
     }
 
     private static let epsilon = 1e-7
@@ -122,24 +145,26 @@ struct WeeklyRecap {
             .compactMap { item in
                 guard let earlier = prior[item.id] else { return nil }
                 if let peak = item.records.heaviest, let oldPeak = earlier.records.heaviest, peak.load > oldPeak.load + epsilon {
-                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Heaviest load", day: peak.date, effort: peak)
+                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Heaviest load", day: peak.date, effort: peak,
+                        change: SetChange(measure: .weight, now: peak.load, before: oldPeak.load))
                 }
-                if let peak = item.records.byLoad.first(where: { current in
-                    earlier.records.byLoad.contains { $0.side == current.side && abs($0.load - current.load) < epsilon && current.reps > $0.reps }
-                }) {
-                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Most reps at this load", day: peak.date, effort: peak)
+                for peak in item.records.byLoad {
+                    guard let old = earlier.records.byLoad.first(where: { $0.side == peak.side && abs($0.load - peak.load) < epsilon && peak.reps > $0.reps }) else { continue }
+                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Most reps at this load", day: peak.date, effort: peak,
+                        change: SetChange(measure: .reps, now: Double(peak.reps), before: Double(old.reps)))
                 }
-                if let peak = item.records.byReps.first(where: { current in
-                    earlier.records.byReps.contains { $0.side == current.side && $0.reps == current.reps && current.load > $0.load + epsilon }
-                }) {
-                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Heaviest at this rep count", day: peak.date, effort: peak)
+                for peak in item.records.byReps {
+                    guard let old = earlier.records.byReps.first(where: { $0.side == peak.side && $0.reps == peak.reps && peak.load > $0.load + epsilon }) else { continue }
+                    return RecapPersonalRecord(id: item.id, row: item.row, kind: "Heaviest at this rep count", day: peak.date, effort: peak,
+                        change: SetChange(measure: .weight, now: peak.load, before: old.load))
                 }
                 for (metric, dimension) in [(AnalyticsMetric.duration, ForecastDimension.duration), (.distance, .distance)] {
                     guard let oldPeak = earlier.points.compactMap({ $0.values[metric] }).max(),
                           let point = item.points.filter({ $0.values[metric] != nil }).max(by: { ($0.values[metric] ?? 0) < ($1.values[metric] ?? 0) }),
                           let peak = point.values[metric], peak > oldPeak + epsilon else { continue }
                     let label = metric == .duration ? "Most working-set time in a day" : "Most working-set distance in a day"
-                    return RecapPersonalRecord(id: item.id, row: item.row, kind: label, day: point.date, amount: peak, measurement: dimension)
+                    return RecapPersonalRecord(id: item.id, row: item.row, kind: label, day: point.date, amount: peak, measurement: dimension,
+                        change: SetChange(measure: dimension, now: peak, before: oldPeak))
                 }
                 return nil
             }

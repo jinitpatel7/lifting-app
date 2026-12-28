@@ -173,10 +173,11 @@ private struct ExerciseDetails: View {
     private func face(_ profile: ExerciseProfile) -> some View {
         VStack(spacing: 16) {
             MiniMuscleMap(involvement: MuscleInvolvement([profile]), height: 200)
-            if let lift = model.summary().lifts.first(where: { $0.id == id }), let first = lift.points.first, let last = lift.points.last {
+            if let lift = model.summary().lifts.first(where: { $0.id == id }), let last = lift.points.last {
                 LinePlot(title: "Your estimated 1RM", points: lift.points.map { point in
                     PlotPoint(date: point.date, value: point.value / unit.kilogramsPerUnit, tip: "\(point.date.short): \(unit.load(point.value))")
-                }, readout: unit.load(last.value) + (lift.points.count > 1 ? " (\(last.value < first.value ? "−" : "+")\(unit.load(abs(last.value - first.value))))" : ""))
+                }, readout: unit.load(last.value))
+                ProgressBadges(points: lift.points, first: lift.points.first) { ChangeBadge(.weight, now: $0, before: $1, unit: unit, since: $2) }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     CardHeading(title: "Your progress")

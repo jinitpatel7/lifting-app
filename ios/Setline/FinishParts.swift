@@ -92,16 +92,13 @@ struct FinishMoveRow: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shown = false
 
-    private enum Move { case up, down, same, new }
-
     var body: some View {
-        let (move, text) = outcome
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) { name.lineLimit(1).fixedSize(); Spacer(minLength: 0); best; delta(move, text).frame(width: 84, alignment: .trailing) }
+            HStack(alignment: .firstTextBaseline, spacing: 10) { name.lineLimit(1).fixedSize(); Spacer(minLength: 0); best.fixedSize(); delta.fixedSize().frame(minWidth: 104, alignment: .trailing) }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) { name; best }
                 Spacer(minLength: 0)
-                delta(move, text)
+                delta
             }
         }
         .padding(.vertical, 9)
@@ -114,45 +111,10 @@ struct FinishMoveRow: View {
     private var name: some View { Text(change.row.variant.exercise.name).font(.subheadline).foregroundStyle(Palette.text) }
     private var best: some View { Text(LoggerText.result(change.best, unit: unit, effort: false)).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).monospacedDigit() }
 
-    private func delta(_ move: Move, _ text: String) -> some View {
-        let symbol = switch move { case .up: "arrow.up"; case .down: "arrow.down"; case .same: "equal"; case .new: "circle" }
-        return HStack(spacing: 4) { Image(systemName: symbol).font(.system(size: 10, weight: .bold)).accessibilityHidden(true); Text(text).monospacedDigit() }
-            .font(.footnote.weight(move == .up ? .medium : .regular)).foregroundStyle(move == .up ? Palette.good : Palette.muted)
-    }
-
-    private var outcome: (Move, String) {
-        guard let previous = change.previous else { return (.new, "First time") }
-        let load = value(change.best.amount) - value(previous.amount), count = reps(change.best) - reps(previous)
-        if abs(load) > 1e-6 {
-            let sign = load > 0 ? "+" : "−", size = abs(load)
-            let text: String
-            var better = load > 0
-            switch change.best.amount {
-            case .durationSeconds: text = "\(sign)\(Int(size.rounded())) s"
-            case .distanceMeters: text = "\(sign)\(Int(size.rounded())) m"
-            case .assistance: better = load < 0; text = sign + unit.load(size)
-            default: text = sign + unit.load(size)
-            }
-            return (better ? .up : .down, text)
-        }
-        guard count != 0 else { return (.same, "Same") }
-        return (count > 0 ? .up : .down, "\(count > 0 ? "+" : "−")\(abs(count)) \(abs(count) == 1 ? "rep" : "reps")")
-    }
-
-    private func value(_ amount: SetAmount?) -> Double {
-        switch amount {
-        case .weight(let mass), .addedLoad(let mass), .assistance(let mass): mass.kilograms
-        case .durationSeconds(let value), .distanceMeters(let value): value
-        default: 0
-        }
-    }
-
-    private func reps(_ set: PerformedSet) -> Int {
-        switch set.repetitions {
-        case .total(let count), .perSide(let count): count
-        case .separateSides(let left, _): left
-        case nil: 0
-        }
+    @ViewBuilder private var delta: some View {
+        if let previous = change.previous {
+            if let moved = TrainingStats.setChange(change.best, since: previous) { ChangeBadge(moved, unit: unit) }
+        } else { Text("First time").font(.caption).foregroundStyle(Palette.muted) }
     }
 }
 
@@ -163,16 +125,22 @@ struct FinishComparison: View {
     let comparison: HistoryComparison
     let unit: WeightUnit
 
-    private struct Pair: Identifiable { let id: String; let now: Double; let before: Double; let text: String; let change: String }
+    private struct Pair: Identifiable { let id: String; let text: String; let badge: ChangeBadge }
 
     private var pairs: [Pair] {
         let now = comparison.current, before = comparison.previous
-        var result = [Pair(id: "Sets", now: Double(now.sets), before: Double(before.sets), text: "\(now.sets)", change: signed(Double(now.sets - before.sets)) { "\(Int($0))" })]
-        if let a = now.volume, let b = before.volume, let change = comparison.volumeChange {
-            result.append(Pair(id: "Volume", now: a, before: b, text: "\(unit.total(a)) \(unit.rawValue)", change: signed(change, unit.total)))
+        let sets = StatChange(now: Double(now.sets), before: Double(before.sets))
+        var result = [Pair(id: "Sets", text: "\(now.sets)", badge: ChangeBadge(change: sets, amount: abs(sets.difference).formatted()))]
+        if let reps = comparison.reps {
+            result.append(Pair(id: comparison.partialReps ? "Matching reps" : "Reps", text: reps.now.formatted(), badge: ChangeBadge(.reps, now: reps.now, before: reps.before, unit: unit)))
+        }
+        if let volume = comparison.volume {
+            result.append(Pair(id: comparison.partialVolume ? "Matching volume" : "Volume", text: "\(unit.total(volume.now)) \(unit.rawValue)",
+                badge: ChangeBadge(volume: volume, unit: unit)))
         }
         if scope.exerciseID == nil, let a = now.duration, let b = before.duration {
-            result.append(Pair(id: "Time", now: a, before: b, text: workoutClockText(Int(a)), change: signed(a - b) { workoutClockText(Int($0)) }))
+            let time = StatChange(now: a.rounded(.down), before: b.rounded(.down))
+            result.append(Pair(id: "Time", text: workoutClockText(Int(a)), badge: ChangeBadge(change: time, amount: workoutClockText(Int(abs(time.difference))))))
         }
         return result
     }
@@ -192,32 +160,33 @@ struct FinishComparison: View {
     }
 
     private var notes: [(String, String)] {
-        [comparison.repsChange.flatMap { $0 == 0 ? nil : (signed($0) { "\(Int($0))" } + " comparable reps", "number") },
+        [comparison.oneEndedEarly ? ("One workout ended early", "flag") : nil,
          comparison.orderChanged ? ("Order differed", "arrow.up.arrow.down") : nil,
          comparison.equipmentChanged ? ("Equipment differed", "dumbbell") : nil,
          comparison.exercisesChanged ? ("Exercises differed", "list.bullet") : nil].compactMap { $0 }
     }
 
     private func row(_ pair: Pair, progress: Double) -> some View {
-        let top = max(pair.now, pair.before, 1)
+        let now = pair.badge.change.now, before = pair.badge.change.before, top = max(now, before, 1)
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(pair.id).foregroundStyle(Palette.muted)
-                Text(pair.text).foregroundStyle(Palette.ink).fontWeight(.medium)
-                Spacer(minLength: 8)
-                Text(pair.change).foregroundStyle(Palette.text)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { reading(pair); Spacer(minLength: 8); pair.badge }
+                VStack(alignment: .leading, spacing: 2) { HStack(alignment: .firstTextBaseline, spacing: 8) { reading(pair) }; pair.badge }
             }
             .font(.footnote).monospacedDigit()
             GeometryReader { geometry in
                 VStack(alignment: .leading, spacing: 2) {
-                    Rectangle().fill(Palette.mark).frame(width: geometry.size.width * pair.now / top * progress, height: 9)
-                    Rectangle().fill(Palette.markSoft).frame(width: geometry.size.width * pair.before / top * progress, height: 5)
+                    Rectangle().fill(Palette.mark).frame(width: geometry.size.width * now / top * progress, height: 9)
+                    Rectangle().fill(Palette.markSoft).frame(width: geometry.size.width * before / top * progress, height: 5)
                 }
             }
             .frame(height: 16)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(pair.id) \(pair.text), \(pair.change) since last time")
+        .accessibilityElement(children: .combine)
     }
 
-    private func signed(_ value: Double, _ text: (Double) -> String) -> String { value == 0 ? "Same" : (value > 0 ? "+" : "−") + text(abs(value)) }
+    @ViewBuilder private func reading(_ pair: Pair) -> some View {
+        Text(pair.id).foregroundStyle(Palette.muted)
+        Text(pair.text).foregroundStyle(Palette.ink).fontWeight(.medium)
+    }
 }

@@ -33,18 +33,19 @@ struct SessionComparison: View {
 
     private func comparison(_ other: WorkoutSession, scope: HistoryScope, scopes: [HistoryScope], candidates: [WorkoutSession]) -> some View {
         let sides = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        let choice = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 12) {
-            VStack(spacing: 4) {
-                HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                choice {
                     Text("Compare with").accessibilityHidden(true)
-                    Spacer(minLength: 8)
+                    if !size.isAccessibilitySize { Spacer(minLength: 8) }
                     Picker("Compare with", selection: Binding(get: { other.id }, set: { selected = $0; scopeID = "routine" })) {
                         ForEach(candidates) { Text("\($0.localDate.short), \($0.plan.name)").tag($0.id) }
                     }.labelsHidden()
                 }.frame(minHeight: 44)
-                HStack {
+                choice {
                     Text("Compare by").accessibilityHidden(true)
-                    Spacer(minLength: 8)
+                    if !size.isAccessibilitySize { Spacer(minLength: 8) }
                     Picker("Compare by", selection: Binding(get: { scope.id }, set: { scopeID = $0 })) {
                         ForEach(scopes) { Text($0.label).tag($0.id) }
                     }.labelsHidden()

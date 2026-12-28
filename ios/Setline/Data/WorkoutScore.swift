@@ -16,6 +16,79 @@ struct WorkoutScoreContext {
     let sessions: [WorkoutSession]
     let schedule: [ScheduleOccurrence]
     var weights = WorkoutScoreWeights()
+    var progress: [UUID: WorkoutProgress] = [:]
+}
+
+/// How a workout's lifts did against everything logged before it.
+struct WorkoutProgress: Equatable {
+    var lifts = 0
+    /// Lifts done before with the same setup.
+    var compared = 0
+    var beaten = 0
+    var records = 0
+
+    /// Improving every lift earns this in full.
+    var beatenCredit: Double { compared == 0 ? 0 : Double(beaten) / Double(compared) }
+    /// All-time bests on half the lifts, and at least two, earn this in full.
+    var recordsNeeded: Int { max(min(2, lifts), (lifts + 1) / 2) }
+    var recordCredit: Double { recordsNeeded == 0 ? 0 : min(1, Double(records) / Double(recordsNeeded)) }
+
+    /// Every finished workout, judged only on what came before it.
+    static func all(_ sessions: [WorkoutSession]) -> [UUID: Self] {
+        var last: [HistoryVariantKey: Double] = [:]
+        var best: [HistoryVariantKey: Double] = [:]
+        var result: [UUID: Self] = [:]
+        for session in sessions.filter({ $0.completedAt != nil }).sorted(by: { $0.startedAt < $1.startedAt }) {
+            let sets = Dictionary(grouping: session.performedSets, by: \.plannedExerciseID)
+            var top: [HistoryVariantKey: Double] = [:]
+            for row in session.plan.exercises {
+                let marks = (sets[row.id] ?? []).filter { WorkoutAnalytics.loggedPurpose($0, row: row, session: session) == .working }.compactMap(mark)
+                guard let value = marks.max() else { continue }
+                let key = row.comparableKey(in: session.id)
+                top[key] = max(top[key] ?? value, value)
+            }
+            var progress = Self(lifts: top.count)
+            for (key, value) in top {
+                if let last = last[key], let best = best[key] {
+                    progress.compared += 1
+                    if value > last + 1e-6 { progress.beaten += 1 }
+                    if value > best + 1e-6 { progress.records += 1 }
+                }
+                last[key] = value
+                best[key] = max(best[key] ?? value, value)
+            }
+            result[session.id] = progress
+        }
+        return result
+    }
+
+    /// One number to rank sets of the same lift and setup: more load, reps, time or distance is higher.
+    static func mark(_ set: PerformedSet) -> Double? {
+        let reps: Int? = switch set.repetitions {
+        case .total(let count), .perSide(let count): count
+        case .separateSides(let left, let right): min(left, right)
+        case nil: nil
+        }
+        // Stands in for bodyweight, so reps still count when the added load is zero.
+        let body = 70.0
+        func lift(_ load: Double) -> Double? {
+            guard let reps, reps > 0 else { return nil }
+            return reps == 1 ? load : load * (1 + Double(reps) / 30)
+        }
+        func amount(_ amount: SetAmount?) -> Double? {
+            switch amount {
+            case .weight(let mass): lift(mass.kilograms)
+            case .addedLoad(let mass): lift(body + mass.kilograms)
+            case .assistance(let mass): lift(max(1, 2 * body - mass.kilograms))
+            case .durationSeconds(let value), .distanceMeters(let value): value
+            case .machineSetting: nil
+            case nil: lift(body)
+            }
+        }
+        guard let left = amount(set.amount) else { return nil }
+        guard let right = set.rightAmount else { return left }
+        return amount(right).map { min(left, $0) }
+    }
 }
 
 struct WorkoutScoreAssessment {
@@ -37,13 +110,19 @@ protocol WorkoutScorePolicy {
     func evaluate(_ context: WorkoutScoreContext) -> WorkoutScoreAssessment
 }
 
+/// Doing everything the plan asked earns 80. The last 20 come from beating last time and setting records.
 struct PrescribedWorkoutScore: WorkoutScorePolicy {
+    static let planPoints = 80.0
+    static let beatenPoints = 8.0
+    static let recordPoints = 12.0
+
     func evaluate(_ context: WorkoutScoreContext) -> WorkoutScoreAssessment {
         let session = WorkoutHistory.filtered(context.sessions).first { $0.completedAt != nil }
-        return Self.assessment(session, weights: context.weights)
+        return Self.assessment(session, weights: context.weights, progress: session.flatMap { context.progress[$0.id] })
     }
 
-    static func assessment(_ session: WorkoutSession?, weights: WorkoutScoreWeights = WorkoutScoreWeights()) -> WorkoutScoreAssessment {
+    static func assessment(_ session: WorkoutSession?, weights: WorkoutScoreWeights = WorkoutScoreWeights(),
+                           progress: WorkoutProgress?) -> WorkoutScoreAssessment {
         guard let session, session.completedAt != nil else {
             return .init(availability: .unavailable(reason: "Finish a planned workout to see its score."))
         }
@@ -88,13 +167,20 @@ struct PrescribedWorkoutScore: WorkoutScorePolicy {
         guard weights.valid, total > 0 else {
             return .init(availability: .unavailable(reason: "The enabled score components need more logged information."))
         }
-        let components = parts.map { part in
-            let maximum = part.credit == nil ? 0 : 100 * part.weight / total
+        var components = parts.map { part in
+            let maximum = part.credit == nil ? 0 : planPoints * part.weight / total
             return WorkoutScoreAssessment.Component(name: part.name, detail: part.detail,
                 points: part.credit.map { $0 * maximum }, maximumPoints: maximum)
         }
+        let progress = progress ?? WorkoutProgress()
+        components.append(.init(name: "Beat last time", detail: progress.compared == 0 ? "No earlier workout to compare with." :
+            "\(progress.beaten) of \(progress.compared) lifts beat the last workout.", points: beatenPoints * progress.beatenCredit, maximumPoints: beatenPoints))
+        components.append(.init(name: "New records", detail: "\(progress.records) all-time bests. \(progress.recordsNeeded) earn full points.",
+            points: recordPoints * progress.recordCredit, maximumPoints: recordPoints))
         let points = components.compactMap(\.points).reduce(0, +)
-        return .init(availability: .available(score: Int(points.rounded())), components: components)
+        // Rounding never hands out the top score.
+        let score = points > 100 - 1e-6 ? 100 : min(99, Int(points.rounded()))
+        return .init(availability: .available(score: score), components: components)
     }
 
     static func targetCredit(_ actual: PerformedSet, plan: SetPrescription) -> Double? {
@@ -157,6 +243,7 @@ enum DailyWorkoutScore {
     static func assessment(on day: WorkoutDate, records: TrainingRecords, today: WorkoutDate,
                            policy: any WorkoutScorePolicy = PrescribedWorkoutScore()) -> WorkoutScoreAssessment {
         policy.evaluate(WorkoutScoreContext(date: day, sessions: records.sessions.filter { $0.localDate == day },
-            schedule: records.scheduled(on: [day], today: today), weights: records.scoreWeights ?? WorkoutScoreWeights()))
+            schedule: records.scheduled(on: [day], today: today), weights: records.scoreWeights ?? WorkoutScoreWeights(),
+            progress: WorkoutProgress.all(records.sessions)))
     }
 }
